@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- البيت والشغل المتسجلين (map/nav/SavedPlaces) وتحديثات ميعاد الوصول (voice/EtaUpdates). -->
+<resources>
+    <string name="nav_save_as_home">خليه البيت</string>
+    <string name="nav_save_as_work">خليه الشغل</string>
+    <string name="nav_saved_as_home">ده البيت</string>
+    <string name="nav_saved_as_work">ده الشغل</string>
+    <string name="nav_save_replace">أغيّر اللي متسجل؟</string>
+    <string name="voice_kind_home">البيت</string>
+    <string name="voice_kind_work">الشغل</string>
+    <string name="voice_saved_place">تمام، سجّلت %1$s على إنه %2$s</string>
+    <string name="voice_saved_here">تمام، المكان ده بقى %1$s</string>
+    <string name="voice_save_replace">عندك %1$s متسجل قبل كده. أغيّره للمكان ده؟</string>
+    <string name="voice_save_kept">ماشي، %1$s زي ما هو</string>
+    <string name="voice_save_nowhere">مش عارفة إنت فين دلوقتي</string>
+    <string name="voice_saved_none">لسه مش عارفة %1$s فين. لما توصل هناك قول «%1$s ده»</string>
+    <string name="voice_eta_sent_updates">بعتت لـ%1$s: %2$s. ولو الميعاد اتغيّر هبعتله تاني</string>
+    <string name="voice_eta_update_sent">بعتت تحديث لـ%1$s: %2$s</string>
+    <string name="settings_eta_updates">تحديثات ميعاد الوصول</string>
+    <string name="settings_eta_updates_desc">بعد ما تبعت ميعاد وصولك بالصوت، نفس الشات بيوصله بالكتير تحديثين قصيرين في المشوار ده: لو الميعاد اتأخر أو اتقدم ٥ دقايق أو أكتر، وقبل ما توصل بـ٣ دقايق.</string>
+</resources>

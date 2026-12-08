@@ -5,6 +5,7 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.platform.LocalContext
 import com.simoneluconi.betterauto.settings.ClockStyle
+import com.simoneluconi.betterauto.carcare.TireWarningLight
 import com.simoneluconi.betterauto.voice.VoiceAssistant
 import com.simoneluconi.betterauto.voice.VoiceState
 import com.simoneluconi.betterauto.settings.DateStyle
@@ -53,7 +54,9 @@ import com.simoneluconi.betterauto.ui.CarIcon
 import com.simoneluconi.betterauto.ui.CarIcons
 import com.simoneluconi.betterauto.ui.CarLabel
 import com.simoneluconi.betterauto.ui.carClickable
+import com.simoneluconi.betterauto.ui.theme.LocalAmbient
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
+import com.simoneluconi.betterauto.ui.widgets.rememberMinute
 import com.simoneluconi.betterauto.ui.theme.glass
 import com.simoneluconi.betterauto.car.VehicleSnapshot
 import kotlinx.coroutines.flow.map
@@ -101,8 +104,10 @@ fun StatusBar(settings: LauncherSettings, showLayoutButton: Boolean) {
 
         // The row hangs from the right edge: what comes and goes (a call, the engine light, the layout button on
         // the home screen) sits on the left, so the buttons that are always there never move under the finger
+        IftarChip()
         call?.takeIf { callMinimized }?.let { CallPill(it) }
         if (showEngine) EngineLight(settings)
+        TireWarningLight(settings)
         ArrivalStatusButton()
         if (showLayoutButton) {
             val layoutDescription = stringResource(R.string.change_layout)
@@ -145,6 +150,34 @@ fun StatusBar(settings: LauncherSettings, showLayoutButton: Boolean) {
                 if (showBattery) phone.batteryPercent?.let { Battery(it, phone.charging) }
             }
         }
+    }
+}
+
+/** The iftar countdown shows in the last this many minutes before Maghrib. */
+private const val IFTAR_CHIP_MINUTES = 120
+
+/**
+ * During Ramadan (the "Ambient theme" setting), the minutes left to iftar, from today's Maghrib at the car's place, in
+ * the last [IFTAR_CHIP_MINUTES]; gone at Maghrib. Only words: nothing to press (the prayer widget has no page).
+ */
+@Composable
+private fun IftarChip() {
+    val iftar = LocalAmbient.current.iftarAt ?: return
+    val colors = LocalCarColors.current
+    val now = rememberMinute()
+    // The times are whole minutes, and so is now: rounded up, the last minute still says 1
+    val minutes = (-Math.floorDiv(now.toEpochSecond() - iftar, 60L)).toInt()
+    if (minutes !in 1..IFTAR_CHIP_MINUTES) return
+    Row(
+        Modifier
+            .glass(CircleShape)
+            .height(52.dp)
+            .padding(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CarIcon(CarIcons.Moon, colors.accent, Modifier.size(22.dp))
+        CarLabel(stringResource(R.string.iftar_in, minutes), 18.sp, colors.text, weight = FontWeight.Bold, tabularNumbers = true)
     }
 }
 

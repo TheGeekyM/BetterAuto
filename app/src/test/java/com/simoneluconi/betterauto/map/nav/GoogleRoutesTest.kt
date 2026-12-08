@@ -43,4 +43,27 @@ class GoogleRoutesTest {
         val json = answer.replace("TURN_RIGHT", "ROUNDABOUT_RIGHT").replace("Turn right onto", "At the roundabout, take the 2nd exit onto")
         assertEquals(2, GoogleRoutes.parse(json)!!.maneuvers[1].roundaboutExit)
     }
+
+    @Test
+    fun forksAndRampsAreNotStraightOn() {
+        assertEquals(ManeuverKind.KEEP_LEFT, GoogleRoutes.kindOf("FORK_LEFT"))
+        assertEquals(ManeuverKind.KEEP_RIGHT, GoogleRoutes.kindOf("FORK_RIGHT"))
+        assertEquals(ManeuverKind.RAMP_RIGHT, GoogleRoutes.kindOf("RAMP_RIGHT"))
+        assertEquals(ManeuverKind.RAMP_LEFT, GoogleRoutes.kindOf("RAMP_LEFT"))
+        assertEquals(ManeuverKind.MERGE, GoogleRoutes.kindOf("MERGE"))
+        assertEquals(ManeuverKind.SLIGHT_RIGHT, GoogleRoutes.kindOf("TURN_SLIGHT_RIGHT"))
+    }
+
+    @Test
+    fun aForkToldInWordsOnly() {
+        // Given as straight on, or with no maneuver at all, but the sentence says which side
+        assertEquals(ManeuverKind.KEEP_LEFT, GoogleRoutes.kindOf("STRAIGHT", "Keep left to stay on 6th October Bridge"))
+        assertEquals(ManeuverKind.KEEP_RIGHT, GoogleRoutes.kindOf("", "Keep right to stay on 6th October Bridge"))
+        assertEquals(ManeuverKind.KEEP_LEFT, GoogleRoutes.kindOf("NAME_CHANGE", "ابق على اليسار للبقاء على كوبري 6 أكتوبر"))
+        assertEquals(ManeuverKind.KEEP_RIGHT, GoogleRoutes.kindOf("STRAIGHT", "Mantieni la destra e prosegui su A1"))
+        // Plain straight on, a start, a heading: no fork
+        assertEquals(ManeuverKind.STRAIGHT, GoogleRoutes.kindOf("STRAIGHT", "Continue straight to stay on 6th October Bridge"))
+        assertEquals(ManeuverKind.STRAIGHT, GoogleRoutes.kindOf("DEPART", "Head north on Via Roma"))
+        assertEquals(ManeuverKind.STRAIGHT, GoogleRoutes.kindOf("DEPART", "اتجه شمالاً على كوبري 6 أكتوبر"))
+    }
 }

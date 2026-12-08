@@ -35,6 +35,11 @@ class NavigationStatusChannelTest {
         assertEquals(NavigationNextTurnEvent.TurnSide.UNSPECIFIED, NavigationStatusChannel.turnSide(ManeuverKind.STRAIGHT))
         assertEquals(NavigationNextTurnEvent.NextTurnEnum.DESTINATION, NavigationStatusChannel.turnEvent(ManeuverKind.ARRIVE))
         assertEquals(NavigationType.TURN_SLIGHT_RIGHT, NavigationStatusChannel.maneuverType(ManeuverKind.SLIGHT_RIGHT))
+        assertEquals(NavigationType.KEEP_LEFT, NavigationStatusChannel.maneuverType(ManeuverKind.KEEP_LEFT))
+        assertEquals(NavigationType.OFF_RAMP_SLIGHT_RIGHT, NavigationStatusChannel.maneuverType(ManeuverKind.RAMP_RIGHT))
+        assertEquals(NavigationNextTurnEvent.NextTurnEnum.FORK, NavigationStatusChannel.turnEvent(ManeuverKind.KEEP_RIGHT))
+        assertEquals(NavigationNextTurnEvent.NextTurnEnum.OFF_RAMP, NavigationStatusChannel.turnEvent(ManeuverKind.RAMP_LEFT))
+        assertEquals(NavigationNextTurnEvent.TurnSide.LEFT, NavigationStatusChannel.turnSide(ManeuverKind.RAMP_LEFT))
         assertEquals(NavigationType.ROUNDABOUT_ENTER_AND_EXIT_CCW, NavigationStatusChannel.maneuverType(ManeuverKind.ROUNDABOUT))
         // Where traffic keeps left (the steering wheel on the right), roundabouts turn clockwise
         assertEquals(NavigationType.ROUNDABOUT_ENTER_AND_EXIT_CW, NavigationStatusChannel.maneuverType(ManeuverKind.ROUNDABOUT, clockwise = true))

@@ -7,17 +7,27 @@ import android.media.AudioTrack
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.os.Handler
+import android.os.Looper
 import com.simoneluconi.betterauto.EventLog
 import com.simoneluconi.betterauto.R
 import com.simoneluconi.betterauto.audio.CarVoice
 import com.simoneluconi.betterauto.audio.Pcm
 import com.simoneluconi.betterauto.settings.AppLocales
+import com.simoneluconi.betterauto.settings.LauncherSettings
+import com.simoneluconi.betterauto.voice.cloud.AiKeys
+import com.simoneluconi.betterauto.voice.cloud.CloudSpeech
 import com.simoneluconi.betterauto.voice.wake.WakeListener
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.sin
@@ -60,7 +70,43 @@ object Speech {
         R.string.voice_fan_down to "fan_down", R.string.voice_volume_up to "volume_up", R.string.voice_volume_down to "volume_down",
         R.string.voice_mute to "mute", R.string.voice_unmute to "unmute", R.string.voice_tires_ok to "tires_ok",
         R.string.voice_tires_check to "tires_check", R.string.voice_trips to "trips", R.string.voice_car_unreachable to "car_unreachable",
+        R.string.voice_offline_refused to "offline_refused", R.string.voice_online_failed to "online_failed",
+        R.string.hazard_ahead_bump_near to "hazard_bump", R.string.hazard_ahead_pothole_near to "hazard_pothole",
+        R.string.hazard_ahead_other_near to "hazard_other",
+        // Recorded by Autonoe only (voice_samples/autonoe/extra_phrases.json); other voices fall back to the phone's
+        R.string.voice_reply_failed to "reply_failed", R.string.voice_sms_not_allowed to "sms_not_allowed",
+        R.string.voice_reply_none to "reply_none", R.string.voice_reply_cancelled to "reply_cancelled",
+        R.string.voice_reply_ask to "reply_ask", R.string.voice_confirm_hint to "confirm_hint",
+        R.string.voice_car_refused to "car_refused", R.string.voice_unavailable to "unavailable",
+        R.string.voice_shared_none to "shared_none", R.string.voice_resumed to "resumed",
+        R.string.voice_reply_sent to "reply_sent", R.string.voice_radio_quran to "radio_quran",
+        R.string.voice_radio_no_quran to "radio_no_quran", R.string.voice_previous to "previous",
+        R.string.voice_paused to "paused", R.string.voice_opening to "opening",
+        R.string.voice_no_trips to "no_trips", R.string.voice_next to "next",
+        R.string.voice_news_working to "news_working", R.string.voice_news_offline to "news_offline",
+        R.string.voice_news_failed to "news_failed", R.string.voice_model_missing to "model_missing",
+        R.string.voice_follow_up_hint to "follow_up_hint", R.string.voice_eta_working to "eta_working",
+        R.string.voice_eta_unknown to "eta_unknown", R.string.voice_eta_no_trip to "eta_no_trip",
+        R.string.voice_call_hint to "call_hint", R.string.voice_call_unknown to "call_unknown",
+        R.string.hazard_removed to "hazard_removed", R.string.hazard_saved to "hazard_saved",
+        R.string.hazard_no_position to "hazard_no_position", R.string.hazard_reports_off to "hazard_reports_off",
     )
+
+    /** Recorded as the hazard's words then the distance clip ("حفرة قدام" + "بعد ميتين متر"). */
+    private val Ahead = mapOf(
+        R.string.hazard_ahead_bump to "hazard_bump", R.string.hazard_ahead_pothole to "hazard_pothole",
+        R.string.hazard_ahead_other to "hazard_other",
+    )
+
+    /** The clips that say [text], when it is one of the recorded sentences; null otherwise. */
+    private fun clipsFor(context: Context, text: String): List<String>? {
+        val res = AppLocales.voiceContext(context).resources
+        VoiceClips.recordedFor(text, Recorded.entries.associate { (id, clip) -> res.getString(id) to clip })?.let { return listOf(it) }
+        val clip = VoiceClips.recordedFor(text, Ahead.entries.associate { (id, clip) -> res.getString(id) to clip }) ?: return null
+        // The metres in it, in whichever digits the language writes
+        val metres = text.filter(Char::isDigit).map(Character::getNumericValue).joinToString("").toIntOrNull() ?: return null
+        return VoiceClips.distance(metres.toDouble())?.let { listOf(clip, it) }
+    }
     private var recorded: ClipPlayer? = null
 
     /**
@@ -81,7 +127,6 @@ object Speech {
         // paused, nothing captured), the microphone still opens: no greeting is longer than this
         val once = java.util.concurrent.atomic.AtomicBoolean(false)
         val open = { if (once.compareAndSet(false, true)) then() }
-        val main = android.os.Handler(android.os.Looper.getMainLooper())
         main.postDelayed(open, GREET_MAX_MS)
         return player.play(listOf(clip), done = { main.post(open) }).also { if (!it) main.removeCallbacks(open) }
     }
@@ -93,11 +138,9 @@ object Speech {
      * speech engine: a caller that waits for it keeps a time limit of its own and checks it is still wanted.
      */
     fun say(context: Context, text: String, done: (() -> Unit)? = null) {
-        val res = AppLocales.voiceContext(context).resources
-        val templates = Recorded.entries.associate { (id, clip) -> res.getString(id) to clip }
-        VoiceClips.recordedFor(text, templates)?.let { clip ->
+        clipsFor(context, text)?.let { clips ->
             val player = recorded ?: ClipPlayer(context.applicationContext, AudioAttributes.USAGE_MEDIA).also { recorded = it }
-            if (player.play(listOf(clip), done = done)) {
+            if (player.play(clips, done = done)) {
                 tts?.stop()
                 return
             }
@@ -141,6 +184,55 @@ object Speech {
     }
 
     private val replies = AtomicInteger()
+
+    private val main = Handler(Looper.getMainLooper())
+    private val worker = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Says [text] in the assistant's voice, then [then] (main thread, once) when it has been heard, or after a time it
+     * can't take longer than: the end is not always reported (no speech engine, speech cut in the car). [gemini]: the
+     * Gemini voice (the persona's), whose first sound runs [firstAudio]; when it gives nothing, and otherwise, [say]
+     * (the recordings, or the phone's voice). Also when the speech is cut: a caller that may be cut checks it is still wanted.
+     */
+    fun sayHeard(context: Context, text: String, gemini: Boolean, firstAudio: () -> Unit = {}, then: () -> Unit) {
+        val ctx = context.applicationContext
+        val once = AtomicBoolean(false)
+        lateinit var limit: Runnable
+        val go: () -> Unit = { if (once.compareAndSet(false, true)) main.post { main.removeCallbacks(limit); then() } }
+        limit = Runnable {
+            EventLog.log("Voice: the end of the speech was not heard, going on")
+            go()
+        }
+        // A recorded sentence (a hazard ahead, a fixed reply) plays at once, without waiting for Gemini to speak it
+        val recordedHere = clipsFor(ctx, text)?.let { c -> VoiceClips.resolve(c, VoiceClips.folders(ctx)) { VoiceClips.listed(ctx, it) } } != null
+        if (!gemini || recordedHere) {
+            main.postDelayed(limit, speechMs(text) + ENGINE_MS)
+            say(ctx, text, go)
+            return
+        }
+        val arabic = text.any { it in '\u0600'..'\u06FF' }
+        val voice = LauncherSettings.get(ctx).geminiVoice.value.apiName
+        worker.launch {
+            val spoken = CloudSpeech.speak(AiKeys.gemini(ctx), voice, text, arabic, firstAudio)
+            main.post {
+                if (!spoken) {
+                    main.postDelayed(limit, speechMs(text) + ENGINE_MS)
+                    say(ctx, text, go)
+                    return@post
+                }
+                main.postDelayed(limit, speechMs(text))
+                // Its end in the car: a moment of silence queued after it; on the phone only its last piece still plays
+                val marked = CarVoice.play(AudioAttributes.USAGE_MEDIA, queued = true, done = go) { listOf(Pcm(FloatArray(480), 48_000, 1)) }
+                if (!marked) main.postDelayed({ go() }, PHONE_TAIL_MS)
+            }
+        }
+    }
+
+    private fun speechMs(text: String) = (2_000L + text.length * 90L).coerceAtMost(60_000L)
+
+    /** The phone's speech engine may take a moment to start. */
+    private const val ENGINE_MS = 3_000L
+    private const val PHONE_TAIL_MS = 600L
 
     /**
      * Google's speech engine when the phone has it: the default may be one that doesn't start for other apps

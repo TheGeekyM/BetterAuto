@@ -49,6 +49,9 @@ object CarVoice {
     /** Our speech is heard in the car now: the music under it is lowered. */
     val speaking: Boolean get() = queue.hasSound
 
+    /** Our navigation prompt is heard in the car now (the guidance owner's sound). */
+    val guiding: Boolean get() = queue.has(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+
     /**
      * Plays what [source] makes (called on a worker thread; an empty list is nothing to say) in the car, after
      * what is waiting unless [queued] is false: then [owner]'s earlier sounds are cut. [done] runs on the main

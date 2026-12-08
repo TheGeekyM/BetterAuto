@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto
 
+import com.simoneluconi.betterauto.ui.theme.glassKey
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothDevice
@@ -76,7 +77,7 @@ internal fun WirelessCard(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(44.dp).background(colors.surface2, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).glassKey(CircleShape), contentAlignment = Alignment.Center) {
             CarIcon(CarIcons.Wireless, colors.text2, Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

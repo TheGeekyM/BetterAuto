@@ -18,6 +18,7 @@ import com.simoneluconi.betterauto.car.CarGpsGate
 import com.simoneluconi.betterauto.car.GearPosition
 import com.simoneluconi.betterauto.car.VehicleData
 import com.simoneluconi.betterauto.car.VehicleSnapshot
+import com.simoneluconi.betterauto.map.roads.RoadInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -85,9 +86,16 @@ enum class MapLocationProblem { NONE, NO_PERMISSION, SEARCHING }
  * gone quiet is asked again. A position kept from before (the map closed, the last session) is shown as the
  * last known one, not as live.
  *
+ * Every fix goes through [Fusion]: the GPS weighed by its accuracy against where the speed and heading say the car
+ * went (a wandering fix at a standstill, a jittery one in a street of tall buildings, no longer shake the car), the
+ * heading from the GPS course with a checked gyroscope's turns.
+ *
  * With no GPS at all (a tunnel, a covered car park) the position goes on from the last fix as the car
- * says it moves: its speed (backwards in reverse), and for the turns its own compass or, failing that,
- * its gyroscope, once the gyroscope's sense of turning has been checked against the GPS.
+ * says it moves: its speed (backwards in reverse; the last GPS speed for a short gap when the car doesn't say), along
+ * the road it is on when [RoadInfo] knows it, and for the turns its own compass or, failing that, its gyroscope or
+ * the phone's (steady in a holder), once that gyroscope's sense of turning has been checked against the GPS. At most
+ * a minute or 1.5 km: then the position stands as the last known one. When the GPS comes back a small error glides
+ * away, a big one is a jump.
  */
 object MapLocation {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -127,8 +135,15 @@ object MapLocation {
     private var lastRealAt = 0L
     private var source: MapSource? = null
     private val gyro = GyroSense()
-    /** The estimate's last step, standing or moving. */
+    /** The phone's own gyroscope, checked the same way. */
+    private val phoneGyro = GyroSense()
+    private var fusion = Fusion()
+    /** The last fix as the GPS gave it, before [fusion]: what the gyroscopes are checked against. */
+    private var lastRaw: MapFix? = null
+    /** The fusion's last step, a fix or an estimate. */
     private var stepAt = 0L
+    /** How the estimate goes, for the log: said once per gap. */
+    private var estimateHow: String? = null
 
     /** Follows the position while the returned function is not called; maps on screen call it as they go. */
     fun request(context: Context): () -> Unit {
@@ -163,6 +178,10 @@ object MapLocation {
         lastGpsAt = 0L
         reasked = 0
         dropping = null
+        lastRaw = null
+        estimateHow = null
+        fusion = Fusion()
+        context?.let { PhoneGyro.start(it) }
         job = scope.launch {
             launch { followCar() }
             launch { watchPhone() }
@@ -174,6 +193,7 @@ object MapLocation {
         job?.cancel()
         job = null
         stopPhone()
+        PhoneGyro.stop()
         source = null
         phoneSource = null
         _problem.value = MapLocationProblem.NONE
@@ -326,20 +346,70 @@ object MapLocation {
         remembered: Boolean = false, at: Long? = null, details: String? = null,
     ) {
         val now = SystemClock.elapsedRealtime()
-        val last = _fix.value
+        // Out of an estimate, what was drawn is the newer word on the way the car points
+        val base = if (source == MapSource.ESTIMATED) _fix.value else lastRaw ?: _fix.value
         if (!remembered) {
             lastRealAt = now
             setSource(from, details)
             _problem.value = MapLocationProblem.NONE
             _lost.value = false
+            estimateHow = null
         }
-        val heading = heading(last, latitude, longitude, bearing, speedMs)
-        // Both from a GPS and a turn between them: does the gyroscope agree on which way is left?
-        if (last != null && last.source != MapSource.ESTIMATED && !remembered) {
-            gyro.learn(last.bearing, heading, (now - last.at) / 1000.0, speedMs, carMotion(VehicleData.snapshot.value)?.rotation?.third)
+        val heading = heading(base, latitude, longitude, bearing, speedMs)
+        val snapshot = VehicleData.snapshot.value
+        val carYaw = carMotion(snapshot)?.rotation?.third
+        val phoneTurn = PhoneGyro.take()
+        val raw = lastRaw
+        // Both from a GPS and a turn between them: does each gyroscope agree on which way is left? (Never the fused
+        // heading: the gyroscope would be checked against itself)
+        if (raw != null && !remembered) {
+            val seconds = (now - raw.at) / 1000.0
+            gyro.learn(raw.bearing, heading, seconds, speedMs, carYaw)
+            if (phoneTurn != null && seconds > 0) phoneGyro.learn(raw.bearing, heading, seconds, speedMs, Math.toRadians(phoneTurn) / seconds)
         }
+        val carMs = carSpeedMs(snapshot)
+        PhoneGyro.standing(abs(carMs ?: speedMs?.toDouble() ?: 1.0) < STANDING_MS)
         // A remembered position keeps its own time: the guidance, waiting for a fix from now, must not take it
-        _fix.value = MapFix(latitude, longitude, heading, speedMs, accuracyM, from, if (remembered) at ?: now else now)
+        val fix = MapFix(latitude, longitude, heading, speedMs, accuracyM, from, if (remembered) at ?: now else now)
+        if (remembered) {
+            fusion.reset(latitude, longitude, heading, speedMs, fix.at, accuracyM)
+            _fix.value = fix
+            return
+        }
+        lastRaw = fix
+        val e = fusion.update(latitude, longitude, heading, speedMs, accuracyM, now, turn(now, carYaw, phoneTurn), carMs)
+        stepAt = now
+        fusion.event?.let { EventLog.log("Map: $it") }
+        _fix.value = fix.copy(latitude = e.latitude, longitude = e.longitude, bearing = e.bearing ?: heading)
+    }
+
+    /**
+     * Where the car is now, between two positions, for a map that draws every frame: [fix] moved on by its speed and
+     * heading, a correction's glide gone on. Main thread.
+     */
+    fun sample(): MapFix? {
+        val fix = _fix.value ?: return null
+        val e = fusion.sample(SystemClock.elapsedRealtime()) ?: return fix
+        return fix.copy(latitude = e.latitude, longitude = e.longitude, bearing = e.bearing ?: fix.bearing)
+    }
+
+    /**
+     * The clockwise turn since the fusion's last step, from a gyroscope whose sense has been checked: the car's, else
+     * the phone's ([phoneTurn], already integrated). Null when neither can be trusted.
+     */
+    private fun turn(now: Long, carYaw: Double?, phoneTurn: Double?): Double? {
+        val seconds = if (stepAt == 0L) 0.0 else (now - stepAt) / 1000.0
+        if (carYaw != null && gyro.sense != 0) return Math.toDegrees(carYaw) * seconds * gyro.sense
+        if (phoneTurn != null && phoneGyro.sense != 0) return phoneTurn * phoneGyro.sense
+        return null
+    }
+
+    /** The car's own speed, m/s, negative in reverse; null when it doesn't say (or said it too long ago). */
+    private fun carSpeedMs(snapshot: VehicleSnapshot): Double? {
+        val wall = System.currentTimeMillis()
+        val kmh = snapshot.speed?.takeIf { wall - it.at < CAR_DATA_FRESH_MS }?.value?.kmh ?: return null
+        val reverse = snapshot.gear?.takeIf { wall - it.at < CAR_DATA_FRESH_MS }?.value?.position == GearPosition.REVERSE
+        return kmh / 3.6 * (if (reverse) -1 else 1)
     }
 
     /** Once a second: with no GPS for a few seconds, moves the car on as the car says it moves. */
@@ -361,29 +431,53 @@ object MapLocation {
                 continue
             }
             val snapshot = VehicleData.snapshot.value
-            val wall = System.currentTimeMillis()
-            // Every piece of car data is optional: without the speed nothing can be estimated, the car stays
-            // where it was last seen and, once that is clearly not a pause between fixes, the map says so
-            val kmh = snapshot.speed?.takeIf { wall - it.at < CAR_DATA_FRESH_MS }?.value?.kmh
-            if (kmh == null || quiet > RECKON_MAX_MS) {
-                val lost = kmh != null || quiet > LOST_AFTER_MS
-                if (lost && !_lost.value) EventLog.log("Map: no GPS${if (kmh == null) " and no speed from the car" else " for too long"}: the position stands")
+            val carMs = carSpeedMs(snapshot)
+            val phoneTurn = PhoneGyro.take()
+            // Standing: a phone sends little while nothing changes, and there is nothing to move (nor does the
+            // estimate's time run out: a queue in a tunnel)
+            if (carMs != null && abs(carMs) < STANDING_MS) {
+                PhoneGyro.standing(true)
+                fusion.stand(now)
+                stepAt = now
+                if (!fusion.exhausted(now)) _lost.value = false
+                continue
+            }
+            // Bounded: past a minute or 1.5 km the estimate is a guess, the car stays where it was last estimated
+            if (fusion.exhausted(now)) {
+                if (!_lost.value) EventLog.log("Map: no GPS for too long (${quiet / 1000} s, ${fusion.gapMetres.roundToInt()} m estimated): the position stands")
+                _lost.value = true
+                continue
+            }
+            PhoneGyro.standing(false)
+            val motion = carMotion(snapshot)
+            var onRoad = false
+            val road = RoadAhead { lat, lon, bearing, metres ->
+                RoadInfo.follow(lat, lon, bearing, metres)?.let { onRoad = true; RoadStep(it.latitude, it.longitude, it.bearing) }
+            }
+            val turned = turn(now, motion?.rotation?.third, phoneTurn)
+            // Every piece of car data is optional: without any speed nothing can be estimated, the car stays where it
+            // was last seen and, once that is clearly not a pause between fixes, the map says so
+            val e = fusion.predict(now, carMs, turned, motion?.compassBearing, road)
+            stepAt = now
+            if (e == null) {
+                val lost = quiet > LOST_AFTER_MS
+                if (lost && !_lost.value) EventLog.log("Map: no GPS and no speed from the car: the position stands")
                 _lost.value = lost
                 continue
             }
             _lost.value = false
-            // Moved since the last fix or the last step, whichever is later: a stop in between doesn't count
-            val dt = (now - maxOf(last.at, stepAt)) / 1000.0
-            stepAt = now
-            // Standing: a phone sends little while nothing changes, and there is nothing to move
-            if (kmh < STANDING_KMH) continue
-            val reverse = snapshot.gear?.takeIf { wall - it.at < CAR_DATA_FRESH_MS }?.value?.position == GearPosition.REVERSE
-            val motion = carMotion(snapshot)
-            val heading = carHeading(last.bearing, motion?.compassBearing, motion?.rotation?.third, gyro.sense, dt)
-            val metres = kmh / 3.6 * dt * (if (reverse) -1 else 1)
-            val (lat, lon) = if (heading != null) advance(last.latitude, last.longitude, heading.toDouble(), metres) else last.latitude to last.longitude
-            setSource(MapSource.ESTIMATED)
-            _fix.value = MapFix(lat, lon, heading, (kmh / 3.6).toFloat(), null, MapSource.ESTIMATED, now)
+            if (estimateHow == null) {
+                val how = "from ${if (carMs != null) "the car's speed" else "the last GPS speed"}, ${if (onRoad) "along the road" else "straight on"}" +
+                    when {
+                        motion?.compassBearing != null -> ", the car's compass"
+                        turned != null && motion?.rotation != null && gyro.sense != 0 -> ", the car's gyroscope"
+                        turned != null -> ", the phone's gyroscope"
+                        else -> ""
+                    } + (if (carMs != null) String.format(Locale.ROOT, ", speedometer scale %.3f", fusion.speedScale) else "")
+                estimateHow = how
+                setSource(MapSource.ESTIMATED, how)
+            }
+            _fix.value = MapFix(e.latitude, e.longitude, e.bearing, e.speedMs, null, MapSource.ESTIMATED, now)
         }
     }
 
@@ -396,8 +490,7 @@ object MapLocation {
             when (value) {
                 MapSource.CAR -> "Map: following the car's GPS"
                 MapSource.PHONE -> "Map: following the phone's location"
-                MapSource.ESTIMATED -> "Map: no GPS, estimating from the car's speed" +
-                    if (gyro.sense != 0) " and gyroscope" else ""
+                MapSource.ESTIMATED -> "Map: no GPS, estimating"
             } + (details?.let { " ($it)" } ?: ""),
         )
         source = value
@@ -464,13 +557,12 @@ object MapLocation {
     private const val MOVED_M = 8.0
 
     private const val RECKON_STEP_MS = 1_000L
-    /** No GPS for this long: the estimate starts. */
+    /** No GPS for this long: the estimate starts. It stops at [Fusion.MAX_GAP_MS] or [Fusion.MAX_GAP_M]. */
     private const val RECKON_AFTER_MS = 3_000L
-    /** The estimate drifts: past this the car just stays where it was last seen. */
-    private const val RECKON_MAX_MS = 5 * 60_000L
     /** Without the car's speed, this long without a fix is no pause: the signal is gone. */
     private const val LOST_AFTER_MS = 15_000L
-    private const val STANDING_KMH = 1.0
+    /** About 1 km/h: standing. */
+    private const val STANDING_MS = 0.3
     private const val CAR_DATA_FRESH_MS = 3_000L
     /** A phone fix vaguer than this doesn't end the estimate. */
     internal const val ESTIMATE_BEATS_M = 60f

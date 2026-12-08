@@ -32,15 +32,10 @@ internal object FuelStop {
             return
         }
         val (place, km) = station
-        val imperial = when (LauncherSettings.get(context).unitSystem.value) {
-            UnitSystem.IMPERIAL -> true
-            UnitSystem.METRIC -> false
-            UnitSystem.AUTO -> PhoneCountry.of(context) in ImperialCountries
-        }
         EventLog.log("Assist: fuel low, a station offered")
-        val text = res.getString(R.string.assist_fuel_station, spokenDistance(context, km, imperial))
+        val text = res.getString(R.string.assist_fuel_station, spokenDistance(context, km, imperial(context)))
         // Once said, the microphone opens for a yes or a no
-        AssistVoice.say(context, text) {
+        AssistVoice.say(context, text, show = true) {
             // Not the full check: the end of our own line may still be in the car's queue
             if (!AssistVoice.talkFree()) return@say
             VoiceAssistant.ask(context, VoiceAssistant.Question(res.getString(R.string.assist_fuel_hint), LISTEN_MS, yesNo = true) { words ->
@@ -55,8 +50,15 @@ internal object FuelStop {
         }
     }
 
-    /** Yes: the station as a stop on the trip, or the place to drive to with none; what to say back. */
-    private fun take(context: Context, station: Destination): String {
+    /** Miles or kilometres, as the settings (or the phone's country) say. */
+    internal fun imperial(context: Context): Boolean = when (LauncherSettings.get(context).unitSystem.value) {
+        UnitSystem.IMPERIAL -> true
+        UnitSystem.METRIC -> false
+        UnitSystem.AUTO -> PhoneCountry.of(context) in ImperialCountries
+    }
+
+    /** Yes: the station (or any place) as a stop on the trip, or the place to drive to with none; what to say back. */
+    internal fun take(context: Context, station: Destination): String {
         val res = AppLocales.voiceContext(context).resources
         Trip.init(context)
         if (Trip.places.value.isEmpty()) {
@@ -83,7 +85,7 @@ internal object FuelStop {
             .minByOrNull { it.second }
     }
 
-    private fun spokenDistance(context: Context, km: Double, imperial: Boolean): String {
+    internal fun spokenDistance(context: Context, km: Double, imperial: Boolean): String {
         val res = AppLocales.voiceContext(context).resources
         val locale = AppLocales.voice(context)
         val value = if (imperial) km / 1.609344 else km

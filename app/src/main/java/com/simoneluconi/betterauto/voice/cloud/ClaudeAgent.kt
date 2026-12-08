@@ -98,7 +98,8 @@ class ClaudeAgent(private val baseUrl: String? = null, private val timeoutMs: Lo
                             val name = tools[s.index()]
                             if (name != null) {
                                 val input = toMap(JSONObject(inputs[s.index()].toString().ifBlank { "{}" }))
-                                EventLog.log("Voice online: Claude calls $name ${input.keys}")
+                                // With its values: the driver's own words, in the phone's own log, so a wrong pick can be told
+                                EventLog.log("Voice online: Claude calls $name ${input.toString().take(200)}")
                                 return CloudTools.result(name, input, call)
                             }
                         }
@@ -154,6 +155,46 @@ class ClaudeAgent(private val baseUrl: String? = null, private val timeoutMs: Lo
             .build()
     }
 
+    /** What a news request brought: Claude's text, and whether a web search found any results at all. */
+    class NewsReply(val text: String, val searched: Boolean)
+
+    /**
+     * A news request ([NewsText]): web search only, none of the assistant's tools, no persona (the headlines stay
+     * neutral; the voice is warm). Not streamed: the headlines are said only once all are there.
+     */
+    fun news(key: String, model: String, system: String, request: String): NewsReply {
+        val haiku = model == "claude-haiku-5-5"
+        var params = MessageCreateParams.builder()
+            .model(model)
+            .maxTokens(1024L)
+            .system(system)
+            .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.LOW).build())
+            .apply { if (haiku) thinking(BetaThinkingConfigDisabled.builder().build()) }
+            .addUserMessage(request)
+            // The plain search on every model: its results come back as blocks we can see
+            .addTool(BetaWebSearchTool20250305.builder().maxUses(3L).build())
+            .build()
+        var searched = false
+        repeat(MAX_ROUNDS) {
+            val message = try {
+                client(key).beta().messages().create(params)
+            } catch (e: AnthropicServiceException) {
+                throw IOException(explain(e))
+            }
+            val text = StringBuilder()
+            message.content().forEach { block ->
+                block.text().orElse(null)?.let { text.append(it.text()) }
+                block.webSearchToolResult().orElse(null)?.let { r ->
+                    if (r.content().resultBlocks().map { it.isNotEmpty() }.orElse(false)) searched = true
+                }
+            }
+            // The server's search loop paused: its turn goes back as it is and it carries on
+            if (message.stopReason().orElse(null) != BetaStopReason.PAUSE_TURN) return NewsReply(text.toString(), searched)
+            params = params.toBuilder().addMessage(message).build()
+        }
+        return NewsReply("", searched)
+    }
+
     fun close() = synchronized(this) {
         client?.close()
         client = null
@@ -193,9 +234,11 @@ class ClaudeAgent(private val baseUrl: String? = null, private val timeoutMs: Lo
                 "transcript in Egyptian Arabic, English, Italian or a mix; it may have recognition mistakes: read it " +
                 "generously, as something said to a car assistant.")
             appendLine("Finish every turn by calling exactly one tool. Commands (music, navigation, calls, the car's " +
-                "climate and volume, screens) go to their tool. Questions, explanations, advice and small talk go to " +
+                "climate and volume, screens) go to their tool; anything about التكييف, المكيف or the AC is the climate, " +
+                "never music, even after \"شغّلي\". Questions, explanations, advice and small talk go to " +
                 "answer, briefly, for someone driving, in their language and dialect. Use web_search first only when " +
-                "the question needs fresh information (news, prices, scores, weather). not_understood only when the " +
+                "the question needs fresh information (a news story, prices, scores, weather; not for a request for " +
+                "today's headlines: see answer). not_understood only when the " +
                 "transcript is unintelligible.")
             appendLine("Earlier turns of the conversation may come before the current one: use them for follow-ups.")
             if (persona.isNotBlank()) appendLine(persona)

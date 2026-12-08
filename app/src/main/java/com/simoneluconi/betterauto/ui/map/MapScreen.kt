@@ -1,8 +1,14 @@
 package com.simoneluconi.betterauto.ui.map
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
@@ -10,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +39,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -39,6 +47,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -47,11 +56,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.os.SystemClock
 import com.simoneluconi.betterauto.EventLog
+import com.simoneluconi.betterauto.assist.PlaceKind
+import com.simoneluconi.betterauto.car.CarMotionState
+import com.simoneluconi.betterauto.map.nav.Destinations
+import com.simoneluconi.betterauto.map.nav.SavedPlace
+import com.simoneluconi.betterauto.settings.MapOrientation
+import com.simoneluconi.betterauto.voice.VoiceAssistant
 import kotlinx.coroutines.delay
 import com.simoneluconi.betterauto.R
 import com.simoneluconi.betterauto.map.MapLocation
 import com.simoneluconi.betterauto.map.MapLocationProblem
 import com.simoneluconi.betterauto.map.MapSource
+import com.simoneluconi.betterauto.map.hazards.HazardWatch
 import com.simoneluconi.betterauto.map.nav.Navigation
 import com.simoneluconi.betterauto.map.nav.Trip
 import com.simoneluconi.betterauto.map.roads.RoadInfo
@@ -72,7 +88,9 @@ import com.simoneluconi.betterauto.ui.theme.glass
 /**
  * The Map section: the map following the car. The knob goes from the map to its buttons as on any screen (zoom by
  * pressing + or −; turning to zoom kept it on the map, a road test); a press on the map comes back to the car or
- * opens the destinations. Touch moves and pinches it, with "recenter" while it is moved away.
+ * opens the destinations. Touch moves and pinches it, with "recenter" while it is moved away. With no trip and the car
+ * standing it is also for browsing, as on a phone's maps app ([MapBrowse]): a search pill with chips up top, a card with
+ * the road, the outside temperature and recent places at the bottom left (clear of the car), layers and compass.
  */
 @Composable
 fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
@@ -81,6 +99,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val zoom by settings.mapZoom.collectAsStateWithLifecycle()
     val autoZoom by settings.mapAutoZoom.collectAsStateWithLifecycle()
     val showLimit by settings.showSpeedLimit.collectAsStateWithLifecycle()
+    val showSpeed by settings.mapShowSpeed.collectAsStateWithLifecycle()
     val road by RoadInfo.state.collectAsStateWithLifecycle()
     val nav by Navigation.state.collectAsStateWithLifecycle()
     val places by Trip.places.collectAsStateWithLifecycle()
@@ -88,15 +107,45 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val guidance by settings.guidanceVoice.collectAsStateWithLifecycle()
     val planning by Navigation.planning.collectAsStateWithLifecycle()
     val alternatives by Navigation.alternatives.collectAsStateWithLifecycle()
+    val junctionOn by settings.junctionView.collectAsStateWithLifecycle()
+    val stripOn by settings.routeStrip.collectAsStateWithLifecycle()
+    val parkingOn by settings.arrivalParking.collectAsStateWithLifecycle()
+    val reportsOn by settings.hazardReports.collectAsStateWithLifecycle()
+    val motion by CarMotionState.state.collectAsStateWithLifecycle()
+    val buildings3d by settings.map3dBuildings.collectAsStateWithLifecycle()
+    // The report choice, open since the tap (elapsedRealtime: the bump was just before); "saved" shown a moment after
+    var reportAt by remember { mutableStateOf<Long?>(null) }
+    var savedText by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(savedText) {
+        if (savedText != null) {
+            delay(SAVED_MS)
+            savedText = null
+        }
+    }
+    val context = LocalContext.current
+    // The arrival card, latched near the destination: it stays when the guidance ends by itself on arrival
+    val arrival = remember { ArrivalCardState() }
+    LaunchedEffect(nav, places) { arrival.update(nav, places) }
+    // Latched near the destination (its parking searched meanwhile), shown only once the car is there
+    val arrivalShown = arrival.destination != null && (nav?.arrived ?: true)
+    LaunchedEffect(arrivalShown, nav == null) {
+        if (arrivalShown && nav == null) {
+            delay(ARRIVAL_KEEP_MS)
+            arrival.dismiss()
+        }
+    }
     val state = remember { CarMapState(zoom.level, tilt = SECTION_TILT) }
     LaunchedEffect(zoom) { state.setDefaultZoom(zoom.level) }
     var focused by remember { mutableStateOf(false) }
     var panelOpen by remember { mutableStateOf(false) }
+    // The panel opened straight on its search, with this text (the search pill, a chip)
+    var panelSearch by remember { mutableStateOf<String?>(null) }
     val mapFocus = remember { FocusRequester() }
     // A destination set meanwhile (on the phone, after "search on the phone"): the panel has done its job
     // (the panel is never open when the screen is first drawn)
     val newTrips by Trip.newTrips.collectAsStateWithLifecycle()
     LaunchedEffect(newTrips) {
+        arrival.newTrip()
         if (panelOpen) {
             panelOpen = false
             runCatching { mapFocus.requestFocus() }
@@ -112,7 +161,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     }
     val shape = RoundedCornerShape(32.dp)
 
-    Box(
+    BoxWithConstraints(
         modifier
             .clip(shape)
             .background(colors.map.land)
@@ -152,28 +201,127 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     ) {
         CarMap(state, orientation, interactive = true, Modifier.fillMaxSize(), autoZoom = autoZoom)
 
-        // The next maneuver while a route is on, the word on the position under it
-        Column(Modifier.align(Alignment.TopStart).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // A trip waiting for its route says why where the maneuver goes
-            val waiting = planning
-            if (waiting != null && places.isNotEmpty()) {
-                PlanningCard(waiting, places, onRetry = { Navigation.retry() }, onEnd = { Navigation.end() })
-            } else {
-                nav?.let { ManeuverCard(it, onEnd = { Navigation.end() }) }
-                // Other routes, offered for a while as the trip starts
-                nav?.takeIf { alternatives.isNotEmpty() }?.let {
-                    RouteChoiceCard(it.route, alternatives, onChoose = { r -> Navigation.chooseRoute(r) }, onKeep = { Navigation.dismissRoutes() })
-                }
+        // The route strip along the edge: down the side of a wide frame, across the top of a narrow one
+        val stripShown = stripOn && nav != null && planning == null
+        val stripVertical = maxWidth > maxHeight
+        val startInset = if (stripShown && stripVertical) 18.dp + STRIP_THICKNESS else 0.dp
+        val topInset = if (stripShown && !stripVertical) 18.dp + STRIP_THICKNESS else 0.dp
+        // The junction or arrival card beside the maneuver card where the frame is wide enough, else under it
+        val sideBySide = maxWidth - startInset >= SIDE_BY_SIDE_MIN
+        val short = maxHeight < SHORT_FRAME
+        // The junction close-up at the right where there is room for it beside the maneuver card and the buttons
+        val junctionRight = maxWidth - startInset >= JUNCTION_RIGHT_MIN
+        val sideCard: @Composable () -> Unit = {
+            val current = nav
+            when {
+                current != null && junctionOn && !junctionRight ->
+                    JunctionView(current, junctionLanes(current.next), signHeight = if (!sideBySide && short) 110.dp else 210.dp)
             }
-            MapStatus()
+        }
+
+        // Browsing: no trip and the car standing (the arrival card still up counts as the trip). The pill and chips
+        // leave the top right corner to the layers button
+        val browse = MapBrowse.shown(places.size, nav != null || arrivalShown, motion)
+        val wide = maxWidth >= WIDE_BROWSE
+        val room = maxWidth - 36.dp - BUTTON_SIZE - 12.dp
+        val pillWidth = if (wide) minOf(PILL_WIDTH, room / 2) else room
+        val chipsWidth = if (wide) room - pillWidth - 12.dp else room
+        fun openPanel(search: String?) {
+            panelSearch = search
+            panelOpen = true
+        }
+        fun onChip(chip: MapChip) {
+            EventLog.log("Map: chip ${chip.name.lowercase()}")
+            when (chip) {
+                MapChip.ASK -> VoiceAssistant.toggle(context)
+                MapChip.HOME, MapChip.WORK -> {
+                    Destinations.init(context)
+                    val kind = if (chip == MapChip.HOME) PlaceKind.HOME else PlaceKind.WORK
+                    val stored = Destinations.saved.value[if (chip == MapChip.HOME) SavedPlace.HOME else SavedPlace.WORK]
+                    // Not known yet: the search, to find it and go (then "Save as Home" in the panel)
+                    MapBrowse.saved(kind, Destinations.recents.value, MapBrowse.smartHome(), stored)?.let { Trip.choose(it) } ?: openPanel("")
+                }
+                else -> openPanel(chipQuery(context, chip))
+            }
+        }
+
+        // The next maneuver while a route is on, the word on the position under it
+        Row(
+            Modifier.align(Alignment.TopStart).padding(start = 18.dp + startInset, top = 18.dp + topInset, end = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AnimatedVisibility(browse, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    MapSearchBar(wide, pillWidth, chipsWidth, onSearch = { openPanel("") }, onChip = { onChip(it) })
+                }
+                // A trip waiting for its route says why where the maneuver goes
+                val waiting = planning
+                if (waiting != null && places.isNotEmpty()) {
+                    PlanningCard(waiting, places, onRetry = { Navigation.retry() }, onEnd = { Navigation.end() })
+                } else {
+                    // On a short frame with the cards stacked, the arrival card takes the maneuver card's place
+                    if (!(arrivalShown && !sideBySide && short)) nav?.let { ManeuverCard(it, onEnd = { Navigation.end() }, junctionShown = junctionOn) }
+                    // Other routes, offered for a while as the trip starts
+                    nav?.takeIf { alternatives.isNotEmpty() }?.let {
+                        RouteChoiceCard(it.route, alternatives, onChoose = { r -> Navigation.chooseRoute(r) }, onKeep = { Navigation.dismissRoutes() })
+                    }
+                    if (!sideBySide) sideCard()
+                }
+                MapStatus()
+                // Browsing, the top right is the layers button's
+                if (browse) MapAttribution()
+            }
+            if (sideBySide && planning == null) sideCard()
         }
         // The credits up in the free corner: the bottom is for the road
-        MapAttribution(Modifier.align(Alignment.TopEnd).padding(14.dp))
+        if (!browse) MapAttribution(Modifier.align(Alignment.TopEnd).padding(top = 14.dp + topInset, end = 14.dp))
+        // The junction close-up at the right, under the credits and left of the buttons; it slides in as the turn nears
+        nav?.takeIf { junctionRight && junctionOn && !arrivalShown && planning == null }?.let { current ->
+            JunctionView(
+                current, junctionLanes(current.next),
+                Modifier.align(Alignment.TopEnd).padding(top = 18.dp + topInset + 26.dp, end = 18.dp + BUTTON_SIZE + 14.dp),
+                fromEnd = true,
+            )
+        }
+        AnimatedVisibility(browse, Modifier.align(Alignment.TopEnd).padding(18.dp), enter = fadeIn(), exit = fadeOut()) {
+            MapButton(CarIcons.Layers, stringResource(R.string.settings_map_3d_buildings), BUTTON_SIZE, CircleShape, if (buildings3d) colors.accent else colors.text) {
+                settings.setMap3dBuildings(!buildings3d)
+            }
+        }
+        // A marked bump or pothole ahead: flashing at the top, in the middle, over everything on the road
+        HazardAlert(Modifier.align(Alignment.TopCenter).padding(top = 18.dp + topInset))
+        // Or a speed camera, when it is the nearer: one alert at a time, in the same place
+        CameraAlert(Modifier.align(Alignment.TopCenter).padding(top = 18.dp + topInset))
+        // Arrived: the card rises from the bottom, over the road's name and the speed
+        AnimatedVisibility(
+            arrivalShown,
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp, start = 18.dp + startInset, end = 18.dp + BUTTON_SIZE + 14.dp),
+            enter = slideInVertically(tween(450)) { it } + fadeIn(tween(450)),
+            exit = slideOutVertically(tween(300)) { it } + fadeOut(tween(300)),
+        ) {
+            ArrivalCard(arrival, parkingOn, Modifier.widthIn(min = 360.dp))
+        }
+        nav?.takeIf { stripShown }?.let {
+            RouteStrip(it, places, vertical = stripVertical, modifier = Modifier.matchParentSize().padding(18.dp))
+        }
 
         // The road under the car: its limit at the bottom left, as on a factory display, its name in the middle
-        road?.let { current ->
-            if (showLimit) current.limit?.let { SpeedLimitSign(it, 84.dp, Modifier.align(Alignment.BottomStart).padding(18.dp)) }
+        // (browsing, the name is in the place card)
+        road?.takeIf { !browse }?.let { current ->
             RoadNamePill(current, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
+        }
+        // The car's speed beside the road's limit (or a camera's ahead), as on a factory navigation screen; browsing,
+        // the place card under it, folded away as the car moves or a trip starts
+        val cardWidth = minOf(CARD_WIDTH, maxWidth - 54.dp - BUTTON_SIZE - startInset)
+        val cardRecents = if (maxHeight < TALL_FRAME) 1 else 2
+        Column(
+            Modifier.align(Alignment.BottomStart).padding(start = 18.dp + startInset, top = 18.dp, end = 18.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SpeedAndLimit(road, showSpeed, showLimit)
+            AnimatedVisibility(browse, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                MapPlaceCard(road, cardWidth, cardRecents, onOpen = { openPanel(null) })
+            }
         }
 
         // What the knob does on the map, above the road's name
@@ -203,7 +351,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                 enter = fadeIn() + scaleIn(initialScale = 0.8f),
                 exit = fadeOut() + scaleOut(targetScale = 0.8f),
             ) {
-                MapButton(CarIcons.Recenter, stringResource(R.string.map_recenter), BUTTON_SIZE, CircleShape) { state.recenter() }
+                RecenterPill { state.recenter() }
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The voice guidance during a trip, above the rest so nothing moves when it comes
@@ -212,7 +360,23 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                         settings.setGuidanceVoice(guidance.next())
                     }
                 }
-                MapButton(CarIcons.Search, stringResource(R.string.nav_destinations), BUTTON_SIZE, CircleShape) { panelOpen = true }
+                // A bump or pothole just passed: right above the search, so it is found by feel
+                if (reportsOn) {
+                    MapButton(CarIcons.RoadHazard, stringResource(R.string.map_report), BUTTON_SIZE, CircleShape) {
+                        reportAt = SystemClock.elapsedRealtime()
+                    }
+                }
+                // North up or the way the car goes, on a trip too (the way back from north up); the needle in the
+                // accent while north stays up
+                val north = orientation == MapOrientation.NORTH
+                MapButton(CarIcons.Compass, stringResource(R.string.settings_map_orientation), BUTTON_SIZE, CircleShape, if (north) colors.accent else colors.text) {
+                    settings.setMapOrientation(if (north) MapOrientation.HEADING else MapOrientation.NORTH)
+                }
+                if (browse) {
+                    DirectionsButton { openPanel(null) }
+                } else {
+                    MapButton(CarIcons.Search, stringResource(R.string.nav_destinations), BUTTON_SIZE, CircleShape) { openPanel(null) }
+                }
                 // Not clipped: the focus ring of either button is drawn just outside the pill
                 Column(
                     Modifier.shadow(6.dp, RoundedCornerShape(BUTTON_SIZE / 2), clip = false).glass(RoundedCornerShape(BUTTON_SIZE / 2)) { it.glass },
@@ -229,9 +393,26 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             Box(Modifier.matchParentSize().border(3.dp, colors.focus, shape))
         }
 
+        savedText?.let { HazardSaved(true, it, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp)) }
+        reportAt?.let { at ->
+            fun close() {
+                reportAt = null
+                runCatching { mapFocus.requestFocus() }
+            }
+            HazardChoice(
+                onPick = { kind ->
+                    val said = HazardWatch.reportTapped(context, kind, at)
+                    savedText = if (said == R.string.hazard_saved) context.getString(said) + " \uD83D\uDC4D" else context.getString(said)
+                    close()
+                },
+                onCancel = { close() },
+            )
+        }
+
         if (panelOpen && offer == null) {
-            DestinationPanel(onClose = {
+            DestinationPanel(search = panelSearch, onClose = {
                 panelOpen = false
+                panelSearch = null
                 // The knob goes back to the map
                 runCatching { mapFocus.requestFocus() }
             })
@@ -317,7 +498,7 @@ private fun zoomBy(state: CarMapState, step: Double) {
 
 /** A button over the map, for touch and the knob alike. [shape]: its own round background, else none (in a pill). */
 @Composable
-private fun MapButton(icon: ImageVector, label: String, size: Dp, shape: Shape?, onTap: () -> Unit) {
+private fun MapButton(icon: ImageVector, label: String, size: Dp, shape: Shape?, tint: Color = LocalCarColors.current.text, onTap: () -> Unit) {
     val colors = LocalCarColors.current
     Box(
         Modifier
@@ -326,7 +507,49 @@ private fun MapButton(icon: ImageVector, label: String, size: Dp, shape: Shape?,
             .then(if (shape != null) Modifier.shadow(6.dp, shape, clip = false).glass(shape) { it.glass } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        CarIcon(icon, colors.text, Modifier.size(30.dp))
+        CarIcon(icon, tint, Modifier.size(30.dp))
+    }
+}
+
+/** Where to go: the square button of a phone's maps app, glass like the others, its sign and edge in the accent. */
+@Composable
+private fun DirectionsButton(onTap: () -> Unit) {
+    val colors = LocalCarColors.current
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        Modifier
+            .size(BUTTON_SIZE)
+            .shadow(6.dp, shape, clip = false)
+            .carClickable(shape, stringResource(R.string.map_directions), onClick = onTap)
+            .glass(shape) { it.glass }
+            .border(2.dp, colors.accent, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        CarIcon(CarIcons.Directions, colors.accent, Modifier.size(34.dp))
+    }
+}
+
+/**
+ * Back to the car after the map was moved: a labelled glass pill like the buttons beside it, its sign in the accent so
+ * it is seen at a glance; it grows to the left of the zoom buttons, which stay where they are.
+ */
+@Composable
+private fun RecenterPill(onTap: () -> Unit) {
+    val colors = LocalCarColors.current
+    val shape = RoundedCornerShape(50)
+    val label = stringResource(R.string.map_recenter)
+    Row(
+        Modifier
+            .height(BUTTON_SIZE)
+            .shadow(6.dp, shape, clip = false)
+            .carClickable(shape, label, onClick = onTap)
+            .glass(shape) { it.glass }
+            .padding(start = 18.dp, end = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        CarIcon(CarIcons.Recenter, colors.accent, Modifier.size(28.dp))
+        CarLabel(label, 20.sp, colors.text, weight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -336,5 +559,26 @@ private val BUTTON_SIZE = 64.dp
 /** When the knob was last used on the map ([SystemClock.elapsedRealtime]): the hint comes back only after a rest. */
 private var mapKnobUsedAt = 0L
 private const val HINT_MS = 3_000L
+private const val SAVED_MS = 2_500L
 private const val HINT_AGAIN_MS = 2 * 60_000L
 private const val SECTION_TILT = 45.0
+
+/** From this wide the search pill has the chips beside it, else under it. */
+private val WIDE_BROWSE = 900.dp
+private val PILL_WIDTH = 420.dp
+private val CARD_WIDTH = 400.dp
+
+/** Lower than this, the place card shows one recent place instead of two. */
+private val TALL_FRAME = 660.dp
+
+/** Room for the maneuver card, the junction close-up and the buttons in a row (the junction then at the right). */
+private val JUNCTION_RIGHT_MIN = 18.dp + 460.dp + 24.dp + 420.dp + 14.dp + BUTTON_SIZE + 18.dp
+
+/** Room for the maneuver card and a junction or arrival card side by side. */
+private val SIDE_BY_SIDE_MIN = 18.dp + 460.dp + 12.dp + 380.dp + 18.dp
+
+/** Lower than this, cards stacked under the maneuver card get smaller. */
+private val SHORT_FRAME = 620.dp
+
+/** The arrival card stays this long after the guidance ended, unless "Done" closes it first. */
+private const val ARRIVAL_KEEP_MS = 2 * 60_000L

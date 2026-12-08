@@ -16,6 +16,9 @@ import com.simoneluconi.betterauto.voice.wake.WakeListener
 object CloudSpeech {
     private val gemini = Gemini()
     @Volatile private var generation = 0
+
+    /** Gemini said it has no credits left (the phone's own voice speaks instead), until a Gemini voice works again. */
+    val noCredits = kotlinx.coroutines.flow.MutableStateFlow(false)
     private var track: AudioTrack? = null
 
     /** Speaks [text]; [firstAudio] runs once when the first piece is played. False when nothing could be made. */
@@ -29,12 +32,16 @@ object CloudSpeech {
                     if (gen == generation) {
                         if (!any) {
                             any = true
+                            noCredits.value = false
                             firstAudio()
                         }
                         play(pcm, rate)
                     }
                 }
-            }.onFailure { EventLog.log("Voice online: Gemini voice failed: ${it.message}") }.getOrNull()
+            }.onFailure {
+                EventLog.log("Voice online: Gemini voice failed: ${it.message}")
+                if (it.message == Gemini.NO_CREDITS) noCredits.value = true
+            }.getOrNull()
             // Nothing for the first sentence: the caller says it another way; later failures just end it
             if (made == null || made == 0) break
         }

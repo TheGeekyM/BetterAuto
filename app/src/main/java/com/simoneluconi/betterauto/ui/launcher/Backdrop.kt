@@ -15,9 +15,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -26,7 +33,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.media.NowPlaying
+import com.simoneluconi.betterauto.ui.theme.LocalAmbient
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
+import com.simoneluconi.betterauto.ui.theme.RamadanTint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -34,7 +43,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * What the glass sits on, behind the whole launcher: the page color, the playing song's cover blurred over it,
- * darkened by night and washed white by day, or with no cover a faint warm glow. Static between songs, to stay cheap for the video sent to the car:
+ * darkened by night and washed white by day, or with no cover a faint glow in the accent (during Ramadan a deep teal
+ * one with a lantern and a crescent drawn faintly on it). Static between songs, to stay cheap for the video sent to the car:
  * the cover is blurred once, on a small copy off the main thread (that alone is the blur on Android 10 and 11), and
  * on Android 12+ softened by the GPU, a blur of a layer that does not change (the system keeps its result until
  * the layer changes; not measured on the car).
@@ -46,21 +56,30 @@ fun Backdrop(modifier: Modifier = Modifier) {
     val art by remember { NowPlaying.track.map { it?.art }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
     // A light page (day) wants the cover pale under dark text, a dark one dark under light text: flips once, mid-fade
     val light = colors.bg.luminance() > 0.5f
+    val ramadan = LocalAmbient.current.ramadan
     val blurred by produceState<ImageBitmap?>(null, art, light) {
         value = art?.let { withContext(Dispatchers.Default) { runCatching { blurredCopy(it, light) }.getOrNull() } }
     }
     Box(
         modifier
             .background(colors.bg)
-            .drawBehind {
-                // The page's own light, for when nothing plays: warm from the top corner, as a lamp on the glass
-                drawRect(
-                    Brush.radialGradient(
-                        listOf(colors.accent.copy(alpha = 0.10f), colors.accent.copy(alpha = 0f)),
-                        center = Offset(size.width * 0.12f, 0f),
-                        radius = maxOf(size.width, size.height) * 0.75f,
-                    ),
-                )
+            .drawWithCache {
+                // Ramadan's lantern and crescent, built once per size; drawn in the accent (gold then), barely there
+                val motif = if (ramadan) RamadanMotif(size) else null
+                onDrawBehind {
+                    // The page's own light, for when nothing plays: from the top corner, as a lamp on the glass; in
+                    // the ambient accent, or Ramadan's deep teal
+                    val glow = if (ramadan) Color(if (light) RamadanTint.GLOW_DAY else RamadanTint.GLOW_NIGHT) else colors.accent
+                    val strength = if (!ramadan) 0.10f else if (light) RamadanTint.GLOW_ALPHA_DAY else RamadanTint.GLOW_ALPHA_NIGHT
+                    drawRect(
+                        Brush.radialGradient(
+                            listOf(glow.copy(alpha = strength), glow.copy(alpha = 0f)),
+                            center = Offset(size.width * 0.12f, 0f),
+                            radius = maxOf(size.width, size.height) * 0.75f,
+                        ),
+                    )
+                    motif?.draw(this, colors.accent.copy(alpha = if (light) RamadanTint.MOTIF_ALPHA_DAY else RamadanTint.MOTIF_ALPHA_NIGHT))
+                }
             },
     ) {
         Crossfade(blurred, animationSpec = tween(900), label = "backdrop") { image ->
@@ -84,6 +103,64 @@ fun Backdrop(modifier: Modifier = Modifier) {
                     .background(Brush.verticalGradient(listOf(colors.bg.copy(alpha = 0.66f), colors.bg.copy(alpha = 0.84f)))),
             )
         }
+    }
+}
+
+/**
+ * Ramadan's motif on the page's glow: a lantern hanging from the top edge and a crescent beside it, our own simple
+ * lines. Static and nearly invisible (a few percent of the accent, `RamadanTint`: text over it keeps its contrast, see
+ * `AmbientTest`), in the status bar's empty middle rather than under the clock or the buttons.
+ */
+private class RamadanMotif(size: Size) {
+    private val unit = minOf(size.width, size.height) / 100f
+    private val x = size.width * 0.34f
+    private val top = 0f
+    private val stroke = Stroke(width = unit * 0.7f)
+    private val lantern = Path().apply {
+        // The chain, the ring, the cap, the body (wider in the middle, like a fanous), the point below
+        val chainEnd = top + unit * 9f
+        moveTo(x, top)
+        lineTo(x, chainEnd)
+        addOval(Rect(x - unit * 1.2f, chainEnd, x + unit * 1.2f, chainEnd + unit * 2.4f))
+        val capTop = chainEnd + unit * 2.4f
+        val capBottom = capTop + unit * 3.5f
+        moveTo(x - unit * 2f, capTop + unit * 0.6f)
+        lineTo(x + unit * 2f, capTop + unit * 0.6f)
+        lineTo(x + unit * 4.5f, capBottom)
+        lineTo(x - unit * 4.5f, capBottom)
+        close()
+        val bodyBottom = capBottom + unit * 11f
+        moveTo(x - unit * 4.5f, capBottom)
+        lineTo(x - unit * 6f, capBottom + unit * 5.5f)
+        lineTo(x - unit * 4f, bodyBottom)
+        lineTo(x + unit * 4f, bodyBottom)
+        lineTo(x + unit * 6f, capBottom + unit * 5.5f)
+        lineTo(x + unit * 4.5f, capBottom)
+        // Its windows
+        moveTo(x, capBottom)
+        lineTo(x, bodyBottom)
+        moveTo(x - unit * 6f, capBottom + unit * 5.5f)
+        lineTo(x + unit * 6f, capBottom + unit * 5.5f)
+        moveTo(x - unit * 4f, bodyBottom)
+        lineTo(x - unit * 2.5f, bodyBottom + unit * 2.5f)
+        lineTo(x + unit * 2.5f, bodyBottom + unit * 2.5f)
+        lineTo(x + unit * 4f, bodyBottom)
+        moveTo(x, bodyBottom + unit * 2.5f)
+        lineTo(x, bodyBottom + unit * 5f)
+    }
+    private val crescent = Path().apply {
+        val cx = x + unit * 16f
+        val cy = top + unit * 10f
+        val r = unit * 5f
+        val full = Path().apply { addOval(Rect(cx - r, cy - r, cx + r, cy + r)) }
+        val cut = Path().apply { addOval(Rect(cx - r * 0.55f, cy - r * 1.15f, cx + r * 1.35f, cy + r * 0.75f)) }
+        op(full, cut, PathOperation.Difference)
+    }
+
+    /** In [ink]: the accent at the motif's own faint alpha. */
+    fun draw(scope: DrawScope, ink: Color) {
+        scope.drawPath(lantern, ink, style = stroke)
+        scope.drawPath(crescent, ink)
     }
 }
 

@@ -1,5 +1,24 @@
 package com.simoneluconi.betterauto.ui.map
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +58,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.car.CarState
+import com.simoneluconi.betterauto.map.nav.BridgeGuide
+import com.simoneluconi.betterauto.map.nav.BridgeMove
 import com.simoneluconi.betterauto.map.nav.Destination
 import com.simoneluconi.betterauto.map.nav.Maneuver
 import com.simoneluconi.betterauto.map.nav.ManeuverKind
@@ -60,11 +81,13 @@ import java.time.LocalTime
 import kotlin.math.roundToInt
 
 /**
- * The next maneuver, as a factory navigation shows it: its arrow, how far it is, the street it leads onto,
- * and under it the arrival time with what is left, and the way to end the navigation ([onEnd]).
+ * The next maneuver, as a factory navigation shows it: its arrow, how far it is, the street it leads onto, the lanes
+ * to be in when the route has them and it is near ([LANES_M]), and under it the arrival time with what is left, and
+ * the way to end the navigation ([onEnd]). [junctionShown]: the junction close-up is on, and draws lanes that split
+ * itself once it comes up.
  */
 @Composable
-fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Unit)? = null) {
+fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Unit)? = null, junctionShown: Boolean = false) {
     val colors = LocalCarColors.current
     val units = rememberUnits()
     val locale = LocalFormatLocale.current
@@ -76,8 +99,15 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Uni
             .width(IntrinsicSize.Max)
             .shadow(8.dp, RoundedCornerShape(24.dp))
             .glass(RoundedCornerShape(24.dp)) { it.glass }
-            .clip(RoundedCornerShape(24.dp)),
+            .clip(RoundedCornerShape(24.dp))
+            .animateContentSize(),
     ) {
+        val toNext = if (nav.rerouting) null else nav.toNextM
+        // Close to it: the arrow breathes and its tile lights up, so a glance says "now"
+        val now = toNext != null && toNext < NOW_M && next != null && next.kind != ManeuverKind.ARRIVE
+        val pulse = rememberInfiniteTransition(label = "now")
+        val beat by pulse.animateFloat(1f, 1.08f, infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "beat")
+        val tile by animateColorAsState(if (now) colors.accent else colors.map.route, tween(400), label = "tile")
         Row(
             Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -85,18 +115,74 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Uni
         ) {
             Box(
                 // The route's blue, as the line on the map it points along
-                Modifier.size(76.dp).clip(RoundedCornerShape(18.dp)).background(colors.map.route),
+                Modifier
+                    .size(80.dp)
+                    .graphicsLayer { if (now) { scaleX = beat; scaleY = beat } }
+                    .shadow(if (now) 12.dp else 4.dp, RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Brush.verticalGradient(listOf(tile.copy(alpha = 0.85f), tile))),
                 contentAlignment = Alignment.Center,
             ) {
-                val kind = next?.kind ?: ManeuverKind.ARRIVE
-                // Clockwise where traffic keeps left: the arrow drawn for the right, mirrored
-                val mirrored = kind == ManeuverKind.ROUNDABOUT && roundaboutsClockwise()
-                CarIcon(iconOf(kind), SignWhite, Modifier.size(52.dp).graphicsLayer { scaleX = if (mirrored) -1f else 1f })
+                // A new maneuver slides in from below, the one done slides away up
+                AnimatedContent(
+                    targetState = next?.let { it.kind to it.beginIndex },
+                    transitionSpec = {
+                        (slideInVertically(tween(380)) { it } + fadeIn(tween(380))) togetherWith
+                            (slideOutVertically(tween(300)) { -it } + fadeOut(tween(300)))
+                    },
+                    label = "arrow",
+                ) { key ->
+                    val kind = key?.first ?: ManeuverKind.ARRIVE
+                    // Clockwise where traffic keeps left: the arrow drawn for the right, mirrored
+                    val mirrored = kind == ManeuverKind.ROUNDABOUT && roundaboutsClockwise()
+                    CarIcon(iconOf(kind), SignWhite, Modifier.size(54.dp).graphicsLayer { scaleX = if (mirrored) -1f else 1f })
+                }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val distance = if (nav.rerouting) null else distanceText(nav.toNextM, units)
-                CarLabel(distance ?: "…", 34.sp, colors.text, weight = FontWeight.ExtraBold, tabularNumbers = true)
-                if (next != null) CarLabel(maneuverLabel(next), 20.sp, colors.text2, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val distance = toNext?.let { distanceText(it, units) }
+                CarLabel(distance ?: "…", 36.sp, if (now) colors.accent else colors.text, weight = FontWeight.ExtraBold, tabularNumbers = true)
+                AnimatedContent(
+                    targetState = next,
+                    transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
+                    label = "label",
+                ) { m ->
+                    if (m != null) CarLabel(maneuverLabel(m), 20.sp, colors.text2, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true)
+                }
+                // Which lanes to be in, as the maneuver nears; the close-up has them once it shows
+                val lanes = junctionLanes(next)
+                val lanesShown = lanes.isNotEmpty() && toNext != null && toNext <= LANES_M &&
+                    !(junctionShown && toNext <= JunctionRules.SHOW_M && JunctionRules.lanesSplit(lanes))
+                AnimatedVisibility(lanesShown, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    Box(Modifier.padding(top = 2.dp)) { LaneRow(lanes, compact = true) }
+                }
+                // Counting down to it over the last stretch: the bar fills as the car gets there
+                val fill by animateFloatAsState(
+                    if (toNext == null || toNext > COUNTDOWN_M) 0f else (1f - toNext / COUNTDOWN_M).toFloat().coerceIn(0f, 1f),
+                    tween(900), label = "fill",
+                )
+                AnimatedVisibility(toNext != null && toNext <= COUNTDOWN_M, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    Box(Modifier.padding(top = 4.dp).width(200.dp).height(6.dp).clip(RoundedCornerShape(50)).background(colors.line)) {
+                        Box(Modifier.fillMaxWidth(fill).height(6.dp).clip(RoundedCornerShape(50)).background(if (now) colors.accent else colors.map.route))
+                    }
+                }
+            }
+        }
+        // The one right after it, when it comes quickly: "Then ↱"
+        val then = next?.let { thenManeuver(nav.route, it) }
+        AnimatedVisibility(then != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            val m = then ?: return@AnimatedVisibility
+            Row(
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    .clip(RoundedCornerShape(50)).background(colors.map.route.copy(alpha = 0.14f))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CarLabel(stringResource(R.string.nav_card_then), 17.sp, colors.text2, weight = FontWeight.Bold)
+                CarIcon(iconOf(m.kind), colors.map.route, Modifier.size(24.dp))
+                m.street?.substringBefore('/')?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                    CarLabel(it, 16.sp, colors.text2, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true)
+                }
             }
         }
         Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(colors.line))
@@ -221,29 +307,76 @@ private fun EndButton(onEnd: () -> Unit) {
 
 private const val END_ASK_MS = 4_000L
 
+/** Closer than this the maneuver is "now": the arrow pulses. */
+private const val NOW_M = 80.0
+/** The lanes show under the label within this of the maneuver. */
+private const val LANES_M = 500.0
+/** The countdown bar shows over this last stretch before a maneuver. */
+private const val COUNTDOWN_M = 500.0
+/** A maneuver this soon after the next one is shown with it ("Then"). */
+private const val THEN_M = 300.0
+
+/** The maneuver right after [next] when it comes within [THEN_M] of it, else null. */
+internal fun thenManeuver(route: NavRoute, next: Maneuver): Maneuver? {
+    val i = route.maneuvers.indexOf(next)
+    val after = route.maneuvers.getOrNull(i + 1)?.takeIf { i >= 0 && it.kind != ManeuverKind.ARRIVE } ?: return null
+    val c = route.cumulative
+    val gap = c.getOrElse(after.beginIndex) { return null } - c.getOrElse(next.beginIndex) { return null }
+    return after.takeIf { gap in 0.0..THEN_M }
+}
+
 /**
  * What the card says under the distance, read at a glance: the street it leads onto, else a few words for the
- * maneuver, never the server's whole sentence ("Svolta a destra su… Poi…"). A roundabout says its exit first.
+ * maneuver, never the server's whole sentence ("Svolta a destra su… Poi…"). A roundabout says its exit first; a
+ * fork or a ramp its side before the street ("Keep left · …"), on a bridge whether it stays up or goes down.
  */
 @Composable
 private fun maneuverLabel(m: Maneuver): String {
     val exit = m.roundaboutExit?.takeIf { m.kind == ManeuverKind.ROUNDABOUT }?.let { stringResource(R.string.nav_card_exit, it) }
     val street = m.street?.substringBefore('/')?.trim()?.takeIf { it.isNotEmpty() }
     if (exit != null) return if (street != null) "$exit · $street" else exit
-    return street ?: stringResource(
-        when (m.kind) {
-            ManeuverKind.STRAIGHT -> R.string.nav_card_straight
-            ManeuverKind.SLIGHT_RIGHT -> R.string.nav_card_slight_right
-            ManeuverKind.RIGHT -> R.string.nav_card_right
-            ManeuverKind.SHARP_RIGHT -> R.string.nav_card_sharp_right
-            ManeuverKind.SLIGHT_LEFT -> R.string.nav_card_slight_left
-            ManeuverKind.LEFT -> R.string.nav_card_left
-            ManeuverKind.SHARP_LEFT -> R.string.nav_card_sharp_left
-            ManeuverKind.U_TURN -> R.string.nav_card_u_turn
-            ManeuverKind.ROUNDABOUT -> R.string.nav_card_roundabout
-            ManeuverKind.ARRIVE -> R.string.nav_destination_label
-        },
-    )
+    val side = BridgeGuide.side(m.kind)
+    when (m.bridge) {
+        BridgeMove.STAY -> return stringResource(
+            when {
+                side == null || side == 0 -> R.string.nav_bridge_stay
+                side < 0 -> R.string.nav_bridge_stay_left
+                else -> R.string.nav_bridge_stay_right
+            },
+        )
+        BridgeMove.DOWN -> return stringResource(if (side != null && side < 0) R.string.nav_bridge_down_left else R.string.nav_bridge_down_right)
+        null -> {}
+    }
+    if (m.kind in Forks) {
+        val words = stringResource(kindLabel(m.kind))
+        return if (street != null) "$words · $street" else words
+    }
+    return street ?: stringResource(kindLabel(m.kind))
+}
+
+/** The forks, ramps and merges: their words lead, the street follows. */
+private val Forks = setOf(
+    ManeuverKind.KEEP_LEFT, ManeuverKind.KEEP_RIGHT, ManeuverKind.KEEP_STRAIGHT, ManeuverKind.RAMP_LEFT, ManeuverKind.RAMP_RIGHT, ManeuverKind.MERGE,
+)
+
+/** A few words for a maneuver of [kind]. */
+private fun kindLabel(kind: ManeuverKind): Int = when (kind) {
+        ManeuverKind.STRAIGHT -> R.string.nav_card_straight
+        ManeuverKind.SLIGHT_RIGHT -> R.string.nav_card_slight_right
+        ManeuverKind.RIGHT -> R.string.nav_card_right
+        ManeuverKind.SHARP_RIGHT -> R.string.nav_card_sharp_right
+        ManeuverKind.SLIGHT_LEFT -> R.string.nav_card_slight_left
+        ManeuverKind.LEFT -> R.string.nav_card_left
+        ManeuverKind.SHARP_LEFT -> R.string.nav_card_sharp_left
+        ManeuverKind.U_TURN -> R.string.nav_card_u_turn
+        ManeuverKind.ROUNDABOUT -> R.string.nav_card_roundabout
+        ManeuverKind.ARRIVE -> R.string.nav_destination_label
+        ManeuverKind.KEEP_LEFT -> R.string.nav_card_keep_left
+        ManeuverKind.KEEP_RIGHT -> R.string.nav_card_keep_right
+        ManeuverKind.KEEP_STRAIGHT -> R.string.nav_card_keep_straight
+        ManeuverKind.RAMP_LEFT -> R.string.nav_card_ramp_left
+        ManeuverKind.RAMP_RIGHT -> R.string.nav_card_ramp_right
+        ManeuverKind.MERGE -> R.string.nav_card_merge
 }
 
 /** A maneuver's arrow: on the card, and drawn for the car's cluster. */
@@ -258,6 +391,12 @@ internal fun iconOf(kind: ManeuverKind): ImageVector = when (kind) {
     ManeuverKind.U_TURN -> CarIcons.UTurn
     ManeuverKind.ROUNDABOUT -> CarIcons.Roundabout
     ManeuverKind.ARRIVE -> CarIcons.Arrive
+    ManeuverKind.KEEP_LEFT -> CarIcons.KeepLeft
+    ManeuverKind.KEEP_RIGHT -> CarIcons.KeepRight
+    ManeuverKind.KEEP_STRAIGHT -> CarIcons.KeepStraight
+    ManeuverKind.RAMP_LEFT -> CarIcons.RampLeft
+    ManeuverKind.RAMP_RIGHT -> CarIcons.RampRight
+    ManeuverKind.MERGE -> CarIcons.Merge
 }
 
 /** "350 m", "1,2 km": rounded as a driver reads it, in the driver's units. */

@@ -58,6 +58,7 @@ import com.simoneluconi.betterauto.settings.Section
 import com.simoneluconi.betterauto.ui.CarIcon
 import com.simoneluconi.betterauto.ui.CarIcons
 import com.simoneluconi.betterauto.ui.carClickable
+import com.simoneluconi.betterauto.projection.Projection
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.ui.theme.glass
 
@@ -102,6 +103,8 @@ fun AppRail(
     // Linked smart-home services sit with the apps, each with its own icon
     val homes by SmartHome.linked.collectAsStateWithLifecycle()
     val screenHome by SmartHome.screenProvider.collectAsStateWithLifecycle()
+    // The phone's own screen on the car (videos), only when the driver asked for it
+    val phoneScreen by settings.videoOnCar.collectAsStateWithLifecycle()
     // The knob starts from the current section's button (or its group), else from the first one
     val focused = buttons.firstOrNull { b ->
         when (b) {
@@ -120,7 +123,7 @@ fun AppRail(
     BoxWithConstraints(if (vertical) Modifier.fillMaxHeight().width(RAIL_WIDTH).then(pill) else Modifier.fillMaxWidth().height(RAIL_HEIGHT).then(pill)) {
         // Media apps take the room left by the sections, never pushing Settings out of the screen
         val length = if (vertical) maxHeight else maxWidth
-        val free = ((length - SLOT * (buttons.size + 1 + homes.size) - DIVIDER) / SLOT).toInt().coerceIn(0, MAX_APPS)
+        val free = ((length - SLOT * (buttons.size + 1 + homes.size + (if (phoneScreen) 1 else 0)) - DIVIDER) / SLOT).toInt().coerceIn(0, MAX_APPS)
         val apps = remember(pinned, recent, followed, free) {
             RailLayout.mediaApps(pinned, recent, followed) { MediaApps.suggested(context) }
                 .mapNotNull { MediaApps.info(context, it) }.take(free)
@@ -178,6 +181,10 @@ fun AppRail(
                 }
             }
             Spacer(spacerModifier)
+            if (phoneScreen) RailButton(
+                CarIcons.Cast, stringResource(R.string.rail_phone_screen), selected = false,
+                onLongClick = { BarEditor.open(null) },
+            ) { Projection.active?.showPhone(true) }
             RailButton(
                 CarIcons.Settings, stringResource(R.string.nav_settings), section == Section.SETTINGS,
                 modifier = if (focused == null) Modifier.focusRequester(firstFocus) else Modifier,

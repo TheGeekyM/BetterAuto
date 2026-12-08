@@ -129,6 +129,29 @@ class CommandParserTest {
     }
 
     @Test
+    fun egyptianAcPhrases() {
+        // Said to the assistant in the car: the climate, never a song to search
+        assertEquals(VoiceCommand.AcPower(true), parser.parse("ممكن تفتحي التكييف"))
+        assertEquals(VoiceCommand.AcPower(true), parser.parse("شغلي التكييف"))
+        assertEquals(VoiceCommand.AcPower(true), parser.parse("شغّلي التكييف"))
+        assertEquals(VoiceCommand.AcPower(true), parser.parse("ممكن تشغلي التكييف لو سمحتي"))
+        assertEquals(VoiceCommand.AcPower(false), parser.parse("اقفلي التكييف"))
+        assertEquals(VoiceCommand.AcPower(false), parser.parse("ممكن تقفلي التكييف"))
+        // More or less of the A/C: the fan, never a warmer cabin
+        assertEquals(VoiceCommand.Fan(1), parser.parse("علّي التكييف"))
+        assertEquals(VoiceCommand.Fan(1), parser.parse("علي التكييف شوية"))
+        assertEquals(VoiceCommand.Fan(-1), parser.parse("وطّي التكييف"))
+        assertEquals(VoiceCommand.Fan(-1), parser.parse("وطي التكييف شوية"))
+        // A temperature named is still the temperature
+        assertEquals(VoiceCommand.AcTemp(delta = 1), parser.parse("علّي الحرارة"))
+        assertEquals(VoiceCommand.AcTemp(value = 22), parser.parse("خلي التكييف ٢٢"))
+        // And the fast path takes them: no cloud needed
+        listOf("ممكن تفتحي التكييف", "شغلي التكييف", "اقفلي التكييف", "علّي التكييف", "وطّي التكييف").forEach {
+            assertEquals(it, true, com.simoneluconi.betterauto.voice.cloud.Brain.fastPath(parser.parse(it), emptyList()))
+        }
+    }
+
+    @Test
     fun dismissals() {
         listOf(
             "nothing", "Nothing, close.", "no nothing", "close it", "Shut up!", "be quiet", "never mind", "cancel",

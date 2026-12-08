@@ -17,6 +17,8 @@ import com.simoneluconi.betterauto.map.nav.Destinations
 import com.simoneluconi.betterauto.map.nav.Navigation
 import com.simoneluconi.betterauto.map.nav.Trip
 import com.simoneluconi.betterauto.phone.PhoneCountry
+import com.simoneluconi.betterauto.prayer.EidGreeting
+import com.simoneluconi.betterauto.prayer.Ramadan
 import com.simoneluconi.betterauto.settings.AppLocales
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.car.TemperatureUnit
@@ -52,6 +54,12 @@ internal object ArrivalBrief {
             Persona.DayPart.MORNING -> if (who != null) res.getString(R.string.assist_brief_morning_named, who) else res.getString(R.string.assist_brief_morning)
             Persona.DayPart.EVENING -> if (who != null) res.getString(R.string.assist_brief_evening_named, who) else res.getString(R.string.assist_brief_evening)
             Persona.DayPart.NIGHT -> if (who != null) res.getString(R.string.assist_brief_night_named, who) else res.getString(R.string.assist_brief_night)
+        }.let { hello ->
+            // Eid al-Fitr, with the Ramadan look on: the greeting once, the first drive of the day
+            val today = now.toLocalDate()
+            val eid = settings.ambientTheme.value.followsRamadan && Ramadan.isEidAlFitr(today, settings.ramadanOffset.value) &&
+                EidGreeting.offer(context, today)
+            if (eid) hello + (if (locale.language == "ar") "، " else ". ") + res.getString(R.string.assist_brief_eid) else hello
         }
         val facts = ArrayList<String>()
         // Outside temperature, only as the car says it in this session

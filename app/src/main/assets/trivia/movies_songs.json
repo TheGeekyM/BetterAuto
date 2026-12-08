@@ -1,0 +1,17 @@
+{
+  "category": "movies_songs",
+  "questions": [
+    {"answer": 0, "ar": {"q": "أم كلثوم كان لقبها إيه؟", "choices": ["كوكب الشرق", "العندليب الأسمر", "موسيقار الأجيال"]}, "en": {"q": "What was Umm Kulthum's famous title?", "choices": ["Star of the East", "The Dark Nightingale", "Musician of Generations"]}},
+    {"answer": 0, "ar": {"q": "عبد الحليم حافظ كان لقبه إيه؟", "choices": ["العندليب الأسمر", "كوكب الشرق", "وحش الشاشة"]}, "en": {"q": "What was Abdel Halim Hafez's nickname?", "choices": ["The Dark Nightingale", "Star of the East", "Beast of the Screen"]}},
+    {"answer": 0, "ar": {"q": "مين اللي اتلقب بموسيقار الأجيال؟", "choices": ["محمد عبد الوهاب", "بليغ حمدي", "سيد درويش"]}, "en": {"q": "Who was called the Musician of Generations?", "choices": ["Mohamed Abdel Wahab", "Baligh Hamdi", "Sayed Darwish"]}},
+    {"answer": 0, "ar": {"q": "مين اللي اتلقبت بسيدة الشاشة العربية؟", "choices": ["فاتن حمامة", "سعاد حسني", "شادية"]}, "en": {"q": "Who was called the Lady of the Arab Screen?", "choices": ["Faten Hamama", "Soad Hosny", "Shadia"]}},
+    {"answer": 0, "ar": {"q": "أنهي ممثل لقبه الزعيم؟", "choices": ["عادل إمام", "أحمد زكي", "فريد شوقي"]}, "en": {"q": "Which actor is known as the Leader, Al Zaeem?", "choices": ["Adel Emam", "Ahmed Zaki", "Farid Shawqi"]}},
+    {"answer": 0, "ar": {"q": "مين اتلقبت بسندريلا الشاشة العربية؟", "choices": ["سعاد حسني", "ليلى مراد", "نادية لطفي"]}, "en": {"q": "Who was called the Cinderella of Arab cinema?", "choices": ["Soad Hosny", "Laila Mourad", "Nadia Lutfi"]}},
+    {"answer": 0, "ar": {"q": "مين كان لقبه وحش الشاشة؟", "choices": ["فريد شوقي", "محمود المليجي", "رشدي أباظة"]}, "en": {"q": "Who was nicknamed the Beast of the Screen?", "choices": ["Farid Shawqi", "Mahmoud El Meliguy", "Rushdy Abaza"]}},
+    {"answer": 0, "ar": {"q": "عمر الشريف مثل مع بيتر أوتول سنة 1962 في أنهي فيلم؟", "choices": ["لورانس العرب", "بن هور", "كليوباترا"]}, "en": {"q": "Omar Sharif starred with Peter O'Toole in which 1962 film?", "choices": ["Lawrence of Arabia", "Ben-Hur", "Cleopatra"]}},
+    {"answer": 0, "ar": {"q": "سيد درويش اتولد في أنهي مدينة؟", "choices": ["الإسكندرية", "القاهرة", "المنصورة"]}, "en": {"q": "In which city was Sayed Darwish born?", "choices": ["Alexandria", "Cairo", "Mansoura"]}},
+    {"answer": 0, "ar": {"q": "عمرو دياب لقبه المشهور إيه؟", "choices": ["الهضبة", "الكينج", "الزعيم"]}, "en": {"q": "What is Amr Diab's famous nickname?", "choices": ["Al Hadaba", "The King", "The Leader"]}},
+    {"answer": 0, "ar": {"q": "أنهي مطرب لقبه الكينج؟", "choices": ["محمد منير", "هاني شاكر", "علي الحجار"]}, "en": {"q": "Which singer is nicknamed the King?", "choices": ["Mohamed Mounir", "Hany Shaker", "Ali El Haggar"]}},
+    {"answer": 0, "ar": {"q": "مين الأديب المصري صاحب الثلاثية اللي رواياته اتعملت أفلام كتير وخد نوبل سنة 1988؟", "choices": ["نجيب محفوظ", "طه حسين", "توفيق الحكيم"]}, "en": {"q": "Which Egyptian writer, whose novels became many films, won the Nobel Prize in 1988?", "choices": ["Naguib Mahfouz", "Taha Hussein", "Tawfiq al-Hakim"]}}
+  ]
+}

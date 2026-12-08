@@ -10,7 +10,6 @@ import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
-import com.simoneluconi.betterauto.BuildConfig
 import com.simoneluconi.betterauto.EventLog
 import com.simoneluconi.betterauto.R
 import com.simoneluconi.betterauto.audio.CarVoice
@@ -24,6 +23,7 @@ import com.simoneluconi.betterauto.voice.Speech
 import com.simoneluconi.betterauto.voice.TtsToPcm
 import com.simoneluconi.betterauto.voice.VoiceAssistant
 import com.simoneluconi.betterauto.voice.VoiceState
+import com.simoneluconi.betterauto.voice.cloud.AiKeys
 import com.simoneluconi.betterauto.voice.cloud.CloudSpeech
 import com.simoneluconi.betterauto.voice.wake.WakeListener
 import kotlinx.coroutines.CoroutineScope
@@ -163,12 +163,12 @@ object Azan {
     private fun synthesizeOnline(context: Context, text: String): Pcm? {
         val settings = LauncherSettings.get(context)
         val arabic = AppLocales.voice(context).language == "ar"
-        val (samples, rate) = CloudSpeech.synthesize(BuildConfig.GEMINI_KEY, settings.geminiVoice.value.apiName, text, arabic) ?: return null
+        val (samples, rate) = CloudSpeech.synthesize(AiKeys.gemini(context), settings.geminiVoice.value.apiName, text, arabic) ?: return null
         return Pcm(FloatArray(samples.size) { samples[it] / 32768f }, rate, 1)
     }
 
     private fun online(context: Context): Boolean {
-        if (BuildConfig.GEMINI_KEY.isBlank() || LauncherSettings.get(context).voiceBrain.value == VoiceBrain.OFFLINE) return false
+        if (AiKeys.gemini(context).isBlank() || LauncherSettings.get(context).voiceBrain.value == VoiceBrain.OFFLINE) return false
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)

@@ -17,13 +17,25 @@ import org.json.JSONObject
 object GoogleRoutes {
     private const val URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
     private const val FIELDS = "routes.duration,routes.distanceMeters,routes.description,routes.polyline.encodedPolyline," +
-        "routes.travelAdvisory.speedReadingIntervals,routes.legs.steps.staticDuration," +
-        "routes.legs.steps.polyline.encodedPolyline,routes.legs.steps.navigationInstruction"
+        "routes.legs.steps.staticDuration,routes.legs.steps.polyline.encodedPolyline,routes.legs.steps.navigationInstruction"
+
+    /**
+     * The traffic along the line: the route's intervals, each leg's (with the leg's line they count on) when the
+     * route's are missing. Asked with TRAFFIC_ON_POLYLINE, which bills the request as Compute Routes Enterprise
+     * instead of Pro (traffic-aware routing and the heading are Pro already): the route traffic setting drops it.
+     */
+    private const val TRAFFIC_FIELDS = ",routes.travelAdvisory.speedReadingIntervals," +
+        "routes.legs.travelAdvisory.speedReadingIntervals,routes.legs.polyline.encodedPolyline"
 
     val available: Boolean get() = BuildConfig.PLACES_KEY.isNotEmpty()
 
-    /** [alternatives]: other routes too (Google gives them only for a trip without stops). */
-    fun request(context: Context, from: MapFix, places: List<Destination>, language: String, alternatives: Boolean = false): Request {
+    /**
+     * [alternatives]: other routes too (Google gives them only for a trip without stops). [traffic]: the traffic along
+     * the line too, for the map (a dearer request: [TRAFFIC_FIELDS]).
+     */
+    fun request(
+        context: Context, from: MapFix, places: List<Destination>, language: String, alternatives: Boolean = false, traffic: Boolean = true,
+    ): Request {
         fun waypoint(lat: Double, lon: Double) =
             JSONObject().put("location", JSONObject().put("latLng", JSONObject().put("latitude", lat).put("longitude", lon)))
         val origin = waypoint(from.latitude, from.longitude)
@@ -37,14 +49,14 @@ object GoogleRoutes {
             .put("polylineQuality", "HIGH_QUALITY")
             .put("languageCode", language)
             .put("units", "METRIC")
-            // The traffic along the line, for the map
-            .put("extraComputations", JSONArray().put("TRAFFIC_ON_POLYLINE"))
+        // The traffic along the line, for the map
+        if (traffic) body.put("extraComputations", JSONArray().put("TRAFFIC_ON_POLYLINE"))
         if (alternatives && places.size == 1) body.put("computeAlternativeRoutes", true)
         // Every stop a leg of its own, with an arrival
         if (places.size > 1) body.put("intermediates", JSONArray().apply { places.dropLast(1).forEach { put(waypoint(it.latitude, it.longitude)) } })
         return Request.Builder().url(URL)
             .header("X-Goog-Api-Key", BuildConfig.PLACES_KEY)
-            .header("X-Goog-FieldMask", FIELDS)
+            .header("X-Goog-FieldMask", if (traffic) FIELDS + TRAFFIC_FIELDS else FIELDS)
             .header("X-Android-Package", context.packageName)
             .apply { PlaceSearch.signingSha1(context)?.let { header("X-Android-Cert", it) } }
             .post(body.toString().toRequestBody("application/json".toMediaType()))
@@ -85,7 +97,7 @@ object GoogleRoutes {
                 val text = nav?.optString("instructions").orEmpty()
                 val instruction = text.substringBefore('\n').trim()
                 val spoken = text.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
-                val kind = kindOf(nav?.optString("maneuver").orEmpty())
+                val kind = kindOf(nav?.optString("maneuver").orEmpty(), instruction)
                 maneuvers += Maneuver(
                     kind = kind,
                     instruction = instruction,
@@ -106,9 +118,11 @@ object GoogleRoutes {
         val plain = NavRoute(points.toDoubleArray(), maneuvers, route.optDouble("distanceMeters"), duration, legEnds)
         val static = stretches.sumOf { it.third }
         val times = if (static > 0) NavRoute.secondsToPoints(plain.cumulative, stretches.map { (a, b, t) -> Triple(a, b, t * duration / static) }) else null
+        val cumulative = plain.cumulative
         return NavRoute(
             plain.points, maneuvers, plain.lengthM, duration, legEnds, times,
             traffic = trafficOf(route), description = route.optString("description").takeIf { it.isNotBlank() },
+            trafficSegments = RouteTraffic.segments(route, cumulative.last(), DoubleArray(legEnds.size) { cumulative[legEnds[it]] }),
         )
     }
 
@@ -140,15 +154,42 @@ object GoogleRoutes {
     private val Street = Regex("\\b(?:onto|on) (.+)$")
     private val Exit = Regex("(\\d+)(?:st|nd|rd|th) exit")
 
-    internal fun kindOf(maneuver: String): ManeuverKind = when (maneuver) {
-        "TURN_SLIGHT_RIGHT", "RAMP_RIGHT", "FORK_RIGHT" -> ManeuverKind.SLIGHT_RIGHT
+    /**
+     * Google's maneuver as our arrow. A fork is a keep (the road goes on), a ramp leaves it. A step that says only
+     * "straight", a name change or nothing at all may still be a fork in its words ("Keep left to stay on…"): read
+     * from [instruction] then, in the languages the guidance speaks.
+     */
+    internal fun kindOf(maneuver: String, instruction: String = ""): ManeuverKind = when (maneuver) {
+        "TURN_SLIGHT_RIGHT" -> ManeuverKind.SLIGHT_RIGHT
         "TURN_RIGHT" -> ManeuverKind.RIGHT
         "TURN_SHARP_RIGHT" -> ManeuverKind.SHARP_RIGHT
-        "TURN_SLIGHT_LEFT", "RAMP_LEFT", "FORK_LEFT" -> ManeuverKind.SLIGHT_LEFT
+        "TURN_SLIGHT_LEFT" -> ManeuverKind.SLIGHT_LEFT
         "TURN_LEFT" -> ManeuverKind.LEFT
         "TURN_SHARP_LEFT" -> ManeuverKind.SHARP_LEFT
         "UTURN_LEFT", "UTURN_RIGHT" -> ManeuverKind.U_TURN
         "ROUNDABOUT_LEFT", "ROUNDABOUT_RIGHT" -> ManeuverKind.ROUNDABOUT
-        else -> ManeuverKind.STRAIGHT
+        "FORK_LEFT" -> ManeuverKind.KEEP_LEFT
+        "FORK_RIGHT" -> ManeuverKind.KEEP_RIGHT
+        "RAMP_LEFT" -> ManeuverKind.RAMP_LEFT
+        "RAMP_RIGHT" -> ManeuverKind.RAMP_RIGHT
+        "MERGE" -> ManeuverKind.MERGE
+        else -> keepIn(instruction) ?: ManeuverKind.STRAIGHT
     }
+
+    /** "Keep left…", "ابق على اليسار…", "Mantieni la sinistra…": the side of a fork told in words only; null otherwise. */
+    internal fun keepIn(instruction: String): ManeuverKind? {
+        val text = instruction.lowercase()
+        if (!KeepWords.containsMatchIn(text)) return null
+        val left = LeftWords.containsMatchIn(text)
+        val right = RightWords.containsMatchIn(text)
+        return when {
+            left && !right -> ManeuverKind.KEEP_LEFT
+            right && !left -> ManeuverKind.KEEP_RIGHT
+            else -> null
+        }
+    }
+
+    private val KeepWords = Regex("\\bkeep\\b|\\bstay\\b|mantieni|tieni|ابق|إبق|الزم|التزم|خليك|حافظ")
+    private val LeftWords = Regex("\\bleft\\b|sinistra|يسار|اليسار|الأيسر|شمال")
+    private val RightWords = Regex("\\bright\\b|destra|يمين|اليمين|الأيمن")
 }

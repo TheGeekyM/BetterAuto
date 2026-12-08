@@ -71,7 +71,7 @@ class RestTimer(
 
 /**
  * Over the road's limit: by more than [MARGIN_KMH] for [HOLD_MS] in a row, a chime, then at most one every
- * [REPEAT_MS]. Only with a known limit: an unknown one says nothing and breaks the run.
+ * [REPEAT_MS]. Only with a limit (the map's, else [com.simoneluconi.betterauto.map.roads.LimitGuess]'s): none says nothing and breaks the run.
  */
 class SpeedAlert {
     private var overSince: Long? = null
@@ -104,9 +104,11 @@ class SpeedAlert {
 }
 
 /**
- * The fuel getting low: below the reserve (either the level or the range the car gives) on [CONFIRM_READINGS]
+ * The fuel getting low: below the reserve (the range the car gives, else the level) on [CONFIRM_READINGS]
  * readings in a row (a tank sloshing in a bend reads low for a moment), said once; again only after the tank was
- * filled (the level [REFILL_PERCENT] points or the range [REFILL_KM] above the reserve).
+ * filled (the level [REFILL_PERCENT] points or the range [REFILL_KM] above the reserve). The car's own range wins
+ * over the level: a head unit that maps the wrong signal as the level (a Geely sent its fuel type, 0, as "0%")
+ * must not call for fuel with 340 km left.
  */
 class FuelAlert {
     private var lowReadings = 0
@@ -115,7 +117,7 @@ class FuelAlert {
 
     fun update(levelPercent: Int?, rangeKm: Int?, reserve: FuelReserve): Boolean {
         if (levelPercent == null && rangeKm == null) return false
-        val low = (levelPercent != null && levelPercent <= reserve.percent) || (rangeKm != null && rangeKm <= reserve.rangeKm)
+        val low = if (rangeKm != null) rangeKm <= reserve.rangeKm else levelPercent!! <= reserve.percent
         val refilled = (levelPercent != null && levelPercent >= reserve.percent + REFILL_PERCENT) ||
             (rangeKm != null && rangeKm >= reserve.rangeKm + REFILL_KM)
         if (!low) {
@@ -260,5 +262,33 @@ object LikelyDestination {
         val x = Math.toRadians(lon2 - lon1) * cos(Math.toRadians((lat1 + lat2) / 2))
         val y = Math.toRadians(lat2 - lat1)
         return sqrt(x * x + y * y) * 6_371_000.0
+    }
+}
+
+/**
+ * A road warning (a marked hazard, a speed camera) that had to wait for another voice (a navigation prompt, a message
+ * read): said right after it, never dropped, with the distance as it is when heard. The watches measure on a fix up
+ * to a second old; [now] takes off what the car drove since, and while the voice starts.
+ */
+object WarningDistance {
+    /** About how long the voice takes to start: the distance said is the one heard. */
+    const val LEAD_MS = 500L
+
+    /** How it is said: not at all (too close to help), the near form ("Pothole ahead"), or a number of metres. */
+    sealed interface Spoken {
+        data object Late : Spoken
+        data object Near : Spoken
+        data class Metres(val metres: Int) : Spoken
+    }
+
+    /** [metres] measured [sinceMs] ago at [speedMs]: how far it is once the voice starts. */
+    fun now(metres: Double, speedMs: Float?, sinceMs: Long): Double =
+        metres - (speedMs ?: 0f).coerceAtLeast(0f).toDouble() * (sinceMs.coerceAtLeast(0L) + LEAD_MS) / 1000.0
+
+    /** Under [lateM] nothing; under [nearM] the near form (none when it is not above [lateM]); else [rounded]. */
+    fun spoken(metres: Double, lateM: Double, nearM: Double, rounded: (Double) -> Int): Spoken = when {
+        metres < lateM -> Spoken.Late
+        metres < nearM -> Spoken.Near
+        else -> Spoken.Metres(rounded(metres))
     }
 }

@@ -344,12 +344,17 @@ class NavigationStatusChannel(
             ManeuverKind.U_TURN -> NavigationNextTurnEvent.NextTurnEnum.U_TURN
             ManeuverKind.ROUNDABOUT -> NavigationNextTurnEvent.NextTurnEnum.ROUNDABOUT_ENTER_AND_EXIT
             ManeuverKind.ARRIVE -> NavigationNextTurnEvent.NextTurnEnum.DESTINATION
+            ManeuverKind.KEEP_LEFT, ManeuverKind.KEEP_RIGHT, ManeuverKind.KEEP_STRAIGHT -> NavigationNextTurnEvent.NextTurnEnum.FORK
+            ManeuverKind.RAMP_LEFT, ManeuverKind.RAMP_RIGHT -> NavigationNextTurnEvent.NextTurnEnum.OFF_RAMP
+            ManeuverKind.MERGE -> NavigationNextTurnEvent.NextTurnEnum.MERGE
         }
 
         @Suppress("DEPRECATION")
         internal fun turnSide(kind: ManeuverKind): NavigationNextTurnEvent.TurnSide = when (kind) {
-            ManeuverKind.SLIGHT_LEFT, ManeuverKind.LEFT, ManeuverKind.SHARP_LEFT, ManeuverKind.U_TURN -> NavigationNextTurnEvent.TurnSide.LEFT
-            ManeuverKind.SLIGHT_RIGHT, ManeuverKind.RIGHT, ManeuverKind.SHARP_RIGHT -> NavigationNextTurnEvent.TurnSide.RIGHT
+            ManeuverKind.SLIGHT_LEFT, ManeuverKind.LEFT, ManeuverKind.SHARP_LEFT, ManeuverKind.U_TURN,
+            ManeuverKind.KEEP_LEFT, ManeuverKind.RAMP_LEFT -> NavigationNextTurnEvent.TurnSide.LEFT
+            ManeuverKind.SLIGHT_RIGHT, ManeuverKind.RIGHT, ManeuverKind.SHARP_RIGHT,
+            ManeuverKind.KEEP_RIGHT, ManeuverKind.RAMP_RIGHT -> NavigationNextTurnEvent.TurnSide.RIGHT
             else -> NavigationNextTurnEvent.TurnSide.UNSPECIFIED
         }
 
@@ -366,6 +371,12 @@ class NavigationStatusChannel(
             ManeuverKind.ROUNDABOUT ->
                 if (clockwise) NavigationManeuver.NavigationType.ROUNDABOUT_ENTER_AND_EXIT_CW else NavigationManeuver.NavigationType.ROUNDABOUT_ENTER_AND_EXIT_CCW
             ManeuverKind.ARRIVE -> NavigationManeuver.NavigationType.DESTINATION
+            ManeuverKind.KEEP_LEFT -> NavigationManeuver.NavigationType.KEEP_LEFT
+            ManeuverKind.KEEP_RIGHT -> NavigationManeuver.NavigationType.KEEP_RIGHT
+            ManeuverKind.KEEP_STRAIGHT -> NavigationManeuver.NavigationType.STRAIGHT
+            ManeuverKind.RAMP_LEFT -> NavigationManeuver.NavigationType.OFF_RAMP_SLIGHT_LEFT
+            ManeuverKind.RAMP_RIGHT -> NavigationManeuver.NavigationType.OFF_RAMP_SLIGHT_RIGHT
+            ManeuverKind.MERGE -> NavigationManeuver.NavigationType.MERGE_SIDE_UNSPECIFIED
         }
 
         /** The arrow as the cluster's picture: white lines on a transparent ground, centred at its size; [mirrored] left to right. */

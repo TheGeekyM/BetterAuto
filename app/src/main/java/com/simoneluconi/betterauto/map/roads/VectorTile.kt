@@ -16,6 +16,8 @@ object VectorTile {
         val attributes: Map<String, Any>,
         /** Lines (or rings) as x, y pairs in tile units. */
         val lines: List<IntArray>,
+        /** A point feature's x, y in tile units (a feature with no line); null otherwise. */
+        val point: IntArray? = null,
     )
 
     /** The layer named [name] in [tile], or null when the tile has none. */
@@ -73,7 +75,8 @@ object VectorTile {
                 if (key != null && value != null) attributes[key] = value
                 i += 2
             }
-            Feature(f.id, attributes, decodeLines(f.geometry))
+            val lines = decodeLines(f.geometry)
+            Feature(f.id, attributes, lines, if (lines.isEmpty()) firstPoint(f.geometry) else null)
         }
         return Layer(name, extent, features)
     }
@@ -164,6 +167,12 @@ object VectorTile {
         }
         if (current.size >= 4) lines += current.toIntArray()
         return lines
+    }
+
+    /** The first MoveTo of a geometry: a point feature's place. */
+    internal fun firstPoint(geometry: IntArray): IntArray? {
+        if (geometry.size < 3 || (geometry[0] and 0x7) != CMD_MOVE_TO || (geometry[0] ushr 3) < 1) return null
+        return intArrayOf(zigZag(geometry[1]), zigZag(geometry[2]))
     }
 
     private fun zigZag(n: Int): Int = (n ushr 1) xor -(n and 1)

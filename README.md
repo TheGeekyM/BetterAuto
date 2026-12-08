@@ -84,7 +84,7 @@ Developed and tested with a Raspberry Pi 4 running Crankshaft as the head unit:
 - 🗺️ **Map** in our own calm style, day and night, following the car: its own GPS when it has one,
   otherwise the phone's (switched on only while a map is on screen), heading from the way the car
   moves, and through tunnels an estimate from the car's speed. The road's name and number and its speed
-  limit (only where the map data states it), a zoom that widens with speed. Zoom with the knob, press to
+  limit (where the map data has none, guessed from the road's type and marked "~"), a zoom that widens with speed. Zoom with the knob, press to
   come back to the car; also as a home widget. Free OpenStreetMap data, no account.
 - 🧭 **Directions** (first version): a destination sent from another app ("Share" on a place), searched on
   the phone, picked among the recent ones or said ("take me to…"); stops on the way, reordered in the car or
@@ -103,7 +103,7 @@ Developed and tested with a Raspberry Pi 4 running Crankshaft as the head unit:
   unless a widget needs a permission, asked on the phone only when it is picked.
 - 🌗 **Day and night themes** following the car's lights.
 - 📐 **Any screen shape**, from 800×480 to wide dashboards and portrait displays.
-- 🌍 English and Italian, following the phone's language.
+- 🌍 English interface.
 
 Ideas for what could come next: speed camera warnings, fuel stations on the map, more smart-home
 services, a trip log, wireless Android Auto.

@@ -22,13 +22,23 @@ import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.tan
 
-/** The road the car is on, for the map: what the signs would say. */
-data class RoadState(val name: String?, val refs: List<RouteRef>, val limit: SpeedLimit?)
+/**
+ * The road the car is on, for the map: what the signs would say. [limit] only where the data states it; [roadClass]
+ * (Overture's: "motorway", "primary"…) and [link] (a slip road) for a guess where it doesn't ([LimitGuess]).
+ */
+data class RoadState(
+    val name: String?,
+    val refs: List<RouteRef>,
+    val limit: SpeedLimit?,
+    val roadClass: String? = null,
+    val link: Boolean = false,
+)
 
 /**
  * The road under the car, while a map is on screen ([request]): the roads around [MapLocation]'s position
  * from Overture's tiles ([RoadTileStore]), the one the car is on picked by [RoadMatcher], its name, number and
- * speed limit published in [state]. Only what the data states: a road without a limit shows none.
+ * speed limit published in [state]. Only what the data states: a road without a limit has none here (the map may show
+ * a guess from its class, [LimitGuess], marked as one).
  */
 object RoadInfo {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -41,6 +51,8 @@ object RoadInfo {
     private val lock = Mutex()
     private val matcher = RoadMatcher()
     @Volatile private var lastSegment: RoadSegment? = null
+    /** The roads around the last lookup, for [follow]. */
+    @Volatile private var lastRoads: List<RoadSegment> = emptyList()
 
     /** Tiles in memory, the latest used last. */
     private val tiles = LinkedHashMap<Pair<Int, Int>, List<RoadSegment>>(16, 0.75f, true)
@@ -75,18 +87,30 @@ object RoadInfo {
     private fun stop() {
         job?.cancel()
         job = null
+        lastSegment = null
+        lastRoads = emptyList()
         _state.value = null
     }
 
     private suspend fun onFix(fix: MapFix) {
         val roads = roadsNear(fix.latitude, fix.longitude) ?: return
-        val match = matcher.match(roads, fix.latitude, fix.longitude, fix.bearing, fix.accuracyM)
-        // What the data says about each road the car enters, without naming it (the log never says where the car is)
+        val match = matcher.match(roads, fix.latitude, fix.longitude, fix.bearing, fix.accuracyM, fix.speedMs)
+        lastRoads = roads
+        // What the data says about each road the car enters, and why it left the last, without naming it (the log
+        // never says where the car is)
+        matcher.event?.let { EventLog.log(it) }
         if (match?.segment !== lastSegment) {
             lastSegment = match?.segment
-            match?.segment?.let { s -> EventLog.log("Map: on a ${s.roadClass} road, ${s.limits.size} limit rule(s)${if (s.partial) ", piece of it" else ""}") }
+            match?.segment?.let { s ->
+                val kind = "${s.roadClass}${if (s.isLink) " link" else ""}"
+                val level = s.elevationAt(match.fraction)?.takeIf { it != 0 }?.let { ", level $it" } ?: ""
+                EventLog.log("Map: on a $kind road$level, ${s.limits.size} limit rule(s)${if (s.partial) ", piece of it" else ""}" +
+                    (matcher.reason?.let { " ($it)" } ?: ""))
+            }
         }
-        val next = match?.let { RoadState(it.segment.nameAt(it.fraction), it.segment.refs, it.segment.limitAt(it.fraction, it.direction)) }
+        val next = match?.let {
+            RoadState(it.segment.nameAt(it.fraction), it.segment.refs, it.segment.limitAt(it.fraction, it.direction), it.segment.roadClass, it.segment.isLink)
+        }
         if (next != _state.value) {
             if (next?.limit != _state.value?.limit) EventLog.log("Map: speed limit ${next?.limit?.let { "${it.value}${if (it.mph) " mph" else ""}" } ?: "unknown"}")
             _state.value = next
@@ -110,6 +134,19 @@ object RoadInfo {
         val along = if (diff <= 90) point.bearing else (point.bearing + 180) % 360
         return fix.copy(latitude = point.latitude, longitude = point.longitude, bearing = along.toFloat())
     }
+
+    /**
+     * [metres] on from a point along the road the car is on (and the roads it joins), the way [bearing] points: for
+     * [MapLocation]'s prediction through a gap. Null with no map on screen, no road known, or the point not on it.
+     */
+    fun follow(latitude: Double, longitude: Double, bearing: Double, metres: Double): RoadPoint? {
+        if (users == 0) return null
+        val road = lastSegment ?: return null
+        return RoadPath.advance(lastRoads, road, latitude, longitude, bearing, metres)
+    }
+
+    /** Overture's id of the road the car is on (kept with a road hazard report); null with none known. Never logged. */
+    val roadId: String? get() = if (users == 0) null else lastSegment?.id
 
     /**
      * The roads within reach of a point: its tile, plus the next ones when it is near their edge (a road there

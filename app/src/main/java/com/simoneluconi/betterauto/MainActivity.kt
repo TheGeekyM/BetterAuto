@@ -1,5 +1,13 @@
 package com.simoneluconi.betterauto
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.simoneluconi.betterauto.ui.theme.glassKey
 import com.simoneluconi.betterauto.ui.verticalScrollWithBar
 import android.Manifest
 import android.app.AppOpsManager
@@ -32,10 +40,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -71,6 +81,9 @@ import com.simoneluconi.betterauto.audio.CarAudio
 import com.simoneluconi.betterauto.audio.ShizukuAudio
 import com.simoneluconi.betterauto.aap.AapTls
 import com.simoneluconi.betterauto.assist.ParkedCarCard
+import com.simoneluconi.betterauto.carcare.DrivingScoreCard
+import com.simoneluconi.betterauto.carcare.TripsCard
+import com.simoneluconi.betterauto.history.HistoryCard
 import com.simoneluconi.betterauto.ui.CarIcon
 import com.simoneluconi.betterauto.ui.CarIcons
 import com.simoneluconi.betterauto.ui.vehicle.WarningAmber
@@ -81,6 +94,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.simoneluconi.betterauto.ui.CarLabel
+import com.simoneluconi.betterauto.ui.help.GuideEntryCard
+import com.simoneluconi.betterauto.ui.help.GuidePage
+import com.simoneluconi.betterauto.ui.help.WhatsNewSheet
 import com.simoneluconi.betterauto.ui.smarthome.SmartHomeCard
 import com.simoneluconi.betterauto.settings.SettingsCategory
 import com.simoneluconi.betterauto.ui.theme.CarTheme
@@ -120,19 +136,26 @@ class MainActivity : ComponentActivity() {
                     openRequest.value = null
                 }
                 SelfSignedNotice()
+                // Once after an install or update: the guide's new cards
+                WhatsNewSheet(onOpenGuide = { page = PhonePage.GUIDE })
                 // Kept here, above the pages: coming back from settings finds the home page where it was
-                val homeScroll = rememberScrollState()
+                var section by rememberSaveable { mutableStateOf(HomeSection.HOME) }
+                val homeScrolls = remember { HomeSection.entries.associateWith { ScrollState(0) } }
                 BackHandler(enabled = page != PhonePage.HOME) { page = PhonePage.HOME }
                 when (page) {
                     PhonePage.HOME -> PhoneHome(
-                        scroll = homeScroll,
+                        section = section,
+                        scrolls = homeScrolls,
+                        onSection = { section = it },
                         onOpenSetup = { page = PhonePage.SETUP },
                         onOpenWireless = { page = PhonePage.WIRELESS },
                         onOpenSettings = { page = PhonePage.SETTINGS },
                         onOpenSmartHome = { page = PhonePage.SMART_HOME },
                         onOpenLicences = { page = PhonePage.LICENCES },
+                        onOpenGuide = { page = PhonePage.GUIDE },
                     )
                     PhonePage.LICENCES -> LicencesPage(onBack = { page = PhonePage.HOME })
+                    PhonePage.GUIDE -> GuidePage(onBack = { page = PhonePage.HOME })
                     PhonePage.SETUP -> SetupPage(onBack = { page = PhonePage.HOME })
                     PhonePage.WIRELESS -> WirelessPage(pairWifi = pairWifi, onPairAsked = { pairWifi = false }, onBack = { page = PhonePage.HOME })
                     PhonePage.SETTINGS -> PhoneSettingsPage(onBack = { page = PhonePage.HOME })
@@ -150,7 +173,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class PhonePage { HOME, SETUP, WIRELESS, SETTINGS, SMART_HOME, LICENCES }
+private enum class PhonePage { HOME, SETUP, WIRELESS, SETTINGS, SMART_HOME, LICENCES, GUIDE }
 
 private enum class StepState { DONE, TODO, OPTIONAL }
 
@@ -197,50 +220,233 @@ private fun rememberSteps(): List<Step> {
     return steps
 }
 
+/** The sections of the home page, one per button of its sidebar. */
+private enum class HomeSection(val icon: ImageVector, val label: Int) {
+    HOME(CarIcons.Home, R.string.nav_home),
+    DRIVES(CarIcons.Gauge, R.string.phone_rail_drives),
+    SETUP(CarIcons.Check, R.string.phone_rail_setup),
+    SETTINGS(CarIcons.Settings, R.string.phone_rail_settings),
+    HELP(CarIcons.Help, R.string.phone_rail_help),
+}
+
+/**
+ * The home page: a sidebar of glass buttons on the left, the section it picked beside it (a few cards each,
+ * instead of one long page). Each section keeps its own scroll ([scrolls]), coming back from a sub-page too.
+ */
 @Composable
 private fun PhoneHome(
-    scroll: ScrollState,
+    section: HomeSection,
+    scrolls: Map<HomeSection, ScrollState>,
+    onSection: (HomeSection) -> Unit,
     onOpenSetup: () -> Unit,
     onOpenWireless: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSmartHome: () -> Unit,
     onOpenLicences: () -> Unit,
+    onOpenGuide: () -> Unit,
 ) {
     val context = LocalContext.current
     val colors = LocalCarColors.current
     val steps = rememberSteps()
 
+    // The sidebar opens over the page (names beside the icons) and closes on a pick or a tap beside it
+    var expanded by remember { mutableStateOf(false) }
+    BackHandler(enabled = expanded) { expanded = false }
+    Box(Modifier.fillMaxSize().background(colors.bg).safeDrawingPadding()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScrollWithBar(scrolls.getValue(section))
+                .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (section == HomeSection.HOME) {
+                Column(Modifier.padding(start = TITLE_INDENT, end = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    CarLabel(stringResource(R.string.app_name), 30.sp, colors.text, weight = FontWeight.ExtraBold)
+                    CarLabel(stringResource(R.string.home_subtitle), 15.sp, colors.text2, maxLines = 2)
+                }
+            } else {
+                CarLabel(stringResource(section.label), 30.sp, colors.text, Modifier.padding(start = TITLE_INDENT, end = 4.dp), weight = FontWeight.ExtraBold)
+            }
+            when (section) {
+                HomeSection.HOME -> {
+                    VoiceCreditsCard()
+                    ConnectionCard()
+                    PillButton(stringResource(R.string.action_preview), primary = true, modifier = Modifier.fillMaxWidth()) {
+                        context.startActivity(Intent(context, CarPreviewActivity::class.java))
+                    }
+                    NavigationCard()
+                    ParkedCarCard()
+                }
+                HomeSection.DRIVES -> {
+                    TripsCard()
+                    DrivingScoreCard()
+                    HistoryCard()
+                }
+                HomeSection.SETUP -> {
+                    SetupCard(steps, onOpenSetup)
+                    WirelessCard(onOpenWireless)
+                }
+                HomeSection.SETTINGS -> {
+                    QuickSwitchesCard()
+                    SettingsCard(onOpenSettings)
+                    SmartHomeCard(onOpenSmartHome)
+                }
+                HomeSection.HELP -> {
+                    GuideEntryCard(onOpenGuide)
+                    LogCard()
+                    // Last, quietly: what BetterAuto is built with
+                    CarLabel(
+                        stringResource(R.string.licences_title), 15.sp, colors.accent,
+                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenLicences).padding(horizontal = 4.dp, vertical = 6.dp),
+                        weight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+        MenuButton(dot = steps.any { it.state == StepState.TODO }) { expanded = true }
+        if (expanded) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.25f))
+                    .clickable(interactionSource = null, indication = null) { expanded = false }
+            )
+        }
+        AnimatedVisibility(expanded, enter = slideInHorizontally { -it } + fadeIn(), exit = slideOutHorizontally { -it } + fadeOut()) {
+            PhoneRail(section, setupTodo = steps.any { it.state == StepState.TODO }, onClose = { expanded = false }) {
+                onSection(it)
+                expanded = false
+            }
+        }
+    }
+}
+
+/** The sidebar closed: one glass button at the top left that opens it; a dot while a setup step is left. */
+@Composable
+private fun MenuButton(dot: Boolean, onClick: () -> Unit) {
+    val colors = LocalCarColors.current
+    val label = stringResource(R.string.phone_rail_expand)
+    Box(
+        Modifier
+            .padding(start = 14.dp, top = 16.dp)
+            .size(48.dp)
+            // Frosted under the glass: the cards scroll beneath it
+            .background(colors.bg.copy(alpha = 0.9f), CircleShape)
+            .glassKey(CircleShape)
+            .clip(CircleShape)
+            .clickable(onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        CarIcon(CarIcons.Menu, colors.text, Modifier.size(22.dp))
+        if (dot) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(10.dp).background(WarningAmber, CircleShape))
+    }
+}
+
+/**
+ * The home page's sidebar, open over the page: a frosted pill of glass with a clear glass button and the name of
+ * each section, the open one tinted in the accent, lines between the groups, a dot on Setup while a step is left.
+ */
+@Composable
+private fun PhoneRail(section: HomeSection, setupTodo: Boolean, onClose: () -> Unit, onSection: (HomeSection) -> Unit) {
+    val colors = LocalCarColors.current
     Column(
         Modifier
-            .fillMaxSize()
-            .background(colors.bg)
-            .safeDrawingPadding()
-            .verticalScrollWithBar(scroll)
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .fillMaxHeight()
+            .padding(start = 10.dp, top = 12.dp, bottom = 12.dp)
+            .width(RAIL_WIDTH)
+            .background(colors.bg.copy(alpha = 0.94f), RoundedCornerShape(30.dp))
+            .glass(RoundedCornerShape(30.dp))
+            .clip(RoundedCornerShape(30.dp))
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            CarLabel(stringResource(R.string.app_name), 32.sp, colors.text, weight = FontWeight.ExtraBold)
-            CarLabel(stringResource(R.string.home_subtitle), 16.sp, colors.text2, maxLines = 2)
+        RailRow(CarIcons.Back, stringResource(R.string.phone_rail_collapse), selected = false, onClick = onClose)
+        RailLine()
+        for (s in HomeSection.entries) {
+            // Settings and Help at the bottom, apart from the everyday sections by a line
+            if (s == HomeSection.SETTINGS) {
+                Spacer(Modifier.weight(1f))
+                RailLine()
+            }
+            RailRow(s.icon, stringResource(s.label), selected = s == section, dot = s == HomeSection.SETUP && setupTodo) { onSection(s) }
         }
-        ConnectionCard()
-        NavigationCard()
-        ParkedCarCard()
-        SetupCard(steps, onOpenSetup)
-        WirelessCard(onOpenWireless)
-        SettingsCard(onOpenSettings)
-        SmartHomeCard(onOpenSmartHome)
+    }
+}
 
-        PillButton(stringResource(R.string.action_preview), primary = true, modifier = Modifier.fillMaxWidth()) {
-            context.startActivity(Intent(context, CarPreviewActivity::class.java))
+/** One button of the sidebar: the glass icon and its name. */
+@Composable
+private fun RailRow(icon: ImageVector, label: String, selected: Boolean, dot: Boolean = false, onClick: () -> Unit) {
+    val colors = LocalCarColors.current
+    val ink = if (selected) colors.accent else colors.text2
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(role = Role.Tab, onClickLabel = label, onClick = onClick)
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(48.dp).glassKey(CircleShape, if (selected) colors.accent else null), contentAlignment = Alignment.Center) {
+            CarIcon(icon, ink, Modifier.size(22.dp))
+            if (dot) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(10.dp).background(WarningAmber, CircleShape))
         }
-        LogCard()
-        // Last, quietly: what BetterAuto is built with
-        CarLabel(
-            stringResource(R.string.licences_title), 15.sp, colors.accent,
-            Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenLicences).padding(horizontal = 4.dp, vertical = 6.dp),
-            weight = FontWeight.Bold,
-        )
+        CarLabel(label, 16.sp, if (selected) colors.accent else colors.text, weight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** A thin line between the sidebar's groups. */
+@Composable
+private fun RailLine() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp).height(1.dp).background(LocalCarColors.current.line))
+}
+
+private val RAIL_WIDTH = 240.dp
+
+/** Where the section titles start: right of the menu button. */
+private val TITLE_INDENT = 58.dp
+
+/** The switches changed most, at hand: the rest is under "Car screen". */
+@Composable
+private fun QuickSwitchesCard() {
+    val colors = LocalCarColors.current
+    val settings = com.simoneluconi.betterauto.settings.LauncherSettings.get(LocalContext.current)
+    val phoneScreen by settings.videoOnCar.collectAsStateWithLifecycle()
+    val wake by settings.wakePhrase.collectAsStateWithLifecycle()
+    val autoPlay by settings.autoPlay.collectAsStateWithLifecycle()
+    val score by settings.careScoreVoice.collectAsStateWithLifecycle()
+    PhoneCard {
+        CarLabel(stringResource(R.string.quick_title), 18.sp, colors.text, weight = FontWeight.Bold)
+        PhoneSwitchLine(stringResource(R.string.settings_video_on_car), stringResource(R.string.quick_phone_screen), phoneScreen) { settings.setVideoOnCar(!phoneScreen) }
+        PhoneSwitchLine(stringResource(R.string.settings_wake_phrase), stringResource(R.string.quick_wake), wake) { settings.setWakePhrase(!wake) }
+        PhoneSwitchLine(stringResource(R.string.settings_auto_play), stringResource(R.string.quick_auto_play), autoPlay) { settings.setAutoPlay(!autoPlay) }
+        PhoneSwitchLine(stringResource(R.string.settings_care_score), stringResource(R.string.quick_score), score) { settings.setCareScoreVoice(!score) }
+    }
+}
+
+/** Only while Gemini is out of credits: says why the answers sound like the phone, and what fixes it. */
+@Composable
+private fun VoiceCreditsCard() {
+    val colors = LocalCarColors.current
+    val out by com.simoneluconi.betterauto.voice.cloud.CloudSpeech.noCredits.collectAsStateWithLifecycle()
+    if (!out) return
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .glass(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(44.dp).glassKey(CircleShape, WarningAmber), contentAlignment = Alignment.Center) {
+            CarIcon(CarIcons.Mic, WarningAmber, Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            CarLabel(stringResource(R.string.voice_credits_title), 18.sp, colors.text, weight = FontWeight.Bold)
+            CarLabel(stringResource(R.string.voice_credits_text), 15.sp, colors.text2, maxLines = 4)
+        }
     }
 }
 
@@ -273,7 +479,7 @@ private fun SelfSignedNotice() {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(44.dp).background(colors.surface2, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).glassKey(CircleShape, WarningAmber), contentAlignment = Alignment.Center) {
                     CarIcon(CarIcons.Lock, WarningAmber, Modifier.size(22.dp))
                 }
                 CarLabel(stringResource(R.string.self_signed_title), 20.sp, colors.text, Modifier.weight(1f), weight = FontWeight.Bold, maxLines = 2)
@@ -309,10 +515,10 @@ private fun ConnectionCard() {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
-            Modifier.size(56.dp).background(if (connected) colors.accent else colors.surface2, CircleShape),
+            Modifier.size(56.dp).glassKey(CircleShape, if (connected) colors.accent else null),
             contentAlignment = Alignment.Center,
         ) {
-            CarIcon(CarIcons.Car, if (connected) colors.onAccent else colors.text2, Modifier.size(28.dp))
+            CarIcon(CarIcons.Car, if (connected) colors.accent else colors.text2, Modifier.size(28.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CarLabel(
@@ -337,7 +543,7 @@ private fun StepCard(step: Step) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(44.dp).background(colors.surface2, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).glassKey(CircleShape), contentAlignment = Alignment.Center) {
                 CarIcon(step.icon, colors.text2, Modifier.size(22.dp))
             }
             CarLabel(step.title, 18.sp, colors.text, Modifier.weight(1f), weight = FontWeight.Bold, maxLines = 2)
@@ -408,13 +614,13 @@ private fun SetupCard(steps: List<Step>, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(
-            Modifier.size(44.dp).background(if (todo == 0) StepDoneGreen else colors.accent, CircleShape),
+            Modifier.size(44.dp).glassKey(CircleShape, if (todo == 0) StepDoneGreen else colors.accent),
             contentAlignment = Alignment.Center,
         ) {
             if (todo == 0) {
-                CarIcon(CarIcons.Check, Color.White, Modifier.size(22.dp))
+                CarIcon(CarIcons.Check, StepDoneGreen, Modifier.size(22.dp))
             } else {
-                CarLabel(todo.toString(), 18.sp, colors.onAccent, weight = FontWeight.ExtraBold)
+                CarLabel(todo.toString(), 18.sp, colors.accent, weight = FontWeight.ExtraBold)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -477,8 +683,8 @@ private fun NavigationCard() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(44.dp).background(if (places.isEmpty()) colors.surface2 else colors.accent, CircleShape), contentAlignment = Alignment.Center) {
-            CarIcon(CarIcons.Map, if (places.isEmpty()) colors.text2 else colors.onAccent, Modifier.size(22.dp))
+        Box(Modifier.size(44.dp).glassKey(CircleShape, if (places.isEmpty()) null else colors.accent), contentAlignment = Alignment.Center) {
+            CarIcon(CarIcons.Map, if (places.isEmpty()) colors.text2 else colors.accent, Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CarLabel(stringResource(R.string.nav_card_title), 18.sp, colors.text, weight = FontWeight.Bold)
@@ -511,7 +717,7 @@ private fun SettingsCard(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(44.dp).background(colors.surface2, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).glassKey(CircleShape), contentAlignment = Alignment.Center) {
             CarIcon(CarIcons.Settings, colors.text2, Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -607,12 +813,13 @@ internal fun PillButton(label: String, primary: Boolean, modifier: Modifier = Mo
         modifier
             .widthIn(min = 88.dp)
             .clip(RoundedCornerShape(50))
-            .background(if (primary) colors.accent else colors.surface)
+            // Clear glass, the main action tinted in the accent (its label stays dark: blue on blue reads poorly)
+            .glassKey(RoundedCornerShape(50), if (primary) colors.accent else null)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CarLabel(label, 15.sp, if (primary) colors.onAccent else colors.text, weight = FontWeight.Bold)
+        CarLabel(label, 15.sp, colors.text, weight = FontWeight.Bold)
     }
 }
 

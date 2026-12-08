@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.assist
 
+import com.simoneluconi.betterauto.ui.theme.glassKey
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -108,8 +109,8 @@ fun ParkedCarCard() {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(44.dp).background(if (car == null) colors.surface2 else colors.accent, CircleShape), contentAlignment = Alignment.Center) {
-                CarIcon(CarIcons.Car, if (car == null) colors.text2 else colors.onAccent, Modifier.size(22.dp))
+            Box(Modifier.size(44.dp).glassKey(CircleShape, if (car == null) null else colors.accent), contentAlignment = Alignment.Center) {
+                CarIcon(CarIcons.Car, if (car == null) colors.text2 else colors.accent, Modifier.size(22.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 CarLabel(stringResource(R.string.assist_parked_card_title), 18.sp, colors.text, weight = FontWeight.Bold)

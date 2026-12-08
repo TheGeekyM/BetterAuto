@@ -6,15 +6,19 @@ import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import com.simoneluconi.betterauto.EventLog
 import com.simoneluconi.betterauto.R
+import com.simoneluconi.betterauto.assist.AssistVoice
 import com.simoneluconi.betterauto.audio.CarVoice
 import com.simoneluconi.betterauto.map.MapFix
 import com.simoneluconi.betterauto.map.MapLocation
 import com.simoneluconi.betterauto.map.MapSource
 import com.simoneluconi.betterauto.map.bearingDeg
 import com.simoneluconi.betterauto.map.distanceM
+import com.simoneluconi.betterauto.map.roads.RoadInfo
+import com.simoneluconi.betterauto.map.roads.RoadSegment
 import com.simoneluconi.betterauto.map.turnDeg
 import com.simoneluconi.betterauto.settings.AppLocales
 import com.simoneluconi.betterauto.voice.ClipPlayer
+import com.simoneluconi.betterauto.voice.VoiceAssistant
 import com.simoneluconi.betterauto.voice.Speech
 import com.simoneluconi.betterauto.voice.TtsToPcm
 import com.simoneluconi.betterauto.voice.VoiceClips
@@ -133,6 +137,19 @@ object Navigation {
     private var spokenSoon: SpokenManeuver? = null
     private var spokenNow: SpokenManeuver? = null
 
+    /** How much the faster route the driver turned down would have saved: not offered again for as little. */
+    private var declinedSaves: Double? = null
+
+    /** When the driver was last asked about a faster road on this trip (elapsed realtime), null when not yet. */
+    private var fasterAskedAt: Long? = null
+
+    /** The lanes being asked for the route just taken ([Lanes]). */
+    private var lanesJob: Job? = null
+
+    /** The bridges ahead being looked at in the road data ([BridgeGuide]), and how far along the route they have been. */
+    private var bridgeJob: Job? = null
+    private var bridgesCheckedM = 0.0
+
     /**
      * A car screen came up: the trip there is, or one set later, is guided while a screen is up. A trip broken off
      * (the car switched off on the way) goes on, without the places reached during the break. Back within a few
@@ -221,9 +238,13 @@ object Navigation {
         onRouteSince = 0L
         spokenSoon = null
         spokenNow = null
+        declinedSaves = null
+        fasterAskedAt = null
         pace.reset()
         _planning.value = RoutePlanning.CALCULATING
         EventLog.log(if (resumed) "Navigation: trip resumed" else "Navigation: started")
+        // A new trip faces the way the car goes, as other maps do on "Start"; north up stays a tap away (compass)
+        if (!resumed) LauncherSettings.get(context).setMapOrientation(com.simoneluconi.betterauto.settings.MapOrientation.HEADING)
         job = scope.launch {
             // Muted while speaking: quiet at once
             launch { LauncherSettings.get(context).guidanceVoice.collect { if (it == GuidanceVoice.MUTE) voice?.silence() } }
@@ -257,6 +278,10 @@ object Navigation {
 
     private fun pause() {
         dismissRoutes()
+        lanesJob?.cancel()
+        lanesJob = null
+        bridgeJob?.cancel()
+        bridgeJob = null
         arrivalJob?.cancel()
         arrivalJob = null
         _planning.value = null
@@ -314,7 +339,7 @@ object Navigation {
         val server = LauncherSettings.get(context).routeServer.value
         var others = emptyList<NavRoute>()
         val route = try {
-            val routes = fetchRoute(context, server, from, places, alternatives = offer)
+            val routes = fetchRoute(context, server, from, places, alternatives = offer, traffic = LauncherSettings.get(context).routeTraffic.value)
             val raw = routes.first()
             if (raw.size < 2) throw RouteRefused("an empty route")
             others = routes.drop(1).filter { it.size >= 2 }.map { withStopNames(context, it, places) }
@@ -346,8 +371,11 @@ object Navigation {
         return RouteResult.FOUND
     }
 
-    /** Follows [route] from its start (where the car is now). */
-    private fun adopt(route: NavRoute, places: List<Destination>, speakFirst: Boolean) {
+    /**
+     * Follows [route] from its start (where the car is now). [askLanes]: its lanes asked of Valhalla meanwhile (not for
+     * the traffic check's route on the same roads, which keeps the old one's).
+     */
+    private fun adopt(route: NavRoute, places: List<Destination>, speakFirst: Boolean, askLanes: Boolean = true) {
         lastIndex = 0
         lastAlong = 0.0
         offRouteFixes = 0
@@ -363,6 +391,91 @@ object Navigation {
         )
         // After what was being said (a stop reached), not over it
         if (speakFirst) first?.let { say(it.spokenNow, alert = false, queue = true, clips = listOf(VoiceClips.maneuver(it, soon = false))) }
+        if (askLanes) askLanes(route, places)
+        bridgeJob?.cancel()
+        bridgesCheckedM = 0.0
+        checkBridges()
+    }
+
+    /**
+     * The forks on bridges and flyovers over the next [BRIDGES_AHEAD_M] of the route, from the road data: said as
+     * staying on the bridge or going down a ramp, and the forks the route service gave no step for added
+     * ([BridgeGuide]). Asked again as the car goes on; nothing without the road tiles. After the lanes, so neither
+     * drops the other's work.
+     */
+    private fun checkBridges() {
+        val context = appContext ?: return
+        val current = _state.value ?: return
+        if (bridgeJob?.isActive == true) return
+        val route = current.route
+        val from = max(lastAlong, bridgesCheckedM)
+        val to = min(lastAlong + BRIDGES_AHEAD_M, route.cumulative.last())
+        if (to - from < BRIDGES_STEP_M && to < route.cumulative.last()) return
+        if (to <= from) return
+        val lanes = lanesJob
+        bridgeJob = scope.launch {
+            val roads = withContext(Dispatchers.Default) {
+                RoadInfo.init(context)
+                val seen = HashSet<String>()
+                val out = ArrayList<RoadSegment>()
+                var m = from
+                while (true) {
+                    val (lat, lon) = BridgeGuide.pointAlong(route, min(m, to))
+                    RoadInfo.roadsNear(lat, lon)?.forEach { if (seen.add(it.id)) out += it }
+                    if (m >= to) break
+                    m += BRIDGES_TILE_STEP_M
+                }
+                out
+            }
+            lanes?.join()
+            val now = _state.value ?: return@launch
+            // Still the same line (the lanes keep it), else a new route looks again
+            if (now.route.points !== route.points) return@launch
+            val words = BridgeGuide.words(AppLocales.voiceContext(context).resources)
+            val updated = withContext(Dispatchers.Default) { BridgeGuide.apply(now.route, from, to, roads, words) }
+            bridgesCheckedM = to
+            val latest = _state.value ?: return@launch
+            if (updated === now.route || latest.route !== now.route) return@launch
+            EventLog.log("Navigation: bridges, ${updated.maneuvers.count { it.bridge != null }} fork(s) told, ${updated.maneuvers.size - now.route.maneuvers.size} added")
+            _state.value = latest.copy(route = updated, next = updated.maneuvers.firstOrNull { it.beginIndex > lastIndex } ?: latest.next)
+        }
+    }
+
+    /**
+     * The lanes at [route]'s turns, from the Valhalla server (the driver's, else the demo one) in its OSRM-shaped
+     * answer, put on the route while it is still the one followed ([Lanes]). Nothing when the setting is off, the
+     * server says nothing in time, or the map data has no lanes there; the guidance never waits for them.
+     */
+    private fun askLanes(route: NavRoute, places: List<Destination>) {
+        lanesJob?.cancel()
+        lanesJob = null
+        val context = appContext ?: return
+        val settings = LauncherSettings.get(context)
+        if (!settings.laneGuidance.value || route.size < 2) return
+        lanesJob = scope.launch {
+            val turns = try {
+                // From the route's own start, the way it leaves: the same roads as far as Valhalla agrees
+                val start = MapFix(route.lat(0), route.lon(0), bearingDeg(route.lat(0), route.lon(0), route.lat(1), route.lon(1)), null, null, MapSource.ESTIMATED, 0L)
+                val text = withTimeoutOrNull(LANES_WAIT_MS) {
+                    requestRoute(settings.routeServer.value, start, places, AppLocales.voice(context).toLanguageTag(), osrm = true)
+                } ?: return@launch
+                withContext(Dispatchers.Default) { Lanes.parseOsrm(text) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                EventLog.log("Navigation: no lanes (${e.message})")
+                return@launch
+            }
+            if (_state.value?.route !== route) return@launch
+            val laned = withContext(Dispatchers.Default) { Lanes.attach(route, turns) }
+            // Positions came meanwhile: the state of now, as long as it still follows this route
+            val now = _state.value ?: return@launch
+            if (laned === route || now.route !== route) return@launch
+            EventLog.log("Navigation: lanes at ${laned.maneuvers.count { it.lanes != null }} of ${laned.maneuvers.size} maneuvers")
+            // The next maneuver the one of the new route at the same place in the list
+            val next = route.maneuvers.indexOfFirst { it === now.next }.let { laned.maneuvers.getOrNull(it) } ?: now.next
+            _state.value = now.copy(route = laned, next = next)
+        }
     }
 
     /**
@@ -371,7 +484,8 @@ object Navigation {
      */
     internal suspend fun eta(context: Context, from: MapFix, place: Destination): Double? = try {
         val app = context.applicationContext
-        fetchRoute(app, LauncherSettings.get(app).routeServer.value, from, listOf(place)).firstOrNull()?.durationS
+        // The time only: no traffic along the line (a dearer request, for the map)
+        fetchRoute(app, LauncherSettings.get(app).routeServer.value, from, listOf(place), traffic = false).firstOrNull()?.durationS
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -381,12 +495,12 @@ object Navigation {
 
     /** Google's route with today's traffic when this build can, else (or with Google out of reach) Valhalla's. */
     private suspend fun fetchRoute(
-        context: Context, server: String?, from: MapFix, places: List<Destination>, alternatives: Boolean = false,
+        context: Context, server: String?, from: MapFix, places: List<Destination>, alternatives: Boolean = false, traffic: Boolean = true,
     ): List<NavRoute> {
         val language = AppLocales.voice(context).toLanguageTag()
         if (server == null && GoogleRoutes.available) {
             val text = try {
-                client.newCall(GoogleRoutes.request(context, from, places, language, alternatives)).await()
+                client.newCall(GoogleRoutes.request(context, from, places, language, alternatives, traffic)).await()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -400,8 +514,9 @@ object Navigation {
     }
 
     /**
-     * Every few minutes on the way, the route asked again with the traffic of now: taken when it is [FASTER_BY_S]
-     * quicker by other roads (and said), or quietly when it keeps to the same roads (a fresher arrival time).
+     * Every few minutes on the way, the route asked again with the traffic of now: quietly taken when it keeps to the
+     * same roads (a fresher arrival time); by other roads and quicker by the driver's threshold, offered with a yes or
+     * no, or taken and said, as the faster route setting says ([FasterRoute]).
      */
     private suspend fun checkFaster(places: List<Destination>) {
         val context = appContext ?: return
@@ -410,7 +525,8 @@ object Navigation {
         if (current.arrived || current.rerouting || offRouteFixes > 0 || arrivalJob != null) return
         val fix = MapLocation.fix.value?.takeIf { SystemClock.elapsedRealtime() - it.at < FRESH_FIX_MS } ?: return
         val fresh = try {
-            val text = client.newCall(GoogleRoutes.request(context, fix, places, AppLocales.voice(context).toLanguageTag())).await()
+            val traffic = LauncherSettings.get(context).routeTraffic.value
+            val text = client.newCall(GoogleRoutes.request(context, fix, places, AppLocales.voice(context).toLanguageTag(), traffic = traffic)).await()
             withContext(Dispatchers.Default) { GoogleRoutes.parse(text) } ?: return
         } catch (e: CancellationException) {
             throw e
@@ -425,16 +541,71 @@ object Navigation {
         val sameRoads = (0 until fresh.size step SAME_ROAD_EVERY).all { i ->
             RouteProgress.locate(current.route, fresh.lat(i), fresh.lon(i), from).offRouteM < SAME_ROAD_M
         }
-        if (!sameRoads && saves < FASTER_BY_S) return
+        val settings = LauncherSettings.get(context)
+        var mode = settings.trafficReroute.value
+        // A question nobody can answer (voice commands off) is the old way: taken and said
+        if (mode == TrafficReroute.ASK && !settings.voiceEnabled.value) mode = TrafficReroute.SWITCH
+        val sinceAsked = fasterAskedAt?.let { SystemClock.elapsedRealtime() - it }
+        val action = FasterRoute.decide(saves, sameRoads, settings.trafficFasterBy.value.minutes * 60.0, mode, declinedSaves, sinceAsked)
+        if (action == FasterRoute.Action.KEEP) return
         EventLog.log("Navigation: traffic check, ${if (sameRoads) "same roads" else "faster roads"}, ${(saves / 60).toInt()} min less")
-        adopt(withStopNames(context, fresh, places), places, speakFirst = false)
-        if (!sameRoads) say(AppLocales.voiceContext(context).resources.getString(R.string.nav_spoken_faster, (saves / 60).toInt()), alert = false, clips = listOf("faster"))
+        val named = withStopNames(context, fresh, places)
+        when (action) {
+            FasterRoute.Action.ASK -> askFaster(context, named, places, saves)
+            FasterRoute.Action.SWITCH -> {
+                adopt(named, places, speakFirst = false)
+                say(AppLocales.voiceContext(context).resources.getString(R.string.nav_spoken_faster, (saves / 60).toInt()), alert = false, clips = listOf("faster"))
+            }
+            // The same roads: the same junctions, their lanes kept without asking again
+            else -> adopt(Lanes.carryOver(named, current.route), places, speakFirst = false, askLanes = false)
+        }
+    }
+
+    /**
+     * "Traffic ahead, a road 7 minutes faster: shall I switch?", then the microphone for a yes or a no (as the fuel stop
+     * asks). Yes takes [fresh], unless the guidance moved on meanwhile; no (or nothing) keeps this route, and the same
+     * saving is not offered again ([declinedSaves]).
+     */
+    private fun askFaster(context: Context, fresh: NavRoute, places: List<Destination>, saves: Double) {
+        val res = AppLocales.voiceContext(context).resources
+        val asked = _state.value?.route ?: return
+        val minutes = FasterRoute.minutes(saves)
+        EventLog.log("Navigation: a faster route offered")
+        val said = AssistVoice.say(context, res.getQuantityString(R.plurals.nav_ask_faster, minutes, minutes), show = true) {
+            if (!AssistVoice.talkFree()) return@say
+            // "غيّر" and "خليك" as well as a yes or a no, ending the listening as soon as heard
+            val question = VoiceAssistant.Question(
+                res.getString(R.string.nav_ask_faster_hint), ASK_LISTEN_MS, yesNo = true, quick = { FasterRoute.answer(it) != null },
+            ) { words ->
+                val yes = words?.let(FasterRoute::answer)
+                EventLog.log("Navigation: faster route answer ${when (yes) { true -> "yes"; false -> "no"; null -> "none" }}")
+                // Main thread, the assistant idle again: the answer is said back at once, as the fuel stop does
+                if (yes != true) declinedSaves = saves
+                when (yes) {
+                    // The car drove on while asked: the old route may be gone, or the trip changed
+                    true -> if (_state.value?.route !== asked || routedPlaces != places) {
+                        VoiceAssistant.report(context, words.orEmpty(), res.getString(R.string.nav_faster_gone))
+                    } else {
+                        adopt(fresh, places, speakFirst = false)
+                        // Found anywhere along the new route, not only near its start
+                        offRouteFixes = OFF_ROUTE_FIXES
+                        VoiceAssistant.report(context, words.orEmpty(), res.getString(R.string.nav_faster_taken))
+                    }
+                    false -> VoiceAssistant.report(context, words.orEmpty(), res.getString(R.string.nav_faster_kept))
+                    null -> Unit
+                }
+            }
+            VoiceAssistant.ask(context, question)
+        }
+        // Heard: not asked again for a while ([FasterRoute.MIN_ASK_GAP_MS]); a line dropped (the driver busy) may come again
+        if (said) fasterAskedAt = SystemClock.elapsedRealtime()
     }
 
     /** The server answered that there is no such route (a 4xx): asking again the same won't help. */
     private class RouteRefused(message: String) : IOException(message)
 
-    private suspend fun requestRoute(server: String?, from: MapFix, places: List<Destination>, language: String): String {
+    /** Valhalla's route; [osrm]: in its OSRM shape, which has the lanes ([Lanes]) and is read for them only. */
+    private suspend fun requestRoute(server: String?, from: MapFix, places: List<Destination>, language: String, osrm: Boolean = false): String {
         val start = JSONObject().put("lat", from.latitude).put("lon", from.longitude)
         // Leave the way the car points, not behind it
         from.bearing?.let { start.put("heading", it.toInt()).put("heading_tolerance", 45) }
@@ -445,6 +616,7 @@ object Navigation {
             .put("locations", locations)
             .put("costing", "auto")
             .put("directions_options", JSONObject().put("language", language).put("units", "kilometers"))
+            .apply { if (osrm) put("format", "osrm") }
             .toString()
         val request = Request.Builder().url(RouteServer.routeUrl(server))
             .header("User-Agent", "BetterAuto (https://github.com/simoneluconi/BetterAuto)")
@@ -498,7 +670,8 @@ object Navigation {
                 spokenSoon = res.getString(R.string.nav_spoken_stop_soon, place.name),
             )
         }
-        return route.withManeuvers(maneuvers)
+        // Forks on a bridge named so: "keep left to stay on the bridge"
+        return BridgeGuide.byNames(route.withManeuvers(maneuvers), BridgeGuide.words(res))
     }
 
     private suspend fun onFix(fix: MapFix, places: List<Destination>) {
@@ -550,6 +723,7 @@ object Navigation {
         if (onRouteSince == 0L) onRouteSince = now else if (now - onRouteSince > BACK_ON_ROUTE_MS) rerouteGap = REROUTE_EVERY_MS
         lastIndex = progress.index
         lastAlong = progress.alongM
+        if (lastAlong + BRIDGES_AHEAD_M - BRIDGES_STEP_M > bridgesCheckedM) checkBridges()
         val along = progress.alongM
         pace.onRoute(route, along, now)
         // A stop reached: off the trip, which brings a route on to the next place
@@ -573,7 +747,15 @@ object Navigation {
         val spoken = SpokenManeuver(next.kind, route.lat(next.beginIndex), route.lon(next.beginIndex))
         if (!spoken.same(spokenSoon) && toNext < max(SOON_MIN_M, pace * SOON_S) && toNext > pace * NOW_S * 2) {
             spokenSoon = spoken
-            appContext?.let { say(NavVoice.aheadPhrase(it, toNext, next.spokenSoon), alert = next.kind == ManeuverKind.ARRIVE, clips = VoiceClips.ahead(toNext, next)) }
+            appContext?.let {
+                // Time to change lanes: which ones, when only some lead the way. A recording of the hint missing (none
+                // yet), the whole line goes to the phone's voice: never two voices in one sentence
+                val hint = Lanes.hint(next.lanes)
+                val ahead = NavVoice.aheadPhrase(it, toNext, next.spokenSoon)
+                val text = hint?.let { h -> NavVoice.withLanes(it, ahead, h) } ?: ahead
+                val clips = VoiceClips.ahead(toNext, next)?.let { c -> if (hint != null) c + hint.clip else c }
+                say(text, alert = next.kind == ManeuverKind.ARRIVE, clips = clips)
+            }
         }
         if (!spoken.same(spokenNow) && toNext < max(NOW_MIN_M, pace * NOW_S)) {
             spokenNow = spoken
@@ -657,8 +839,18 @@ object Navigation {
     /** How often the traffic is looked at again on the way (Google only: Valhalla has no traffic). */
     private const val TRAFFIC_CHECK_MS = 5 * 60_000L
 
-    /** A route by other roads is worth taking from this much quicker (3 minutes). */
-    private const val FASTER_BY_S = 180.0
+    /** How long the lanes are waited for after a route is taken: later, the first turns are behind already. */
+    private const val LANES_WAIT_MS = 8_000L
+
+    /** The bridges are looked at this far ahead, again once the car has gone [BRIDGES_STEP_M] on. */
+    private const val BRIDGES_AHEAD_M = 3_000.0
+    private const val BRIDGES_STEP_M = 1_000.0
+
+    /** The road tiles asked along the route this often (a tile is some 2 km across, its neighbours come near an edge). */
+    private const val BRIDGES_TILE_STEP_M = 500.0
+
+    /** How long the yes or no to a faster route is listened for. */
+    private const val ASK_LISTEN_MS = 6_000L
 
     /** A new route keeps to the same roads when every [SAME_ROAD_EVERY]th point is this close to the old one. */
     private const val SAME_ROAD_M = 40.0
@@ -890,6 +1082,20 @@ internal class NavVoice(private val context: Context) {
             val step = if (metres < 300) 50 else 100
             val m = (Math.round(metres / step) * step).coerceAtLeast(step.toLong()).toInt()
             return res.getString(R.string.nav_spoken_in_metres, m, maneuver)
+        }
+
+        /** [phrase] and which lanes to keep to ("…, keep to the two left lanes"), in the voice language. */
+        fun withLanes(context: Context, phrase: String, hint: LaneHint): String {
+            val res = AppLocales.voiceContext(context).resources
+            val lanes = res.getQuantityString(
+                when (hint.side) {
+                    LaneHint.Side.LEFT -> R.plurals.nav_spoken_lanes_left
+                    LaneHint.Side.RIGHT -> R.plurals.nav_spoken_lanes_right
+                    LaneHint.Side.MIDDLE -> R.plurals.nav_spoken_lanes_middle
+                },
+                hint.count, hint.count,
+            )
+            return res.getString(R.string.nav_spoken_with_lanes, phrase, lanes)
         }
     }
 }

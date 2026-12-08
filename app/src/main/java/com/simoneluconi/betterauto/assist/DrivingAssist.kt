@@ -3,14 +3,21 @@ package com.simoneluconi.betterauto.assist
 import android.content.Context
 import android.os.SystemClock
 import com.simoneluconi.betterauto.EventLog
+import com.simoneluconi.betterauto.prayer.EidGreeting
 import com.simoneluconi.betterauto.R
 import com.simoneluconi.betterauto.car.CarMotion
 import com.simoneluconi.betterauto.car.CarMotionState
 import com.simoneluconi.betterauto.car.VehicleData
+import com.simoneluconi.betterauto.carcare.CarCare
+import com.simoneluconi.betterauto.history.VisitRecorder
+import com.simoneluconi.betterauto.guide.TourGuide
 import com.simoneluconi.betterauto.map.MapFix
 import com.simoneluconi.betterauto.map.MapLocation
 import com.simoneluconi.betterauto.map.MapSource
+import com.simoneluconi.betterauto.map.cameras.CameraWatch
+import com.simoneluconi.betterauto.map.hazards.HazardWatch
 import com.simoneluconi.betterauto.map.nav.Trip
+import com.simoneluconi.betterauto.map.roads.LimitGuess
 import com.simoneluconi.betterauto.map.roads.RoadInfo
 import com.simoneluconi.betterauto.settings.AppLocales
 import com.simoneluconi.betterauto.settings.LauncherSettings
@@ -34,7 +41,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The driving assistant: a few spoken words at the right moment, each one a setting of its own. For the length of a
  * car session (the car connected, as [VehicleData] says): the brief at the start of a drive ([ArrivalBrief]), a rest
  * reminder after long driving ([RestTimer]), a soft chime over the road's limit ([SpeedAlert], the sign pulses
- * through [speeding]), the nearest station when the fuel runs low ([FuelStop]); at the end, where the car was left
+ * through [speeding]; where the map states none, the guessed or fixed one of [LimitGuess]), the nearest station when the fuel runs low ([FuelStop]), rain on the way ([RainAlert]), a speed camera
+ * ahead ([CameraWatch]), a bump or pothole the driver saved ahead ([HazardWatch]), landmarks passed ([TourGuide]); at the end, where the car was left
  * ([ParkedCar], on the phone). Holds the position and the road under the car for the whole session, so the limit is
  * known with no map on screen. Main thread.
  */
@@ -61,6 +69,10 @@ object DrivingAssist {
         app = context
         AssistStore.init(context)
         Trip.init(context)
+        // Tyres, service reminders and the trip log follow the same car session
+        CarCare.init(context)
+        // Where the car stopped, for "where did I go?" and the phone's "My days"
+        VisitRecorder.init(context)
         scope.launch {
             VehicleData.snapshot.map { it.connected }.distinctUntilChanged().collect { connected ->
                 if (connected) started(context) else if (session != null) ended(context)
@@ -92,6 +104,12 @@ object DrivingAssist {
                 launch { brief(context) }
             }
             launch { watch(context) }
+            launch { RainAlert.watch(context) }
+            launch { CameraWatch.watch(context) }
+            launch { HazardWatch.watch(context) }
+            launch { TourGuide.watch(context) }
+            launch { DrowsyCheck.watch(context, ::speedKmh, ::moving) }
+            if (settings.autoClimate.value) launch { AutoClimate.offer(context, scope) }
         }
     }
 
@@ -132,14 +150,28 @@ object DrivingAssist {
 
     private fun near(fix: MapFix): Boolean = lastGood?.let { LikelyDestination.metres(it.latitude, it.longitude, fix.latitude, fix.longitude) < 100 } == true
 
-    private suspend fun brief(context: Context) {
+    private suspend fun brief(context: Context): Unit = coroutineScope {
+        // Online, the day's top headline is looked for meanwhile ([NewsBrief]): said after the brief, never holding it
+        val headline = NewsBrief.fetch(this, context)
+        try {
+            if (sayBrief(context) && headline != null) NewsBrief.say(context, headline)
+        } finally {
+            headline?.cancel()
+        }
+    }
+
+    /** True once the brief was said. */
+    private suspend fun sayBrief(context: Context): Boolean {
         // The car's audio and sensors come up in the first seconds
         delay(BRIEF_DELAY_MS)
-        if (!awaitFree(context)) return
+        if (!awaitFree(context)) return false
         val text = ArrivalBrief.compose(context, sessionStart)
         // Putting it together may have taken a while: something else may be talking now
-        if (!awaitFree(context) || !LauncherSettings.get(context).assistBrief.value) return
-        if (AssistVoice.say(context, text)) AssistStore.setBriefOwed(context, false)
+        if (!awaitFree(context) || !LauncherSettings.get(context).assistBrief.value) return false
+        if (!AssistVoice.say(context, text)) return false
+        AssistStore.setBriefOwed(context, false)
+        EidGreeting.confirm(context)
+        return true
     }
 
     /** The timers: speed every second, rest and fuel every [SLOW_TICK_MS]. */
@@ -151,7 +183,8 @@ object DrivingAssist {
         while (true) {
             val now = System.currentTimeMillis()
             if (settings.assistSpeed.value) {
-                val limit = RoadInfo.state.value?.limit?.kmh
+                // Where the map states none, the guess the setting asks for (the map's sign shows it as one)
+                val limit = LimitGuess.limit(RoadInfo.state.value, settings.unknownLimit.value, settings.fixedLimit.value.kmh)?.kmh
                 if (speed.update(now, speedKmh(now), limit)) {
                     EventLog.log("Assist: over the speed limit, chime")
                     if (AssistVoice.free(context)) AssistVoice.chime()
@@ -163,9 +196,16 @@ object DrivingAssist {
                 if (settings.assistRest.value) {
                     val before = Triple(rest.stretchStart, rest.lastMovingAt, rest.lastReminderAt)
                     if (rest.update(now, moving(now))) {
-                        EventLog.log("Assist: rest reminder after ${(now - rest.stretchStart) / 60_000} min of driving")
-                        val res = AppLocales.voiceContext(context).resources
-                        AssistVoice.say(context, res.getString(if (rest.firstReminder) R.string.assist_rest_first else R.string.assist_rest_again))
+                        // The drowsy check just talked (it suggests a rest itself): this one counts as given
+                        if (DrowsyCheck.spokeRecently(now)) {
+                            EventLog.log("Assist: rest reminder after ${(now - rest.stretchStart) / 60_000} min of driving, kept quiet (drowsy check just now)")
+                        } else {
+                            EventLog.log("Assist: rest reminder after ${(now - rest.stretchStart) / 60_000} min of driving")
+                            val res = AppLocales.voiceContext(context).resources
+                            if (AssistVoice.say(context, res.getString(if (rest.firstReminder) R.string.assist_rest_first else R.string.assist_rest_again))) {
+                                DrowsyCheck.restSaidAt = now
+                            }
+                        }
                     }
                     if (before != Triple(rest.stretchStart, rest.lastMovingAt, rest.lastReminderAt)) AssistStore.saveRest(context, rest)
                 }

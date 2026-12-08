@@ -3,8 +3,17 @@ package com.simoneluconi.betterauto.map.nav
 import com.simoneluconi.betterauto.map.distanceM
 import org.json.JSONObject
 
-/** What a maneuver looks like on its sign: the arrow shown in the next-turn card. */
-enum class ManeuverKind { STRAIGHT, SLIGHT_RIGHT, RIGHT, SHARP_RIGHT, SLIGHT_LEFT, LEFT, SHARP_LEFT, U_TURN, ROUNDABOUT, ARRIVE }
+/**
+ * What a maneuver looks like on its sign: the arrow shown in the next-turn card. KEEP_* is a fork where the road
+ * followed goes on (Valhalla's stay_*, Google's FORK_*), RAMP_* leaving it by a ramp or exit, MERGE joining another.
+ */
+enum class ManeuverKind {
+    STRAIGHT, SLIGHT_RIGHT, RIGHT, SHARP_RIGHT, SLIGHT_LEFT, LEFT, SHARP_LEFT, U_TURN, ROUNDABOUT, ARRIVE,
+    KEEP_LEFT, KEEP_RIGHT, KEEP_STRAIGHT, RAMP_LEFT, RAMP_RIGHT, MERGE,
+}
+
+/** At a fork on a bridge or flyover: whether the way to take stays up on it, or goes down a ramp beside it ([BridgeGuide]). */
+enum class BridgeMove { STAY, DOWN }
 
 /** One step of the route: where it starts along the shape and what to say about it. */
 data class Maneuver(
@@ -25,6 +34,13 @@ data class Maneuver(
     val stop: Int? = null,
     /** Where a roundabout is left (index into the route's points), for the arrow drawn on the map. */
     val exitIndex: Int? = null,
+    /**
+     * The lanes at the junction, left to right as the driver sees them ([Lanes]), when the map data has them; null
+     * otherwise (most junctions: OpenStreetMap's turn lanes are sparse, and Google's routes come without any).
+     */
+    val lanes: List<Lane>? = null,
+    /** On a bridge or flyover, whether this keeps to it or leaves it down a ramp; null elsewhere or not known. */
+    val bridge: BridgeMove? = null,
 )
 
 /** A stretch of the route in traffic (latitude, longitude pairs): slow, or a jam. */
@@ -46,6 +62,11 @@ class NavRoute(
     val traffic: List<TrafficStretch> = emptyList(),
     /** The roads it takes, in a few words ("Ring Road"; Google only). */
     val description: String? = null,
+    /**
+     * The traffic along the whole route by stretches, normal ones too, in metres along it ([cumulative]); empty
+     * without (Valhalla's routes, or the route traffic setting off). [slice] cuts a stretch's line.
+     */
+    val trafficSegments: List<TrafficSegment> = emptyList(),
 ) {
     val size: Int get() = points.size / 2
     fun lat(i: Int) = points[2 * i]
@@ -59,7 +80,8 @@ class NavRoute(
     }
 
     /** The same route with other words for its maneuvers. */
-    fun withManeuvers(maneuvers: List<Maneuver>) = NavRoute(points, maneuvers, lengthM, durationS, legEnds, secondsToPoint, traffic, description)
+    fun withManeuvers(maneuvers: List<Maneuver>) =
+        NavRoute(points, maneuvers, lengthM, durationS, legEnds, secondsToPoint, traffic, description, trafficSegments)
 
     /**
      * Valhalla's time from the start to [alongM] metres along: a town stretch weighs more than as many metres of
@@ -179,17 +201,30 @@ class NavRoute(
             return out
         }
 
-        /** Valhalla's maneuver types, by the arrow a driver expects. */
+        /**
+         * Valhalla's maneuver types (https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#maneuver-types),
+         * by the arrow a driver expects. A fork where the road goes on (stay left: "keep left to stay on the bridge") is
+         * not a ramp off it (exit right: "keep right for the ramp down"), and neither is a slight turn ("bear right").
+         */
         internal fun kindOf(type: Int): ManeuverKind = when (type) {
-            9, 18, 20, 23, 37 -> ManeuverKind.SLIGHT_RIGHT
+            9 -> ManeuverKind.SLIGHT_RIGHT
             10 -> ManeuverKind.RIGHT
             11 -> ManeuverKind.SHARP_RIGHT
-            16, 19, 21, 24, 38 -> ManeuverKind.SLIGHT_LEFT
+            16 -> ManeuverKind.SLIGHT_LEFT
             15 -> ManeuverKind.LEFT
             14 -> ManeuverKind.SHARP_LEFT
             12, 13 -> ManeuverKind.U_TURN
             26, 27 -> ManeuverKind.ROUNDABOUT
             4, 5, 6 -> ManeuverKind.ARRIVE
+            // ramp_right, exit_right / ramp_left, exit_left
+            18, 20 -> ManeuverKind.RAMP_RIGHT
+            19, 21 -> ManeuverKind.RAMP_LEFT
+            // stay_right / stay_left / stay_straight, ramp_straight
+            23 -> ManeuverKind.KEEP_RIGHT
+            24 -> ManeuverKind.KEEP_LEFT
+            17, 22 -> ManeuverKind.KEEP_STRAIGHT
+            // merge, merge_right, merge_left
+            25, 37, 38 -> ManeuverKind.MERGE
             else -> ManeuverKind.STRAIGHT
         }
 

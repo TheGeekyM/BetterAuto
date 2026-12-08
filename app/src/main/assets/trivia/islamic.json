@@ -1,0 +1,17 @@
+{
+  "category": "islamic",
+  "questions": [
+    {"answer": 0, "ar": {"q": "القرآن الكريم فيه كام سورة؟", "choices": ["114", "99", "120"]}, "en": {"q": "How many surahs are there in the Quran?", "choices": ["114", "99", "120"]}},
+    {"answer": 0, "ar": {"q": "إيه أول سورة في ترتيب المصحف؟", "choices": ["الفاتحة", "البقرة", "الإخلاص"]}, "en": {"q": "Which surah comes first in the order of the Quran?", "choices": ["Al-Fatiha", "Al-Baqarah", "Al-Ikhlas"]}},
+    {"answer": 0, "ar": {"q": "إيه أطول سورة في القرآن؟", "choices": ["البقرة", "آل عمران", "النساء"]}, "en": {"q": "What is the longest surah of the Quran?", "choices": ["Al-Baqarah", "Al Imran", "An-Nisa"]}},
+    {"answer": 0, "ar": {"q": "أركان الإسلام كام ركن؟", "choices": ["5", "4", "6"]}, "en": {"q": "How many pillars of Islam are there?", "choices": ["5", "4", "6"]}},
+    {"answer": 0, "ar": {"q": "المسلمين بيصوموا في أنهي شهر؟", "choices": ["رمضان", "شعبان", "محرم"]}, "en": {"q": "In which month do Muslims fast?", "choices": ["Ramadan", "Shaban", "Muharram"]}},
+    {"answer": 0, "ar": {"q": "الهجرة النبوية كانت من مكة لأنهي مدينة؟", "choices": ["المدينة المنورة", "الطائف", "القدس"]}, "en": {"q": "The Hijra was the migration from Mecca to which city?", "choices": ["Medina", "Taif", "Jerusalem"]}},
+    {"answer": 0, "ar": {"q": "أنهي نبي بنى السفينة اللي نجّت المؤمنين من الطوفان؟", "choices": ["نوح", "إبراهيم", "موسى"]}, "en": {"q": "Which prophet built the Ark?", "choices": ["Noah", "Abraham", "Moses"]}},
+    {"answer": 0, "ar": {"q": "أنهي سورة على اسم ست؟", "choices": ["مريم", "يوسف", "هود"]}, "en": {"q": "Which surah is named after a woman?", "choices": ["Maryam", "Yusuf", "Hud"]}},
+    {"answer": 0, "ar": {"q": "كام صلاة مفروضة في اليوم؟", "choices": ["5", "4", "7"]}, "en": {"q": "How many obligatory prayers are there each day?", "choices": ["5", "4", "7"]}},
+    {"answer": 0, "ar": {"q": "أنهي نبي مشهور بالصبر على المرض؟", "choices": ["أيوب", "صالح", "شعيب"]}, "en": {"q": "Which prophet is known for his patience through illness?", "choices": ["Job, Ayyub", "Salih", "Shuayb"]}},
+    {"answer": 0, "ar": {"q": "أنهي نبي الحوت ابتلعه؟", "choices": ["يونس", "يوسف", "إبراهيم"]}, "en": {"q": "Which prophet was swallowed by the whale?", "choices": ["Jonah, Yunus", "Joseph, Yusuf", "Abraham"]}},
+    {"answer": 0, "ar": {"q": "الكعبة في أنهي مدينة؟", "choices": ["مكة المكرمة", "المدينة المنورة", "القدس"]}, "en": {"q": "In which city is the Kaaba?", "choices": ["Mecca", "Medina", "Jerusalem"]}}
+  ]
+}

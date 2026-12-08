@@ -1,5 +1,12 @@
 package com.simoneluconi.betterauto.ui.widgets
 
+import com.simoneluconi.betterauto.projection.Projection
+import com.simoneluconi.betterauto.projection.PhoneMirror
+import com.simoneluconi.betterauto.projection.MirrorTouchService
+import com.simoneluconi.betterauto.media.MediaApps
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.produceState
+import android.media.AudioManager
 import android.os.SystemClock
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
@@ -79,6 +86,7 @@ import com.simoneluconi.betterauto.ui.launcher.contentFocus
 import com.simoneluconi.betterauto.media.RecentTracks
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.ui.theme.glass
+import com.simoneluconi.betterauto.ui.theme.glassKey
 import kotlinx.coroutines.delay
 
 /**
@@ -147,6 +155,7 @@ fun MusicWidget(modifier: Modifier = Modifier, extended: Boolean = false, onShow
 private fun MusicCard(modifier: Modifier, extended: Boolean, onShowPanel: (() -> Unit)?) {
     val track by NowPlaying.track.collectAsStateWithLifecycle()
     val hasAccess by NowPlaying.hasAccess.collectAsStateWithLifecycle()
+    val phoneVideo = rememberPhoneVideo()
     val colors = LocalCarColors.current
     val links = remember { PlayerLinks() }
 
@@ -164,6 +173,7 @@ private fun MusicCard(modifier: Modifier, extended: Boolean, onShowPanel: (() ->
         // Only the narrow layout has its secondary controls under the transport
         links.secondaryAbove = !(ratio >= TALL_RATIO && ratio < NARROW_RATIO)
         when {
+            phoneVideo != null && current?.playing != true -> PhoneVideoPlaying(phoneVideo)
             current == null -> EmptyPlayer(hasAccess)
             ratio < TALL_RATIO -> TallPlayer(current, maxWidth, maxHeight, withExtras, onShowPanel)
             ratio < NARROW_RATIO -> NarrowPlayer(current, maxWidth, maxHeight, withExtras, onShowPanel)
@@ -238,6 +248,7 @@ private fun NarrowPlayer(track: Track, width: Dp, height: Dp, extended: Boolean,
             Box(Modifier.weight(1f)) { track.upNext?.let { UpNext(it) } }
             Row(Modifier.focusRequester(LocalPlayerLinks.current?.secondary ?: remember { FocusRequester() }), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (extended) CustomActions(track)
+                if (extended) KaraokeButton()
                 ShuffleRepeat(track)
                 onShowPanel?.let { ShowPanelButton(it) }
             }
@@ -270,6 +281,53 @@ private val SMALL_CARD_WIDTH = 420.dp
 
 /** A cover smaller than this says nothing: left out. */
 private val MIN_COVER = 96.dp
+
+/**
+ * A video app in front on the phone playing sound ([PhoneMirror.VIDEO_APPS]), asked every few seconds while the
+ * player is shown: its package, else null. Needs BetterAuto's accessibility service (which app is in front).
+ */
+@Composable
+private fun rememberPhoneVideo(): String? {
+    val context = LocalContext.current
+    val audio = remember { context.getSystemService(AudioManager::class.java) }
+    return produceState<String?>(null) {
+        while (true) {
+            value = MirrorTouchService.instance?.frontApp()?.takeIf { it in PhoneMirror.VIDEO_APPS && audio.isMusicActive }
+            delay(PHONE_VIDEO_CHECK_MS)
+        }
+    }.value
+}
+
+/** YouTube (or another video app) playing on the phone: what it is, and the button that shows it on the car. */
+@Composable
+private fun PhoneVideoPlaying(packageName: String) {
+    val colors = LocalCarColors.current
+    val context = LocalContext.current
+    val app = remember(packageName) { MediaApps.info(context, packageName) }
+    Column(
+        Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (app != null) Image(app.icon, contentDescription = null, modifier = Modifier.size(96.dp).clip(CircleShape))
+        CarLabel(stringResource(R.string.music_phone_video_title, app?.label ?: packageName), 30.sp, colors.text, weight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
+        CarLabel(stringResource(R.string.music_phone_video_text), 20.sp, colors.text2, maxLines = 2, textAlign = TextAlign.Center)
+        Row(
+            Modifier
+                .contentFocus()
+                .carClickable(RoundedCornerShape(50), stringResource(R.string.rail_phone_screen)) { Projection.active?.showPhone(true) }
+                .glassKey(RoundedCornerShape(50), colors.accent)
+                .padding(horizontal = 28.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CarIcon(CarIcons.Cast, colors.accent, Modifier.size(28.dp))
+            CarLabel(stringResource(R.string.music_phone_video_show), 22.sp, colors.text, weight = FontWeight.Bold)
+        }
+    }
+}
+
+private const val PHONE_VIDEO_CHECK_MS = 2_000L
 
 @Composable
 private fun EmptyPlayer(hasAccess: Boolean) {
@@ -338,6 +396,7 @@ private fun SourceRow(track: Track, extended: Boolean, onShowPanel: (() -> Unit)
         }
         Row(Modifier.focusRequester(LocalPlayerLinks.current?.secondary ?: remember { FocusRequester() }), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (extended) CustomActions(track)
+            if (extended) KaraokeButton()
             ShuffleRepeat(track)
             onShowPanel?.let { ShowPanelButton(it) }
         }
@@ -358,6 +417,13 @@ private fun UpNext(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun ShowPanelButton(onClick: () -> Unit) {
     ToggleButton(CarIcons.Tiles, stringResource(R.string.music_show_panel), active = false, onClick = onClick)
+}
+
+/** The karaoke, from the music section's player while the car stands ([LocalOpenKaraoke]); nothing elsewhere. */
+@Composable
+private fun KaraokeButton() {
+    val open = LocalOpenKaraoke.current ?: return
+    ToggleButton(CarIcons.Karaoke, stringResource(R.string.music_karaoke), active = false, onClick = open)
 }
 
 /** The player's own buttons, except shuffle/repeat which our toggles already cover. */
@@ -546,10 +612,11 @@ private fun Transport(track: Track, playSize: Dp) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.transportLinks().carClickable(CircleShape, stringResource(R.string.music_previous)) { NowPlaying.previous() }.size(skipSize),
+            Modifier.transportLinks().carClickable(CircleShape, stringResource(R.string.music_previous)) { NowPlaying.previous() }
+                .glassKey(CircleShape).size(skipSize),
             contentAlignment = Alignment.Center,
         ) {
-            CarIcon(CarIcons.Previous, colors.text, Modifier.size(skipSize * 0.5f))
+            CarIcon(CarIcons.Previous, colors.text, Modifier.size(skipSize * 0.42f))
         }
         // While a held car key runs through the track the player pauses at each jump: show where it goes
         // instead of play and pause flickering
@@ -569,7 +636,7 @@ private fun Transport(track: Track, playSize: Dp) {
                 .carClickable(playShape, stringResource(if (track.playing) R.string.music_pause else R.string.music_play)) {
                     NowPlaying.playPause()
                 }
-                .background(colors.accent, playShape)
+                .glassKey(playShape, colors.accent)
                 .size(playSize),
             contentAlignment = Alignment.Center,
         ) {
@@ -581,15 +648,16 @@ private fun Transport(track: Track, playSize: Dp) {
                 else -> CarIcons.Play
             }
             Crossfade(icon, animationSpec = tween(180), label = "playIcon") {
-                if (it == null) LoadingSpinner(colors.onAccent, Modifier.size(playSize * 0.42f))
-                else CarIcon(it, colors.onAccent, Modifier.size(playSize * 0.4f))
+                if (it == null) LoadingSpinner(colors.text, Modifier.size(playSize * 0.42f))
+                else CarIcon(it, colors.text, Modifier.size(playSize * 0.4f))
             }
         }
         Box(
-            Modifier.transportLinks().carClickable(CircleShape, stringResource(R.string.music_next)) { NowPlaying.next() }.size(skipSize),
+            Modifier.transportLinks().carClickable(CircleShape, stringResource(R.string.music_next)) { NowPlaying.next() }
+                .glassKey(CircleShape).size(skipSize),
             contentAlignment = Alignment.Center,
         ) {
-            CarIcon(CarIcons.Next, colors.text, Modifier.size(skipSize * 0.5f))
+            CarIcon(CarIcons.Next, colors.text, Modifier.size(skipSize * 0.42f))
         }
     }
 }

@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
  * speech. One shared client, so the TLS connection [prewarm] opens while the driver talks is the one the request
  * uses. The key goes in a header, never in a URL or the log; errors carry the status and Google's message only.
  */
-class Gemini(private val base: String = BASE, sttTimeoutMs: Long = 6_000, ttsTimeoutMs: Long = 15_000) {
+class Gemini(private val base: String = BASE, sttTimeoutMs: Long = 12_000, ttsTimeoutMs: Long = 15_000) {
     private val stt = Http.newBuilder().callTimeout(sttTimeoutMs, TimeUnit.MILLISECONDS).build()
     private val tts = Http.newBuilder().callTimeout(ttsTimeoutMs, TimeUnit.MILLISECONDS).build()
 

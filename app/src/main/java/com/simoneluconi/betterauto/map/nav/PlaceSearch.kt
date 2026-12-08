@@ -48,7 +48,7 @@ object PlaceSearch {
     suspend fun search(context: Context, query: String, limit: Int = 8): List<PlaceResult> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.isEmpty()) return@withContext emptyList()
-        home(q)?.let { return@withContext listOf(PlaceResult(it, distanceFromCar(it))) }
+        savedPlace(context, q)?.let { return@withContext listOf(PlaceResult(it, distanceFromCar(it))) }
         // With no map on screen (the phone's search page) there is no fix: without a position the results would
         // come from anywhere in the world
         val near = MapLocation.fix.value?.let { it.latitude to it.longitude } ?: lastKnown(context)
@@ -93,11 +93,16 @@ object PlaceSearch {
             ?.let { it.latitude to it.longitude }
     }.getOrNull()
 
-    /** "Casa" / "home": the home place of the linked smart home, when there is one. */
-    private fun home(query: String): Destination? {
-        if (query.lowercase() !in HomeWords) return null
-        val place = SmartHome.linked.value.firstNotNullOfOrNull { it.catalog.value?.home } ?: return null
-        return Destination(place.name, null, place.latitude, place.longitude)
+    /**
+     * "البيت", "home", "الشغل", "work": the place the driver saved as such, else the linked smart home's (home only),
+     * else a recent destination called so ([SavedPlaces.pick]); null when none is known (searched for as words).
+     */
+    fun savedPlace(context: Context, query: String): Destination? {
+        val kind = SavedPlaces.kindOf(query) ?: return null
+        Destinations.init(context)
+        val smartHome = SmartHome.linked.value.firstNotNullOfOrNull { it.catalog.value?.home }
+            ?.let { Destination(it.name, null, it.latitude, it.longitude) }
+        return SavedPlaces.pick(kind, Destinations.saved.value[kind], smartHome, Destinations.recents.value)
     }
 
     /** Google Places (Text Search, New), near [near] when known. */
@@ -276,7 +281,4 @@ object PlaceSearch {
     private const val NEAR_DEG = 1.0
     private const val GEOCODER_WAIT_MS = 4_000L
     private const val USER_AGENT = "BetterAuto (https://github.com/simoneluconi/BetterAuto)"
-
-    /** What "home" is called in a voice command or a search, in the languages of the app. */
-    private val HomeWords = setOf("casa", "a casa", "home", "البيت", "بيتي", "المنزل")
 }

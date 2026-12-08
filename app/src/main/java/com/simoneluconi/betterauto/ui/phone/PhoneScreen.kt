@@ -82,6 +82,7 @@ import com.simoneluconi.betterauto.ui.carClickable
 import com.simoneluconi.betterauto.ui.launcher.contentFocus
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.ui.theme.glass
+import com.simoneluconi.betterauto.ui.theme.glassKey
 import com.simoneluconi.betterauto.ui.widgets.ListRow
 import com.simoneluconi.betterauto.ui.widgets.PanelMessage
 import kotlinx.coroutines.launch
@@ -113,26 +114,31 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The tabs: one bar of glass, the open one a lens tinted in the accent
+        Row(
+            Modifier.glassKey(RoundedCornerShape(50)).padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             for (value in PhoneTab.entries) {
                 val shape = RoundedCornerShape(50)
                 val text = stringResource(value.label)
+                val open = tab == value
                 Row(
                     Modifier
                         .weight(1f)
-                        .contentFocus(enabled = tab == value)
+                        .contentFocus(enabled = open)
                         .carClickable(shape, text) {
                             picking = null
                             settings.setPhoneTab(value.name)
                         }
-                        .background(if (tab == value) colors.accent.copy(alpha = 0.22f) else colors.surface2, shape)
-                        .height(60.dp)
+                        .then(if (open) Modifier.glassKey(shape, colors.accent) else Modifier)
+                        .height(56.dp)
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                 ) {
-                    CarIcon(value.icon, colors.text, Modifier.size(24.dp))
-                    CarLabel(text, 21.sp, colors.text, weight = FontWeight.Bold)
+                    CarIcon(value.icon, if (open) colors.text else colors.text2, Modifier.size(24.dp))
+                    CarLabel(text, 21.sp, if (open) colors.text else colors.text2, weight = FontWeight.Bold)
                 }
             }
         }
@@ -190,7 +196,7 @@ private fun RecentRow(recent: RecentCall, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .carClickable(shape, stringResource(R.string.phone_call_name, title), onClick = onClick)
-            .background(colors.surface2, shape)
+            .glassKey(shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -206,7 +212,15 @@ private fun RecentRow(recent: RecentCall, onClick: () -> Unit) {
                 CarLabel(detail, 19.sp, colors.text2)
             }
         }
-        CarIcon(CarIcons.CallAnswer, CallGreen, Modifier.size(30.dp))
+        CallLens(52.dp)
+    }
+}
+
+/** The green call sign on a row or a tile: a lens of glass tinted green (the whole row or tile is what calls). */
+@Composable
+private fun CallLens(size: Dp) {
+    Box(Modifier.glassKey(CircleShape, CallGreen).size(size), contentAlignment = Alignment.Center) {
+        CarIcon(CarIcons.CallAnswer, CallGreen, Modifier.size(size * 0.46f))
     }
 }
 
@@ -243,12 +257,15 @@ private fun FavoriteTile(contact: Contact, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .carClickable(shape, stringResource(R.string.phone_call_name, contact.name), onClick = onClick)
-            .background(colors.surface2, shape)
+            .glassKey(shape)
             .padding(vertical = 18.dp, horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Avatar(contact.name, contact.photoLarge ?: contact.photo, 96.dp)
+        Box {
+            Avatar(contact.name, contact.photoLarge ?: contact.photo, 96.dp)
+            Box(Modifier.align(Alignment.BottomEnd).background(colors.bg.copy(alpha = 0.5f), CircleShape)) { CallLens(36.dp) }
+        }
         CarLabel(contact.name, 21.sp, colors.text, weight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
         contact.company?.let { CarLabel(it, 17.sp, colors.text2, textAlign = TextAlign.Center) }
     }
@@ -312,7 +329,7 @@ private fun ContactRow(contact: Contact, modifier: Modifier = Modifier, onClick:
         modifier
             .fillMaxWidth()
             .carClickable(shape, stringResource(R.string.phone_call_name, contact.name), onClick = onClick)
-            .background(colors.surface2, shape)
+            .glassKey(shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -331,7 +348,10 @@ private fun ContactRow(contact: Contact, modifier: Modifier = Modifier, onClick:
 private fun NumberPicker(contact: Contact, onClose: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalCarColors.current
-    val numbers by produceState<List<PhoneNumber>?>(null, contact.id) { value = PhoneBook.numbers(context, contact.id) }
+    // The same number saved twice (one per account, or with and without spaces) is one choice, and one list key
+    val numbers by produceState<List<PhoneNumber>?>(null, contact.id) {
+        value = PhoneBook.numbers(context, contact.id).distinctBy { it.number.filter(Char::isDigit).takeLast(9) }
+    }
     val list = numbers
     LaunchedEffect(list) {
         if (list != null && list.size == 1) {
@@ -385,7 +405,7 @@ private fun ListRowBack(onClick: () -> Unit) {
     Box(
         Modifier
             .carClickable(CircleShape, stringResource(R.string.music_back), onClick = onClick)
-            .background(colors.surface2, CircleShape)
+            .glassKey(CircleShape)
             .size(56.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -422,8 +442,14 @@ internal fun Keypad(onCall: ((String) -> Unit)?, onDigit: (Char) -> Unit = {}) {
                 onDigit(digit)
             }
             if (onCall != null) {
-                RoundButton(CarIcons.CallAnswer, stringResource(R.string.phone_call), CallGreen, Color.White, 84.dp) {
-                    if (number.isNotBlank()) onCall(number)
+                Box(
+                    Modifier
+                        .carClickable(CircleShape, stringResource(R.string.phone_call)) { if (number.isNotBlank()) onCall(number) }
+                        .glassKey(CircleShape, CallGreen)
+                        .size(84.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CarIcon(CarIcons.CallAnswer, CallGreen, Modifier.size(36.dp))
                 }
             }
         }
@@ -438,22 +464,30 @@ private fun KeyGrid(modifier: Modifier, onKey: (Char) -> Unit) {
         for (row in rows) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (key in row) {
-                    val shape = RoundedCornerShape(18.dp)
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .carClickable(shape, key.toString()) { onKey(key) }
-                            .background(colors.surface2, shape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CarLabel(key.toString(), 32.sp, colors.text, weight = FontWeight.Bold)
+                    // Round keys of glass, as big as the row is high, with their letters as on a phone
+                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        Column(
+                            Modifier
+                                .fillMaxHeight()
+                                .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                                .carClickable(CircleShape, key.toString()) { onKey(key) }
+                                .glassKey(CircleShape),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            CarLabel(key.toString(), 32.sp, colors.text, weight = FontWeight.Bold)
+                            KeyLetters[key]?.let { CarLabel(it, 13.sp, colors.text2, weight = FontWeight.Bold) }
+                        }
                     }
                 }
             }
         }
     }
 }
+
+private val KeyLetters = mapOf(
+    '2' to "ABC", '3' to "DEF", '4' to "GHI", '5' to "JKL", '6' to "MNO", '7' to "PQRS", '8' to "TUV", '9' to "WXYZ", '0' to "+",
+)
 
 /** Round photo, or the initials on a color picked from the name. */
 @Composable

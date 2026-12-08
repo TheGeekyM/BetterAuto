@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.R
+import com.simoneluconi.betterauto.help.SayGuide
 import com.simoneluconi.betterauto.car.CarMotion
 import com.simoneluconi.betterauto.car.CarMotionState
 import com.simoneluconi.betterauto.home.CalendarEvents
@@ -230,6 +231,22 @@ private fun CategoryList(
                 CarLabel(stringResource(category.title), 21.sp, colors.text, Modifier.weight(1f), weight = FontWeight.Bold, shrinkToFit = true)
                 CarIcon(CarIcons.Chevron, colors.text2, Modifier.size(22.dp))
             }
+        }
+        // Not a category: the guide's "What can I say?" page, over the screen
+        val guide = stringResource(R.string.guide_car_title)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .carClickable(RoundedCornerShape(22.dp), guide) { SayGuide.show() }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(Modifier.size(48.dp).background(colors.surface2, CircleShape), contentAlignment = Alignment.Center) {
+                CarIcon(CarIcons.Help, colors.accent, Modifier.size(26.dp))
+            }
+            CarLabel(guide, 21.sp, colors.text, Modifier.weight(1f), weight = FontWeight.Bold, shrinkToFit = true)
+            CarIcon(CarIcons.Chevron, colors.text2, Modifier.size(22.dp))
         }
     }
 }

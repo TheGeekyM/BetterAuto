@@ -132,6 +132,16 @@ class AssistRulesTest {
     }
 
     @Test
+    fun theCarsRangeWinsOverABadLevel() {
+        // The Coolray's head unit sent its fuel type (0) as the level, with 347 km of range left
+        val alert = FuelAlert()
+        repeat(10) { assertFalse(alert.update(0, 347, FuelReserve.NORMAL)) }
+        // A real low range still warns, whatever the level says
+        repeat(2) { assertFalse(alert.update(80, 50, FuelReserve.NORMAL)) }
+        assertTrue(alert.update(80, 50, FuelReserve.NORMAL))
+    }
+
+    @Test
     fun briefJoinsThePiecesPerLanguage() {
         val ar = Locale.forLanguageTag("ar-EG")
         assertEquals(

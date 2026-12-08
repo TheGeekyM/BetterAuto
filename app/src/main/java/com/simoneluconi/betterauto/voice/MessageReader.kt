@@ -1,16 +1,13 @@
 package com.simoneluconi.betterauto.voice
 
 import android.content.Context
-import android.media.AudioAttributes
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import com.simoneluconi.betterauto.BuildConfig
 import com.simoneluconi.betterauto.EventLog
 import com.simoneluconi.betterauto.R
 import com.simoneluconi.betterauto.audio.CarVoice
 import com.simoneluconi.betterauto.audio.NavPrompts
-import com.simoneluconi.betterauto.audio.Pcm
 import com.simoneluconi.betterauto.notifications.CarNotification
 import com.simoneluconi.betterauto.notifications.CarNotifications
 import com.simoneluconi.betterauto.notifications.MessageText
@@ -19,20 +16,18 @@ import com.simoneluconi.betterauto.phone.Calls
 import com.simoneluconi.betterauto.settings.AppLocales
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.settings.ReadMessages
-import com.simoneluconi.betterauto.voice.cloud.CloudSpeech
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * New messages read aloud while a car screen is up: "Message from Ahmed: …" (the Gemini voice online, else the
  * phone's), then, when the chat can be answered, "Reply? Say it" and the microphone once ([VoiceAssistant.ask]): the
  * words go back through the chat's own reply action, "no" or silence sends nothing. Only the apps the driver picked,
  * never during a call, a turn of the assistant or a navigation prompt: a message waits for those to end. A code is
- * only announced. Everything on the main thread.
+ * only announced. What is read is shown under the assistant's green ring meanwhile. Everything on the main thread.
  */
 object MessageReader {
     private val main = Handler(Looper.getMainLooper())
@@ -59,9 +54,12 @@ object MessageReader {
         readUpTo.clear()
         job?.cancel()
         job = scope.launch { CarNotifications.arrived.collect(::arrived) }
+        // The session's chats (the ETA, the locations sent) and the auto-reply
+        ChatActions.start(appContext)
     }
 
     fun stop() {
+        ChatActions.stop()
         job?.cancel()
         job = null
         waiting.clear()
@@ -112,7 +110,7 @@ object MessageReader {
         val ask = mode == ReadMessages.READ_REPLY && spoken.canReply && n.reply != null && settings.voiceEnabled.value
         EventLog.log("Messages: reading ${unread.size} from ${n.packageName}${if (ask) ", then asking for a reply" else ""}")
         busy = true
-        say(if (ask) "${spoken.text}. ${text(R.string.voice_reply_ask)}" else spoken.text) {
+        say(appContext, if (ask) "${spoken.text}. ${text(R.string.voice_reply_ask)}" else spoken.text, show = true, cut = ::done) {
             if (ask) listen(n) else done()
         }
     }
@@ -142,14 +140,14 @@ object MessageReader {
     fun speak(context: Context, reading: Reading) {
         appContext = context.applicationContext
         busy = true
-        say(reading.text) { reading.replyTo?.let(::listen) ?: done() }
+        say(appContext, reading.text, show = true, cut = ::done) { reading.replyTo?.let(::listen) ?: done() }
     }
 
     /** "رد على أحمد" with nothing dictated: what to say is asked for. */
     fun askReply(context: Context, n: CarNotification) {
         appContext = context.applicationContext
         busy = true
-        say(text(R.string.voice_reply_ask_to, n.title)) { listen(n) }
+        say(appContext, text(R.string.voice_reply_ask_to, n.title), show = true, cut = ::done) { listen(n) }
     }
 
     /** The chat to answer: the newest that can be, or the one whose name (or a sender's) fits [contact] best. */
@@ -178,7 +176,10 @@ object MessageReader {
         val question = VoiceAssistant.Question(text(R.string.voice_reply_hint, n.title), REPLY_LISTEN_MS, yesNo = false) { words ->
             when {
                 words == null -> Speech.cancelTone()
-                CommandParser.cancels(words) -> VoiceAssistant.report(appContext, words, text(R.string.voice_reply_cancelled))
+                CommandParser.cancels(words) -> {
+                    AutoReply.declined(n.conversationKey)
+                    VoiceAssistant.report(appContext, words, text(R.string.voice_reply_cancelled))
+                }
                 send(appContext, n, words) -> VoiceAssistant.report(appContext, words, text(R.string.voice_reply_sent))
                 else -> VoiceAssistant.report(appContext, words, text(R.string.voice_reply_failed), understood = false)
             }
@@ -188,45 +189,19 @@ object MessageReader {
     }
 
     /**
-     * Says [text] in the assistant's voice, then [then] (main thread) once it has been heard, or after a time it
-     * can't take longer than. Online the Gemini voice (the persona's), else the recordings or the phone's voice.
+     * Says [text] in the assistant's voice (online the Gemini voice, the persona's; else the recordings or the phone's
+     * voice), then [then] (main thread) once it has been heard. [show]: under the assistant's green ring while it is
+     * said ([VoiceAssistant.showSpoken]), and a driver who dismisses it there (a tap, Back, the voice key) gets [cut]
+     * instead: no question follows a line the driver sent away.
      */
-    internal fun say(text: String, then: () -> Unit) = say(appContext, text, then)
-
-    internal fun say(context: Context, text: String, then: () -> Unit) {
+    internal fun say(context: Context, text: String, show: Boolean = false, cut: () -> Unit = {}, then: () -> Unit) {
         val ctx = context.applicationContext
-        val once = AtomicBoolean(false)
-        lateinit var limit: Runnable
-        val go: () -> Unit = { if (once.compareAndSet(false, true)) main.post { main.removeCallbacks(limit); then() } }
-        limit = Runnable {
-            EventLog.log("Messages: the end of the speech was not heard, going on")
-            go()
-        }
-        val settings = LauncherSettings.get(ctx)
-        if (!VoiceAssistant.online(ctx)) {
-            main.postDelayed(limit, speechMs(text) + ENGINE_MS)
-            Speech.say(ctx, text, go)
-            return
-        }
-        val arabic = text.any { it in '؀'..'ۿ' }
-        val voice = settings.geminiVoice.value.apiName
-        scope.launch(Dispatchers.IO) {
-            val spoken = CloudSpeech.speak(BuildConfig.GEMINI_KEY, voice, text, arabic) {}
-            main.post {
-                if (!spoken) {
-                    main.postDelayed(limit, speechMs(text) + ENGINE_MS)
-                    Speech.say(ctx, text, go)
-                    return@post
-                }
-                main.postDelayed(limit, speechMs(text))
-                // Its end in the car: a moment of silence queued after it; on the phone only its last piece still plays
-                val marked = CarVoice.play(AudioAttributes.USAGE_MEDIA, queued = true, done = go) { listOf(Pcm(FloatArray(480), 48_000, 1)) }
-                if (!marked) main.postDelayed({ go() }, PHONE_TAIL_MS)
-            }
+        val token = if (show) VoiceAssistant.showSpoken(ctx, text) else 0
+        Speech.sayHeard(ctx, text, VoiceAssistant.online(ctx)) {
+            // Off the screen before [then]: the next step (a question, the asker's own checks) finds the assistant free
+            if (VoiceAssistant.endSpoken(token)) then() else cut()
         }
     }
-
-    private fun speechMs(text: String) = (2_000L + text.length * 90L).coerceAtMost(60_000L)
 
     private fun words(): MessageText.Words = MessageText.Words(
         from = { text(R.string.voice_message_from, it) },
@@ -243,7 +218,4 @@ object MessageReader {
     /** A message that waited this long (a long call) is not read any more: it is on the screen. */
     private const val MAX_WAIT_MS = 3 * 60_000L
     private const val REPLY_LISTEN_MS = 15_000L
-    /** The phone's speech engine may take a moment to start. */
-    private const val ENGINE_MS = 3_000L
-    private const val PHONE_TAIL_MS = 600L
 }

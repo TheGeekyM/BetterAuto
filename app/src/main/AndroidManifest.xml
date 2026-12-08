@@ -55,6 +55,8 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- "Send my ETA to…" a contact with no chat to answer: asked on the phone, in the auto-reply settings -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
     <!-- The mobile network type next to the signal in the car (5G, 4G+, H+...) -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.CALL_COMPANION_APP" />
@@ -64,6 +66,8 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- After the phone restarts: says if Shizuku is not running, before the driver finds out in the car -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- In-app updates from GitHub releases: the system still asks the driver before installing -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Media apps (for the app bar) are the ones exposing a MediaBrowserService -->
     <queries>
@@ -209,6 +213,20 @@
             </intent-filter>
         </service>
 
+        <!-- Touch from the car while it shows the phone's screen (projection/MirrorTouchService) -->
+        <service
+            android:name=".projection.MirrorTouchService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/mirror_touch" />
+        </service>
+
         <!-- Lets Shizuku hand its binder to the app (optional audio routing, see audio/ShizukuAudio) -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
@@ -255,6 +273,20 @@
             android:name=".audio.ShizukuCheckJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- In-app updates (update/Updater): the daily check on Wi-Fi, and the install behind the system's prompt -->
+        <service
+            android:name=".update.UpdateCheckJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <activity
+            android:name=".update.InstallUpdateActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- The diagnostic log, readable by the app the user shares it with (DiagnosticLog) -->
         <provider

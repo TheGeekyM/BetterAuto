@@ -1,0 +1,17 @@
+{
+  "category": "egypt",
+  "questions": [
+    {"answer": 0, "ar": {"q": "إيه عاصمة مصر؟", "choices": ["القاهرة", "الإسكندرية", "الجيزة"]}, "en": {"q": "What is the capital of Egypt?", "choices": ["Cairo", "Alexandria", "Giza"]}},
+    {"answer": 0, "ar": {"q": "إيه البحر اللي على شمال مصر؟", "choices": ["البحر المتوسط", "البحر الأحمر", "بحر العرب"]}, "en": {"q": "Which sea lies on Egypt's northern coast?", "choices": ["The Mediterranean", "The Red Sea", "The Arabian Sea"]}},
+    {"answer": 0, "ar": {"q": "قناة السويس اتفتحت للملاحة سنة كام؟", "choices": ["1869", "1905", "1952"]}, "en": {"q": "In which year did the Suez Canal open to shipping?", "choices": ["1869", "1905", "1952"]}},
+    {"answer": 0, "ar": {"q": "مقبرة مين اللي اكتشفها هوارد كارتر سنة 1922؟", "choices": ["توت عنخ آمون", "رمسيس الثاني", "خوفو"]}, "en": {"q": "Whose tomb did Howard Carter discover in 1922?", "choices": ["Tutankhamun", "Ramesses the Great", "Khufu"]}},
+    {"answer": 0, "ar": {"q": "الهرم الأكبر في الجيزة اتبنى للملك مين؟", "choices": ["خوفو", "خفرع", "منقرع"]}, "en": {"q": "The Great Pyramid of Giza was built for which king?", "choices": ["Khufu", "Khafre", "Menkaure"]}},
+    {"answer": 0, "ar": {"q": "حجر رشيد ساعد العلماء يفكوا رموز أنهي كتابة؟", "choices": ["الهيروغليفية", "المسمارية", "الفينيقية"]}, "en": {"q": "The Rosetta Stone helped scholars decipher which script?", "choices": ["Hieroglyphs", "Cuneiform", "Phoenician"]}},
+    {"answer": 0, "ar": {"q": "أنهي مدينة مصرية أسسها الإسكندر الأكبر؟", "choices": ["الإسكندرية", "الأقصر", "أسوان"]}, "en": {"q": "Which Egyptian city was founded by Alexander the Great?", "choices": ["Alexandria", "Luxor", "Aswan"]}},
+    {"answer": 0, "ar": {"q": "معابد أبو سمبل بناها أنهي فرعون؟", "choices": ["رمسيس الثاني", "إخناتون", "توت عنخ آمون"]}, "en": {"q": "Which pharaoh built the temples of Abu Simbel?", "choices": ["Ramesses the Great", "Akhenaten", "Tutankhamun"]}},
+    {"answer": 0, "ar": {"q": "إيه اسم عملة مصر؟", "choices": ["الجنيه", "الدينار", "الريال"]}, "en": {"q": "What is the name of Egypt's currency?", "choices": ["The pound", "The dinar", "The riyal"]}},
+    {"answer": 0, "ar": {"q": "إيه أعلى جبل في مصر؟", "choices": ["جبل سانت كاترين", "جبل المقطم", "جبل علبة"]}, "en": {"q": "What is the highest mountain in Egypt?", "choices": ["Mount Catherine", "Mokattam", "Gebel Elba"]}},
+    {"answer": 0, "ar": {"q": "الإسكندر الأكبر زار معبد وحي آمون في أنهي واحة؟", "choices": ["سيوة", "الفيوم", "الواحات البحرية"]}, "en": {"q": "Alexander the Great visited the oracle of Amun in which oasis?", "choices": ["Siwa", "Fayoum", "Bahariya"]}},
+    {"answer": 0, "ar": {"q": "حرب أكتوبر 1973 بدأت يوم كام أكتوبر؟", "choices": ["6", "10", "23"]}, "en": {"q": "On which day of October 1973 did the October War begin?", "choices": ["6", "10", "23"]}}
+  ]
+}

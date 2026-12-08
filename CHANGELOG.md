@@ -1,6 +1,6 @@
 # Changelog
 
-Every release has its notes in English and in Italian. `scripts\release.cmd` publishes the English ones on
+Every release has its notes in English. `scripts\release.cmd` publishes the English ones on
 GitHub, after `docs/release-intro.md`. New entries go under "Unreleased"; a release moves them under its
 version and date.
 
@@ -8,6 +8,150 @@ version and date.
 
 ### English
 
+- Map search in the car remembers what was searched: before typing, the side beside the keyboard lists the recent
+  searches (a tap searches again) and the recent places, instead of staying empty.
+- The phone section in clear glass: the tabs one glass bar with the open one tinted, recents, favorites and contacts
+  as glass with a green call lens, and a dialer of round glass keys with their letters (2 ABC...).
+- Fixed: a contact with the same number saved twice crashed BetterAuto when opened; the number shows once
+  (a contact left with one number calls it at once, as any other).
+- Play, pause, previous and next look like clear glass: see-through, with a light sheen and a rim lit from above, play
+  lightly tinted in the accent colour, in the music player, the radio, the mini player and the karaoke screen.
+- New home page in the phone app: a glass sidebar (Home, Drives, Setup, Settings, Help) instead of one long page,
+  each section a few cards with its own scroll; a dot on Setup while a step is left. Closed, the sidebar is one menu
+  button at the top left; it opens over the page with the sections' icons and names, lines between the groups; a
+  pick or a tap beside it closes it. Buttons are glass. The cards' round icons are
+  clear glass, tinted when on (connected, a trip planned, the car parked); the trip tiles are glass too.
+- The music player shows "YouTube is playing on the phone" (or another video app) while one plays in front on the
+  phone, with a "Show on the car" button: YouTube has no media session while open, so it never showed before.
+- The phone screen button without the screen capture consent asks for it on the phone, says so on the car, and shows
+  the phone's screen by itself once it comes (no second tap).
+- The driving score counts speeding against the limit the speed sign shows: on a street with no posted limit, the
+  guess chosen in Settings (by road type, now also unclassified streets at 50 km/h), as the over-the-limit chime does.
+- Drives on the phone: this week's kilometres as a bar per day, under the totals.
+- The phone app's Settings section has quick switches: phone screen button, wake phrase, music when connected, the
+  driving score at the arrival.
+- A card on the phone's home page says when the Gemini voice is out of credits and the phone's voice speaks instead.
+- Driving score: "Over the limit" shows "–" for a week with no road of known limit driven, as idling does without
+  the car's rpm, instead of a 0 that looked measured.
+- The map's names (places, streets, points of interest) are about 15% smaller.
+- Speed cameras in the route's side strip and in the camera alert have a modern camera icon (a rounded body, a big
+  lens).
+- Phone screen on the car (Settings → Music, on by default): a button in the app bar shows the phone's screen on the
+  whole car screen, to watch YouTube or a film, through the screen capture consent the sound already uses. It shows
+  the phone as it is, like QDLink: upright in the middle, wide when the phone turns (a video full screen). With
+  BetterAuto turned on in the phone's Settings → Accessibility the car's touch screen works on the phone (taps, long presses, swipes); "Back to BetterAuto" at
+  the top or the car's Home key bring the launcher back. Nothing opens on its own: a video playing on the phone
+  leaves the launcher alone. Apps that protect their picture show black.
+- The video to the car is capped at 30 fps, which roughly halves the data and the acks on the USB link and gives a
+  slow head unit more headroom. It is smooth for a car screen and what most head units run anyway.
+- Auto climate (Settings → Vehicle, on by default): at the start of a drive, when the cabin is hot or cold, the A/C
+  is offered by voice ("The cabin is 41° — cool it down?") and set only if you say yes or tap, to a comfortable target
+  nudged by how hot or cold it is outside. Cars whose head unit shares the climate; it waits for the arrival brief first.
+- The log says who played or paused the music: the player's own reason (a command, the phone's audio focus, the
+  audio output going away, the end of the track), whether BetterAuto sent it and from where, and whether the phone's
+  media was also on a Bluetooth link to the car, whose own play and pause can fight BetterAuto's.
+- A head unit that starts over on the same cable (OpenHeadunit on a Geely does, a few seconds into a session) now gets a
+  new session at once instead of losing the connection: its new handshake was answered by the old session, failed, and
+  the car reset the USB link, often several times in a row before a session held.
+- A guide in the app (phone app, first card: "Guide · الدليل"): every feature as a card, grouped (voice assistant,
+  music and radio, navigation and map, calls and messages, the car, assistant and safety, the look), with what it does,
+  where it is turned on (the setting's path) and the exact words to say, Egyptian Arabic first, then English, each in a
+  chip that copies it; phrases only the online assistant understands are marked "online". A search box filters by any
+  word. Every phrase listed is checked by a test against the parser that hears it. In the car, "What can I say?"
+  (Settings, or say "إيه اللي أقدر أقوله؟" / "what can I say") opens the phrases big, a card per chapter, in the
+  voice language, while the car stands; a press on a card starts the assistant. While driving the assistant says
+  three examples for the screen you are on instead. After an install or an update the phone app shows once what is
+  new since you last looked.
+- A new look for the map, glass in baby blue like the rest of the car screen: by night deep navy land, quiet water,
+  muted roads that take a soft baby blue the bigger they are, light names; by day a clean light map under the white
+  glass. Street names bigger and bold, road numbers on a shield. The route glows baby blue (a soft light under a bright
+  line) with a gentle flow along it while the car moves; the part already driven turns grey. Google's traffic on it,
+  amber where slow and red where jammed. Close in, buildings stand up in 3D, softly shaded (Map > More options > 3D
+  buildings). While a route is followed the map tilts and looks ahead (Map > Tilted view while navigating); otherwise,
+  and far out, it stays flat. The car is now a smart arrow in baby blue, edged dark and softly glowing, that lies on
+  the road when the map tilts; standing for a few seconds it becomes a dot with a small point toward the heading; dimmed
+  with a slowly pulsing glow while its position is estimated (a tunnel), hollow and grey when it is only the last one
+  known; a light ring around it when the GPS is vaguer than 15 m. With Map > Speed cameras on, the cameras along the route (or around the
+  car) show on the map. Names in Arabic (where the map has them) when the phone or the voice is in Arabic.
+- Navigation panels on the map (each a setting under Map, on by default): before a motorway exit, a fork, a roundabout
+  taken at its third exit or later, or lanes that split, a junction close-up within 400 m: the junction drawn as a
+  sign (the branch to take in blue, the other roads around it), the lanes' arrows when the route has them, and the
+  distance counting down; gone after the maneuver. A route strip along the map's edge (down the side of a wide screen,
+  across the top of a narrow one): the rest of the route from the car to the destination with the traffic, the stops,
+  the next fuel station on the way, around prayer time the next mosque on the way (one search per trip), the speed
+  cameras, and the arrival time; a tap on a mark says what it is and how far, and a station or a mosque can be added as a stop. Within
+  300 m of the destination an arrival card: the place, the three nearest car parks with their distance (a tap drives
+  there) and "Done", which ends the guidance.
+- Messages and the trip, by voice: "send my ETA to Sam", "tell Mom I'm on my way", "ابعت لماما إني جاي" sends a short
+  message with the live arrival time ("جاي بعد ٢٠ دقيقة 🚗", "On my way, about 20 min 🚗", the arrival time too on a
+  longer drive) through the person's chat when it is open in the car, else by SMS (allowed once on the phone:
+  Settings > Notifications and calls > Auto-reply text); a name only like the one said is confirmed first, and with no trip on
+  it says so. "Take me to the location Ahmed sent", "وديني للوكيشن اللي أحمد بعته" drives to the newest location in
+  that person's (or anyone's) messages of this drive: Google Maps links (short ones followed), geo: links,
+  coordinates, a place WhatsApp names; when WhatsApp's pin doesn't say where in its notification, it says so. The
+  messages are kept in memory for the drive only. Both work online too.
+- Auto-reply while driving (Settings > Notifications and calls, off by default): when a contact writes while the car
+  is moving and you don't reply by voice within a minute, the chat gets "بسوق دلوقتي، هكلمك لما أوصل 🚗" ("I'm driving
+  right now, I'll call you when I get there 🚗", or your own text, typed on the phone). Once an hour per person, 1:1
+  chats only: never groups, unknown numbers or verification codes; a "no" to the reply question sends nothing. Every
+  auto-reply is in the log (without who or what).
+- Car care (each part a setting under Vehicle; the service items, fuel price and tank size in the phone app under
+  Settings > Vehicle > Car care):
+  - Tyre alerts: while driving the tyres are checked at the start and every 2 minutes (the head unit's tyre data with
+    Open Headunit on a Geely, else the pressures the car shares); a tyre under the threshold (2.0 bar / 29 psi by
+    default; 1.8 to 2.4 under More options) or warned about by the car is said once per drive ("الكاوتش الأمامي
+    اليمين ناقص هوا (١٫٧ بار)"), a fast leak (the car's flag, or 0.3 bar lost since the drive's highest) again every
+    5 minutes, and a tyre light in the status bar opens the vehicle screen, where a chip says which. No data, nothing.
+  - Service reminders: oil change every 10,000 km by default, tyre rotation and brake check optional, each with its
+    own distance and days; within 500 km of due, or overdue, the assistant says it at the start of a drive, at most
+    once a day ("فاضل ٥٠٠ كيلو على تغيير الزيت", "معاد تغيير الزيت عدى بـ٢٠٠ كيلو"), and the vehicle screen shows it.
+    "Done today" records the current odometer and date. Without the car's odometer, by date.
+  - Trip log: every car session kept as a drive on the phone (time, distance from the odometer or the GPS track,
+    average speed, fuel from the tank level or the car's consumption, cost at the fuel price: 15.75 EGP per litre by
+    default, tank 45 l), the latest 500, a session after a dropped link joined to the same drive, no positions kept.
+    The phone app's "Trips & fuel" card has today / this week / this month (km, hours, litres, EGP) and the recent
+    drives. By voice: "مشيت كام النهارده؟", "صرفت كام بنزين الشهر ده؟", "how far did I drive this week?" (also
+    through the online assistant).
+  - Driving score: every drive gets a score from 0 to 100, kept with it in the trip log, from what the car and the
+    map tell: harsh braking (more than 3 m/s² over a second) and harsh acceleration (2.7 m/s²) from the change of the
+    car's speed, else the GPS's (checked: a GPS jump, a vague fix or a switch between the two counts nothing), time
+    over a known limit by more than 5 km/h, and idling beyond 2 minutes per stop when the car shares its rpm; per 10
+    km and per hour, so a long drive isn't punished for its length. Nothing is said or chimed when a harsh brake or a
+    speeding happens: it is only counted (and logged). After a
+    drive of more than 5 km, at the guidance's arrival or with the car put in P, the assistant says it once ("مشوار
+    هادي يا سام، سكورك ٩٢", "سكورك ٧٤: فرملت جامد ٣ مرات، حاول تهدي شوية"; a setting under Vehicle, on by default).
+    The phone app's "Driving score" card has this week's score (weighted by distance), the change from last week,
+    the harsh brakes and accelerations, the minutes over the limit and idling, and one or two tips for the weakest
+    area. By voice: "سكوري كام الأسبوع ده؟", "what's my driving score?" (also through the online assistant).
+- Offline map of Egypt (phone app, Settings > Map > Offline map): the whole country (zoom 6 to 10, about 1,500 tiles
+  and 16 MB at zoom 10) and Cairo & Giza in full detail (every street and building, drawn to zoom 16; about 900 tiles,
+  25 MB), with the size shown before downloading, the progress, Wi-Fi only (on by default) and delete. The car's map
+  then works with no network there. Within OpenFreeMap's terms for offline downloads (at most 3,000 tiles or 50 MB
+  each, 4 requests at a time): the whole country in full detail would be about 370,000 tiles. While an area is kept,
+  the map stays on the week's map data it was downloaded from; delete and download again to update it.
+- Faster route alerts (Map > Faster route: Ask, Switch, Off): with Google's traffic, when the 5-minute check finds other
+  roads at least 5 minutes faster (Faster by at least: 3, 5 or 10 min), the assistant asks "Traffic ahead: there's a
+  route 7 minutes faster. Shall I switch?" ("في زحمة قدام، فيه طريق أسرع بـ٧ دقايق، أغيّر؟") and listens: "yes" takes it, "no"
+  keeps the route and the same saving is not offered again. Before, a route 3 minutes faster was taken without asking.
+- Rain on the route (Map > Rain on the route, on by default): while navigating, Open-Meteo's forecast at the start,
+  middle and destination for when you'll be there, when the trip starts and every 30 minutes; likely rain (60 % or
+  1 mm) is said once per trip ("متوقع مطر على الطريق قرب طنطا الساعة ٥").
+- Radio: a Quran group first in the station list, "القرآن الكريم" / "Quran" above it and "Egypt" above the other
+  stations: Egypt's own Quran stations (by name or tag) and the directory's stations tagged "quran" (reciters'
+  channels, other countries' Quran radios), Egyptian first, then Arabic, then the most voted. By voice: "شغّلي إذاعة
+  القرآن", "play the Quran radio" tunes in to the top one (also through the online assistant).
+- Updates from GitHub releases (phone app, Settings > Advanced > Updates): the repository (TheGeekyM/BetterAuto by
+  default), an optional token for a private one (kept encrypted on the phone), "Check now", and a daily check on
+  Wi-Fi that downloads a newer build and says "Update ready" in a notification. The APK is installed only if it is
+  this app, newer, and signed with the same key as the installed one; Android asks before installing, and never
+  during a car session. `scripts/publish-release.sh` builds and publishes such a release (tag
+  `v<version>-<code>`, asset `BetterAuto-<version>-<code>.apk`), and refuses a public repository when the APK carries
+  your own keys or voice clips.
+- Calling by voice finds names spelled loosely: a name saved in Latin letters when the Arabic recognizer writes it in
+  Arabic ones ("كول يورتي", "اتصل بيورتي" find "Yorty ❤️") and back ("call Ahmed" finds "أحمد"), also when the online
+  assistant hands back the name as heard; emoji, symbols and fancy fonts in the saved name, a slip or a nickname
+  ("Yorti", "Alex" for "Alexandra"), "now" or "please" after it. A name found only by its sound, or a slip, is
+  confirmed before dialling; two names that fit about as well are both offered.
 - Hands-free "hi batata" (Settings > Voice > Wake phrase, off by default): while a car screen is up the phone's
   microphone listens, offline (Vosk with its small English model, nothing is sent), and the phrase starts the voice
   assistant as the mic button does, greeting included. It lets the microphone go during calls, while the assistant
@@ -40,7 +184,7 @@ version and date.
   (also through the online assistant); "read my messages" now offers a reply to the newest one.
 - Callers announced by name ("Ahmed is calling. Answer?", Settings > Notifications and calls > Announce callers),
   answered or declined by voice ("أيوه" / "answer", "لا" / "decline") within a few seconds.
-- An online voice assistant (Settings > Voice > Voice assistant brain): with Gemini and Anthropic keys of your own
+- An online voice assistant (Settings > AI > Voice assistant brain): with Gemini and Anthropic keys of your own
   in the build (`betterauto.geminiKey`, `betterauto.anthropicKey` in local.properties) and internet, clear commands
   still run at once on the phone, and anything else (questions, chat, loose phrasing) goes to Gemini (speech to text)
   and Claude, which runs the same commands or answers briefly in a Gemini voice (female and male voices to choose
@@ -89,6 +233,16 @@ version and date.
   opens when it ends. Greetings that say the driver's name are kept out of the repository.
 - While listening, an orb of light (a port of aidle's Jarvis orb: twelve wobbling loops and drifting dust) weaves in the
   middle of the darkened screen and swells with the voice.
+- The voice assistant is only its ring of light now, with a panel only when there is something to press (a contact to
+  pick, a call to cancel): blue and moving with your voice while it listens (it follows the microphone itself, car's or
+  phone's, online too), drifting slowly between blue and green while it thinks or looks for a place, green while it
+  talks, for exactly as long as the reply is heard. Under it, in big letters, what you say as it is heard (online, the
+  words as understood before the answer comes), then the reply, the message being read aloud or the caller announced.
+  A tap anywhere or Back still closes it.
+- The assistant no longer closes before it has helped: when it didn't get you, can't find a contact or place, or answers
+  with a question of its own, it listens again right after its reply (no greeting, the music stays paused); after an
+  answer to a question it listens a few seconds more for a follow-up on the same thread ("and tomorrow?"). Silence,
+  "thanks", "no", "خلاص" or "شكراً" end it quietly; four follow-ups in a row at most.
 - Voice control of the car through our Open Headunit build (Geely/ECARX): climate on/off, auto, temperature, fan, the
   head unit's volume (up, down, mute), tyre pressures; and "my latest trips" from the recent destinations. Replies in the
   recorded voice; without our head unit app the car is said to be out of reach.
@@ -140,145 +294,159 @@ version and date.
 - Azan: at each prayer time, while connected to the car, a short chime and "حان الآن موعد أذان الظهر" (in the voice
   language; the assistant's Gemini voice when online, else the phone's), with the music paused and resumed after.
   Settings > Voice > Azan: chime and voice, chime only, or off.
-
-### Italiano
-
-- "hi batata" a mani libere (Impostazioni > Voce > Parola di attivazione, disattivata di base): mentre è collegata
-  un'auto il microfono del telefono ascolta, offline (Vosk con il suo piccolo modello inglese, non si invia nulla), e
-  la frase avvia l'assistente vocale come il pulsante microfono, saluto compreso. Lascia il microfono durante le
-  chiamate, mentre l'assistente ascolta o si legge un messaggio, e non conta quello che sente mentre suonano la voce
-  e i suoni di BetterAuto o un'indicazione del navigatore. Sensibilità della parola di attivazione (Altre opzioni):
-  Rigida, Normale, Pronta. La schermata per registrare la frase delle versioni precedenti non c'è più, e le
-  registrazioni nemmeno. L'APK è circa 50 MB più grande (il modello vocale), che la prima volta che ascolta viene
-  estratto sul telefono (circa 70 MB).
-- Un assistente di guida, poche parole al momento giusto (la voce Gemini dell'assistente online, altrimenti quella del
-  telefono, in arabo egiziano o in inglese secondo la lingua della voce), ognuna con la sua impostazione:
-  - All'inizio di un viaggio (non quando l'auto si ricollega entro 10 minuti): un saluto per l'ora del giorno con il
-    tuo nome, la temperatura esterna detta dall'auto, il prossimo appuntamento di oggi e, quando a quest'ora vai di
-    solito al lavoro o a casa, quanto ci vuole. Voce > Saluto alla partenza.
-  - Dopo due ore di guida, un invito gentile a fare una pausa, poi ogni 45 minuti; una sosta di 15 minuti fa
-    ripartire il conto. Voce > Promemoria pausa.
-  - Oltre 5 km/h sopra il limite noto della strada per 3 secondi: un suono leggero (al massimo uno al minuto) e il
-    cartello del limite pulsa. Mappa > Avviso velocità. Quando è attivo, la strada sotto l'auto è seguita per tutto il
-    viaggio, con o senza mappa sullo schermo.
-  - Carburante in riserva (auto che condividono livello o autonomia; 15 % o 60 km di base): il distributore più
-    vicino e quanto dista, "ti ci porto?", e il microfono si apre: "sì" / "أيوه" lo aggiunge come tappa. Veicolo >
-    Aiuto carburante.
-  - Dov'è la mia auto: il punto in cui l'hai lasciata alla fine del viaggio resta solo sul telefono ed è in una scheda
-    dell'app BetterAuto con "Vai a piedi"; anche una notifica silenziosa "La tua auto è parcheggiata". Veicolo >
-    Dov'è la mia auto.
-- I nuovi messaggi letti ad alta voce in auto (WhatsApp, Telegram, SMS; Impostazioni > Notifiche e chiamate > Leggi i
-  messaggi ad alta voce: No, Solo annuncio, Leggi e rispondi): "Messaggio da Ahmed: …" ("Sara in Famiglia" per i
-  gruppi), con la voce Gemini dell'assistente online o con quella del telefono, poi "Vuoi rispondere? Detta il
-  messaggio" e il microfono una volta: le parole partono con l'azione di risposta della chat ("Inviato"), "no" o il
-  silenzio non inviano niente. Mai durante una chiamata o un'indicazione del navigatore (il messaggio aspetta), i
-  codici di verifica sono solo annunciati, le app sono una lista da spuntare.
-- Risposte a voce: "rispondi a Giulia che arrivo", "reply to Mario saying I'm late", "رد على أحمد قوله أنا جاي"
-  (anche con l'assistente online); "leggi i messaggi" ora propone una risposta al più recente.
-- Chi chiama è annunciato per nome ("Ti chiama Ahmed. Rispondi?", Impostazioni > Notifiche e chiamate > Annuncia
-  chi chiama), e si risponde o si rifiuta a voce ("rispondi", "rifiuta") entro pochi secondi.
-- Un assistente vocale online (Impostazioni > Voce > Cervello dell'assistente vocale): con chiavi Gemini e Anthropic
-  tue nella build (`betterauto.geminiKey`, `betterauto.anthropicKey` in local.properties) e internet, i comandi chiari
-  restano immediati sul telefono, e tutto il resto (domande, chiacchiere, frasi libere) va a Gemini (trascrizione) e a
-  Claude, che esegue gli stessi comandi o risponde in breve con una voce Gemini (voci femminili e maschili tra cui
-  scegliere), negli altoparlanti dell'auto. Ricorda gli ultimi scambi per le domande successive, può cercare notizie sul
-  web, e torna al riconoscimento del telefono quando è offline o lento. La pillola di ascolto mostra se può andare online.
-- L'assistente può chiamarti per nome o soprannome (Voce > Il tuo nome, impostato sul telefono e tenuto sul telefono) e
-  ti saluta secondo l'ora del giorno.
-- I comandi vocali aspettano che tu abbia finito: BetterAuto registra il microfono da sé e il suo rilevamento della voce decide quando la frase è finita, così una pausa a metà frase non la interrompe più.
-- Premere play quando non suona niente (o "Avvia la musica al collegamento") avvia Square se è sul telefono,
-  a meno che un'app musicale sia fissata nella barra: allora quella.
-- Ricerca in auto: "Dove andiamo?" > Cerca apre una tastiera (inglese o araba) sullo schermo dell'auto.
-- Ricerca dei luoghi migliore: Google Places quando la build ha una chiave propria (`betterauto.placesKey` in
-  local.properties), altrimenti il geocoder del telefono, interrogati insieme a OpenStreetMap ogni volta; del
-  geocoder del telefono restano solo i luoghi vicini (sulle ROM cinesi rispondeva dalla Cina), e la ricerca sul
-  telefono cerca vicino a dove il telefono era l'ultima volta, non in tutto il mondo.
-- I comandi vocali funzionano anche sui telefoni senza riconoscimento vocale offline (ROM cinesi Xiaomi): usano
-  Servizi di riconoscimento vocale di Google, o il servizio vocale del telefono. Le indicazioni vocali ritrovano il
-  motore vocale del telefono.
-- La pagina della musica non resta più su "Consenti l'accesso alle notifiche" quando il telefono collega tardi il
-  listener di BetterAuto.
-- Percorsi con il traffico: con una chiave Google nella build (`betterauto.placesKey`, Routes API attiva) il percorso
-  e l'ora di arrivo vengono dalla Routes API di Google, Valhalla resta la riserva. Ogni 5 minuti durante il viaggio
-  il traffico viene ricontrollato: un percorso per altre strade più veloce di almeno 3 minuti viene preso, e detto.
-- Il traffico sul percorso: i tratti lenti in ambra, le code in rosso (Google). All'inizio di un viaggio gli altri
-  percorsi sono disegnati in grigio e proposti per 30 s sotto la scheda della manovra, con il tempo in più e le strade.
-- Voce in arabo, egiziano di tutti i giorni: comandi ("خدني للمطار", "كلم أحمد", "شغل عمرو دياب", "غيرها"),
-  risposte, indicazioni vocali e istruzioni di Google. La lingua della voce (Auto, inglese, arabo, italiano) ora
-  si cambia anche dalle impostazioni dell'auto, sotto Voce.
-- Widget Radio: le radio via internet dell'Egitto (tutte quelle su radio-browser.info, tenute sul telefono per
-  partire anche offline), disegnato come il lettore musicale (copertina, precedente, play/pausa, successiva); anche
-  i tasti dell'auto e la voce la controllano mentre suona. La radio è anche nella barra: una pagina intera con il
-  lettore e tutte le stazioni.
-  Mentre una stazione suona la copertina si anima: anelli e barre sonore del disegno pulsano.
-- La radio non prende più il posto del lettore musicale: il lettore (pagina e widget, copertina, testi) resta sul
-  brano che suonava, in pausa, e il suo tasto play lo fa ripartire (la radio si ferma).
-- I comandi vocali tengono il servizio vocale del telefono "in uso" mentre ascolta (HyperOS gli dava un
-  microfono muto), e una lingua che il servizio non ha viene detta come tale invece di "Non ho sentito niente".
-- Le copertine dei lettori in streaming (Square) si vedono: una copertina data come indirizzo web viene scaricata.
-- Scheda Testo nella pagina della musica, da LRCLIB: il testo sincronizzato segue la canzone, con la riga cantata
-  evidenziata.
-- Una terza voce registrata, Autonoe (Google Gemini), ora quella predefinita: solo arabo egiziano. In inglese, o in una
-  build senza le sue registrazioni, parla Soraya al suo posto, una frase intera alla volta.
-- Voci naturali registrate per le indicazioni e le risposte dell'assistente, in arabo egiziano (come si parla al Cairo) e
-  in inglese, incluse nell'app e riprodotte offline: Impostazioni > Voce > Voce sceglie Soraya, Nadine o la voce del
-  telefono. Ogni risposta è detta con quella voce: una con un nome dentro è detta senza il nome ("Non trovo quel
-  nome"), lo schermo mostra la frase intera.
-- I comandi vocali iniziano con un breve saluto nella voce scelta (uno di cinque, a caso); il microfono si apre
-  quando finisce. I saluti col nome del guidatore restano fuori dal repository.
-- Mentre ascolta, un anello di luce si intreccia al centro dello schermo oscurato e accelera con la voce.
-- Lo schermo dell'auto si collega anche al Desktop Head Unit di Google, per provare tutto su un computer.
-- Senza Shizuku, la voce di BetterAuto (indicazioni, risposte e saluti dell'assistente, i suoi segnali acustici) ora
-  esce dagli altoparlanti dell'auto sopra la musica abbassata: mentre parla la musica non esce più dal telefono.
-- La mappa segue meglio un'auto senza GPS proprio: il GPS del telefono resta acceso per tutto il viaggio, non solo con
-  una mappa sullo schermo, e viene richiesto di nuovo quando tace; una posizione del telefono in ritardo o imprecisa (una
-  stima dalla rete a centinaia di metri, anche in mare) non sposta più l'auto, una vecchia appare come ultima posizione
-  nota, e dopo una pausa l'auto va subito dov'è.
-- La musica di YouTube non si interrompe più in auto senza Shizuku (pochi secondi di musica, poi silenzio, poi di
-  nuovo musica): il telefono ora resta al gradino di volume più basso invece che a zero, perché YouTube silenzia il
-  proprio lettore quando il volume del telefono è a zero, e la copia per l'auto riceveva silenzio. Un lettore che
-  tace comunque quando il telefono è silenziato continua a suonare anche dal telefono invece di essere interrotto
-  ogni dieci secondi.
-- Radio e musica non suonano più insieme: sintonizzare una stazione mette in pausa l'app musicale (anche una che
-  ignora la perdita del focus audio), e avviare l'app musicale ferma la radio. I tasti dell'auto e la voce agiscono
-  su quella che si sente.
-- Le chiamate non compaiono più nel lettore musicale e nello stato multimediale dell'auto come un brano vuoto: il
-  lettore tiene il brano (anche la sessione di chiamata di Teams è ignorata).
-- Nuovo aspetto per musica e radio, sul modello del lettore Square: pagina quasi nera, grandi titoli di sezione,
-  copertine arrotondate e un accento ambra caldo. La pagina della musica si apre su una home della musica: i prossimi
-  brani in righe di copertine, i brani ascoltati di recente, la libreria dell'app in caroselli di schede (le sue
-  cartelle anche con un mosaico di quattro copertine) e le sorgenti (app musicali, radio). In basso galleggiano un
-  mini lettore (copertina, titolo, successivo, play, una sottile linea di avanzamento) e una barra delle sezioni
-  (Home, A seguire, Testo, Libreria, Sorgenti); il mini lettore apre il lettore a schermo intero e Indietro torna.
-  La libreria mostra album e playlist come griglia di schede, i brani come righe. La pagina della radio ha la
-  stazione in onda accanto all'elenco, e il mini lettore della musica quando c'è un brano in attesa.
-- Nuovo aspetto per tutto lo schermo dell'auto, effetto vetro come il lettore Square, uguale in ogni sezione (home,
-  barra, musica, radio, pannelli sulla mappa, telefono, veicolo, notifiche, impostazioni, voce). Dietro le schermate
-  c'è la copertina del brano, sfocata; le schede sono lastre di vetro smerigliato con un bordo sottile e grandi
-  angoli arrotondati; la barra delle app, il mini lettore e i pannelli sulla mappa galleggiano come pillole di
-  vetro; un unico oro caldo indica l'anello della manopola, ciò che è selezionato e ciò che suona. Di notte vetro
-  scuro su fondo quasi nero e mappa scura; di giorno vetro bianco su fondo chiaro (la copertina sbiadita) e mappa
-  chiara. Il percorso resta blu. Gli avvisi diventano di un arancione più deciso, per non sembrare una selezione.
-- Widget della home: un tocco su un widget lo rende quello principale: scivola nello spazio più grande, e quello che
-  c'era prende il suo posto (resta così per quel tipo di schermo dell'auto, anche dopo una nuova connessione). Un
-  doppio tocco apre la sua pagina (mappa, musica, radio, notifiche, telefono per i preferiti, casa intelligente); i
-  pulsanti e gli elenchi del widget funzionano come prima. Con la manopola: una pressione su un widget lo rende
-  principale, una seconda pressione subito dopo (o tenerla premuta) apre la sua pagina. Prima un tocco sulla mappa o
-  sul titolo della radio apriva subito la loro pagina.
-- Wireless: il WiFi dell'auto si può abbinare una volta (pagina Wireless > Il WiFi dell'auto): poi Android ci si
-  collega senza fare ogni volta la domanda "collegare?". BetterAuto non riprova più di continuo quando Android
-  rifiuta il WiFi dell'auto (WiFi del telefono spento, domanda annullata o rimasta senza risposta), cosa che faceva
-  solo ricomparire la domanda e la chiudeva: dice il perché, con una notifica per accendere il WiFi o abbinare il WiFi
-  dell'auto, e il collegamento automatico aspetta dieci minuti (dall'app sul telefono ci si collega comunque subito).
-  Per la risposta alla domanda di Android aspetta fino a un minuto. Un tentativo non riuscito non lascia più aperto il
-  suo collegamento Bluetooth con l'autoradio.
-- Widget degli orari di preghiera: la prossima preghiera, il suo orario e quanto manca, e i cinque orari di oggi,
-  calcolati sul telefono (offline) per dove si trova l'auto, altrimenti dove era il telefono, altrimenti una città
-  scelta nelle impostazioni. Metodo dell'Autorità generale egiziana per il rilevamento come predefinito; Umm al-Qura,
-  Lega musulmana mondiale, ISNA e Karachi, e Asr Shafi'i o Hanafi, in Schermata home > Altre opzioni.
-- Azan: a ogni ora di preghiera, con l'auto collegata, un breve suono e "حان الآن موعد أذان الظهر" (nella lingua della
-  voce; la voce Gemini dell'assistente se online, altrimenti quella del telefono), con la musica in pausa e poi ripresa.
-  Impostazioni > Voce > Azan: suono e voce, solo suono, o spento.
+- Speed cameras (Settings > Map, on by default): a camera 500 m ahead on your road or route is said once, "رادار بعد
+  ٥٠٠ متر، السرعة ٨٠" ("Speed camera in 500 metres, limit 80"), with the camera's limit, else the road's. The cameras
+  are OpenStreetMap's for Egypt (about 670 mapped, most with their limit), downloaded once from the Overpass API and
+  refreshed weekly, on Wi-Fi when possible; where nobody mapped one, nothing is said.
+- Lane guidance (Settings > Map > More options, on by default): where OpenStreetMap has the turn lanes, the guidance
+  knows which lanes lead the way at each turn, and the announcement ahead says which to keep to ("…, keep to the 2
+  left lanes", "…، خليك في الحارتين الشمال"). The lanes are asked of the route server (yours, or the public demo
+  one, which then gets the trip even with Google's routes); few roads in Egypt have them so far.
+- Traffic on the route (Settings > Map > More options, on by default): Google's live traffic along the whole route,
+  normal, slow or jammed, refreshed with the 5-minute traffic check. Off makes Google's request cheaper; the arrival
+  time still counts the traffic.
+- A steadier, truer car on the map: every position is now smoothed against where the car's speed and heading say it
+  went, so it no longer wanders at a red light or shakes in a street of tall buildings, and a lone fix far off the
+  track (a reflection) is left out. In a tunnel or under a flyover the car goes on along the road it is on (onto the
+  road ahead at a junction), by the car's speed (the last GPS speed for a short gap when the car doesn't send it),
+  turning with the car's compass or gyroscope or now the phone's own gyroscope, once it is steady in a holder and has
+  agreed with the GPS on a few turns. The estimate stops after a minute or 1.5 km (it was 5 minutes) and the car
+  shows as the last known position. When the GPS is back, an error under 30 m glides away over a couple of seconds
+  instead of a hop; a bigger one is a jump, as before.
+- On stacked roads (Cairo's 6th October Bridge, the Ring Road, Salah Salem, the 26th July corridor) the road name and
+  speed limit no longer flip to the street under the flyover or the service road beside it: the car leaves its road
+  only at a junction it has just passed (a flyover meets the rest only at its ramps), so a ramp is taken while a road
+  that isn't joined needs to be clearly nearer for several seconds; the road's level, a minor road at expressway
+  speed and the other carriageway of a one-way pair count too. The log says why the road changed (no places).
+- Bump and pothole reports (Map > Road hazard reports, on): say "bump" or "pothole" ("مطب", "حفرة", "فيه حفرة",
+  "مطب هنا") while driving, or tap the new warning button on the map and pick one, and it is saved where the car was a
+  moment before, with the way you were going; "اتسجل" confirms it softly (dropped while something else is said). A
+  second report within 25 m the same way is the same one. With Map > Warn about saved hazards (on), a saved one ahead
+  on your route or road, in the direction you reported it, is said once about six seconds before ("مطب قدام بعد ٢٠٠
+  متر"); say "مفيش" or "اتصلح" within 10 seconds to remove it. They show as small signs on the map and on the route
+  strip. Kept on the phone only, never sent anywhere; the phone app's Map settings show how many and clear them all.
+- Ambient theme (Display, off by default: your baby blue stays). Time of day: the accent turns with the sun where
+  the car is, from the prayer times' sunrise and sunset: coral at sunrise, your baby blue by day, amber in the hour
+  before sunset, violet at dusk, a deeper ice blue at night, gliding over two seconds every few minutes, each colour as
+  legible as the baby blue on both the day and the night look; the car's arrow on the map follows, the route stays
+  blue. Ramadan: during the month (the Umm al-Qura calendar, Display > More options > Ramadan dates moves it a day
+  earlier or later) a lantern gold on a deep teal page with a faint lantern and crescent on it, and in the last two
+  hours before Maghrib the time to iftar in the top bar ("الإفطار بعد ٢٥ دقيقة"); on Eid al-Fitr the arrival brief
+  says "كل سنة وانت طيب" once. Both: Ramadan during the month, the sun the rest of the year.
+- "Where did I go?": ask "روحت فين امبارح؟", "كنت فين يوم الخميس", "where did I go yesterday" and the assistant tells
+  the day in a sentence ("امبارح نزلت من البيت الساعة ٩، رحت الشغل لحد ٥، وبعدين النادي ساعة، ورجعت البيت ٨"), at
+  most four places said; online too. On the phone, the "My days" card: a day's places with their times, the km
+  driven, a day earlier or later, a tap shows a place in the maps app. A visit is where the car stood 5 minutes or
+  more, or where a drive ended. Kept on the phone only (Vehicle and units > Places history: 30 days, 90 days (the
+  default), 1 year or Off, which deletes it; "Clear history" on the card), positions rounded to about 50 m, never
+  logged or sent. Places are named after your destinations and stops, home where the car spends the nights (or the
+  smart home's), else the street the phone's geocoder finds when you open a day in the app. Nothing new on the car
+  screen.
+- A new AI settings tab (a sparkle icon) holds the online assistant's settings, moved from Voice: Voice assistant
+  brain (Auto, Online, Offline), Claude model, online speech recognition model and the answer voice (Gemini's female
+  and male voices); nothing to set again. Voice keeps the language, the recorded voice, the wake phrase and your name.
+  On the phone, AI > API keys: your own Gemini and Anthropic (Claude) keys, typed or pasted, shown or hidden while
+  typing, saved encrypted on the phone (never shown again, logged or shared), cleared to go back to the build's key.
+  "Test" makes one tiny free request and says ✓ valid or ✗ with the service's own reason; a Claude login token
+  (sk-ant- but not sk-ant-api) is pointed out. Each key says which one is in use: the one saved here, the build's, or
+  none (the assistant works offline). Links to AI Studio and the Anthropic console, and a note that free Gemini keys
+  allow few voice requests a day. In the car the AI tab says the keys are entered on the phone.
+- Drowsiness check (Voice > Drowsiness check, on by default): at night (from an hour after sunset to sunrise, as the
+  prayer times work out the sun; 23:00 to 05:00 without a place) or after 90 minutes of driving, above 50 km/h, about
+  every 20 minutes the assistant asks a friendly question that wants a spoken answer ("انت صاحي؟ قولي اسم أكلة
+  بتحبها", "Still awake? Tell me a food you love"). Any answer will do and gets a warm word back; none, a louder chime
+  and "Are you with me?"; still none, a rest suggested with the nearest rest area, café or station ahead ("say yes" adds
+  it as a stop) and the next check after 10 minutes. It waits for calls, navigation prompts, a voice turn or a message
+  read aloud, keeps five minutes from the rest reminder, and logs only how each check went, never what was said.
+- The news by voice, online: "what's the news", "إيه الأخبار", "قوليلي أخبار النهارده", "أخبار الكورة", "أخبار مصر"
+  (also sports, economy, world, tech): Claude searches the web for today's headlines from reputable sources and they
+  are read one at a time in the assistant's voice, each shown under the green ring; say "next" / "التالي", "enough" /
+  "كفاية", or "tell me more about that" / "قولي أكتر عن دي". Nothing made up: when the search finds nothing, it says
+  so; offline, "the news needs the internet". Voice > More options > News in the arrival brief (off by default): the
+  day's top headline after the brief.
+- Karaoke on the music page, while the car stands: a microphone button on the player and on the Lyrics tab opens the
+  song's timed lyrics full screen over the blurred cover: the line being sung big in the middle, filling in baby blue as
+  it is sung (word by word when the lyrics time each word, otherwise smoothly until the next line; from the right for
+  Arabic), the next line dimmer under it and the one just sung faded above. A tap or a press of the knob shows play,
+  pause and next for a few seconds; Back closes. When the car starts moving it goes back to the small Lyrics tab by
+  itself. Lyrics found once are kept on the phone (the latest 300 songs), so they show without internet too.
+- A trivia game for the passengers on long trips: "يلا نلعب", "تعالوا نلعب كورة", "let's play a game", "quiz about
+  Egypt" (also through the online assistant). The assistant asks a question with three choices, in its own voice, and
+  shows it big under the ring; the players answer by voice ("الأول", "التانية", "رقم ٣", "a", "b", "c", or the answer
+  itself, even said a little differently) or, only while the car stands, by tapping a choice. It says whether it was
+  right, keeps the score (said every five questions) and goes on until "كفاية" / "stop", Back, or two questions in a
+  row with no answer. Categories: Egypt, football, Egyptian movies and songs, general knowledge, Islamic culture, or
+  all of them in turns. Online the questions are new ones written by Claude in Egyptian Arabic (or the voice's
+  language), never one asked twice in a game; offline a set of 60 that comes with the app, in Arabic and English. It
+  waits during calls and navigation prompts and asks the question again after; the music stays paused while it plays.
+- Tour guide (Settings > Map > Tour guide: Off by default, On, or Long trips only, a trip over 50 km or more than 30
+  km from home): when a notable landmark comes within about 1.5 km ahead or beside the road (OpenStreetMap's museums,
+  attractions, historic places, mosques, churches and bridges with a Wikipedia or Wikidata entry, asked for once per
+  about 20 km of route and kept for the trip), the assistant says where it is ("على يمينك القلعة", "On your left, Cairo
+  Tower") and online a short story about it in her own voice, written by Claude from the place's Wikipedia summary
+  (factual, one surprising fact, nothing invented); the name and one line show under the green ring. Offline only
+  where it is and its name. At most one every 4 minutes, never during a call, a voice turn, a navigation prompt or a
+  message, nor within 500 m of a turn. By voice: "شغّلي المرشد السياحي" / "tour guide on" or off, "قولي أكتر" (one
+  more fact), "كفاية مرشد" or "اسكتي" right after a story (no more this trip), "وديني هناك" (the place as a stop).
+- "My car", a car screen with what the phone keeps about the car: the last trip, today's driving score, where the car
+  was parked and the next service due, as four big cards while driving; with the car standing also the trips and fuel
+  (today, this week, this month, the latest drives), the week's score, the day's places from "My days" (a day earlier
+  or later), every service item and the tyres. Opened from the vehicle screen ("My car"), by voice ("افتح عربيتي" /
+  "open my car"), or put on the bar from the bar's editor. Nothing new is stored, and the places are only named from
+  what the phone already knows.
+- Voice in the car, from a drive's log: when the phone's speech app refuses the voice language (on HyperOS Google's
+  speech service gave "no permission" and "language not supported" for Egyptian Arabic on every turn) it is no longer
+  asked for an hour, so online turns go straight to our own recording and, offline, the assistant says at once that
+  offline voice commands need the internet in this language instead of "I didn't hear anything". The listening hears a
+  quiet driver on the car's microphone: its bar is lower than the phone's (the car's microphone is far and already
+  cleaned by the head unit), soft words no longer push the bar out of reach, and a lone bump after the sentence no
+  longer keeps the listening open (some turns heard the driver only after 12 s, or not at all).
+  The online transcription waits up to 12 s and tries once more after a slow network. "علّي التكييف" / "وطّي التكييف"
+  turn the A/C's fan up or down (it used to make the cabin warmer), and the online assistant is told that "شغّلي
+  التكييف" and "ممكن تفتحي التكييف" are the A/C, never music. The log now shows what Gemini heard, Claude's choice with
+  its arguments, and the microphone's levels when no speech was heard.
+- The map shows the car's speed at the bottom left, beside the limit (Map > Speed on the map, on by default): the
+  car's own speed when it shares it, else the GPS's. Over the limit by more than 5 km/h the number turns orange and
+  the sign pulses; where the road has no limit in the map data, a speed camera's limit just ahead is shown instead.
+  "Recenter" is now a clear labelled button after the map is moved. The route strip's marks have new icons: a speed
+  camera, a fuel pump, a mosque, a chequered flag for the destination, warnings on orange.
+- The map browses like a phone's maps app when no trip is on and the car stands: a search pill at the top left
+  ("Search here", with the assistant's mic), chips beside it (Ask, Home, Work, Gas, Restaurants, Mosques, Parking), a
+  card at the bottom left with the road you are on, the car's outside temperature and your latest destinations, and on
+  the right layers (3D buildings), a compass (north up or heading) and the directions button. Home is your smart
+  home's place or a recent destination called home, Work one called work; not known yet, the chip opens the search.
+  It all folds away during a trip or as soon as the car moves: typing in the car is now only for a car standing, the
+  voice is there on the way. The junction close-up slides in at the right beside the turn card where the screen is
+  wide enough. "Recenter" and the route strip's marks and flag are now glass like the other buttons.
+- Road warnings on time: a bump, pothole or speed camera warning that comes while a navigation prompt or a message
+  is being said is now said right after it, no longer dropped and tried again a second later, with the distance as it
+  is when heard (or "Pothole ahead" when it is close). On the map a speed camera ahead now shows like a marked
+  hazard: a flashing pill at the top with the camera, its limit sign and the distance counting down, red while you are
+  over the camera's limit; one alert at a time, the nearer.
+- A speed limit where the map has none (Map > Speed limit when unknown): most roads in Egypt have no limit in the map
+  data, so the sign stayed empty. By default the limit is now guessed from the road's type with Egypt's urban limits
+  (motorway 100, trunk road 90, main road 80, secondary 60, local and residential streets 50 km/h, slip roads 60 at
+  most); or a fixed limit of your choice (60 to 120 km/h, under More options), or off. A guessed limit has a dashed
+  ring and a "~" on its sign so it is never taken for the real one; the speed turns orange and the speed chime sounds
+  over it too.
+- Home and Work saved for real: "Save as Home" / "Save as Work" on the trip's destination in the destinations panel
+  and on the arrival card (replacing a saved one asks for a second press), or by voice: "البيت ده", "خلي ده الشغل",
+  "set this as home" (the trip's destination; with no trip, the recent place where the car stands, else the position
+  itself). The map's Home and Work chips, "روحني البيت", "وديني الشغل", "take me home" and the phone's search go to the
+  saved place first, then to the old guesses (smart home, a recent destination called so); asked for with none known,
+  the assistant says how to save it. The panel lists the saved two above the recents.
+- ETA updates (Notifications > ETA updates, on by default): after "ابعت لماما إني جاي" / "send my ETA to Mom", the same
+  chat (or SMS) gets at most two short updates on that trip: when the arrival moves by 5 minutes or more (and stays so
+  for a minute), and 3 minutes before you get there; each one said in the car.
+- Faster route: the question is answered also with "غيّر" / "switch" (and "متغيرش", "خليك", "keep going" for no), and
+  it is not asked again within 10 minutes.
+- "My car" in Arabic.
+- Forks on bridges and flyovers (Cairo's 6th October Bridge): the guidance no longer says "straight on" across an
+  interchange. A fork where the road goes on shows and says "Keep left to stay on the bridge" ("خليك شمال، خليك على
+  الكوبري"), a ramp off it "Keep right for the ramp down" ("انزل من المطلع اللي على اليمين"), with their own arrows (keep,
+  exit, merge), also on the car's cluster; read from the route's own steps, the bridge's name and the map's road levels,
+  which also add a fork the route gives no step for. Slight turns now read "Bear right/left".
+- The lanes to be in under the next maneuver, within 500 m of it, when the map data has them.
 
 ## 0.3.0 (2026-11-16)
 
@@ -297,21 +465,6 @@ version and date.
 - With Shizuku, the music sometimes stayed on the phone until you reconnected, when the car's Bluetooth was set
   up at the same moment: now it goes to the car.
 
-### Italiano
-
-- La schermata Home la disponi tu: fino a sei widget, con − e + per quanti, in righe o colonne, spostati dove
-  vuoi (su un altro per scambiarli, di fianco a uno, o su una riga tutta loro) e ridimensionati, in auto con il
-  dito o la manopola, oppure sul telefono. Gli schermi dell'auto orizzontali e verticali hanno ciascuno la
-  propria disposizione. Le vecchie disposizioni a uno, due o tre widget ripartono da quella iniziale.
-- Senza Shizuku, un player che non lascia copiare il suo audio (le versioni recenti di Spotify) ora si sente
-  dal telefono con una notifica che spiega perché, invece di non sentirsi da nessuna parte.
-- L'app non si chiude più quando la connessione cade mentre si prepara il Bluetooth dell'auto.
-- Il pannello delle destinazioni in auto si chiude da solo quando si imposta una destinazione sul telefono.
-- Shizuku ora funziona anche sui telefoni dove non riusciva ad avviare il servizio audio di BetterAuto (alcuni
-  telefoni ColorOS): anche lì la musica, Spotify compreso, va all'auto.
-- Con Shizuku la musica a volte restava sul telefono finché non ti ricollegavi, quando il Bluetooth dell'auto si
-  preparava nello stesso momento: ora va all'auto.
-
 ## 0.2.0 (2026-11-13)
 
 ### English
@@ -323,16 +476,6 @@ version and date.
 - "Send diagnostic log" on the phone, to report a problem: what the app and the car did, with no positions,
   contacts or messages, shared with whoever you choose.
 - A download less than half the size: the APK is compressed and carries only what phones run (ARM).
-
-### Italiano
-
-- Una sosta breve con l'auto spenta e riaccesa mantiene la connessione senza fili: le chiamate si ricollegano
-  e la musica riparte quando riparti.
-- Dopo il riavvio del telefono, una notifica avvisa se Shizuku non è avviato o non dà il permesso a
-  BetterAuto, prima di scoprirlo in auto.
-- "Invia log di diagnostica" sul telefono, per segnalare un problema: cosa hanno fatto l'app e l'auto, senza
-  posizioni, contatti o messaggi, mandato a chi scegli tu.
-- Un download grande meno della metà: l'APK è compresso e contiene solo ciò che serve ai telefoni (ARM).
 
 ## 0.1.0 (2026-11-11)
 
@@ -349,15 +492,3 @@ notifications, voice commands, vehicle data, smart home and a map, over USB or w
 - The phone is connected to the car for calls, with retries when the car is slow to answer.
 - The progress bar stays readable on grey covers and at night.
 
-### Italiano
-
-Prima versione pubblica di BetterAuto, il lato telefono di Android Auto: il suo launcher per l'auto, musica,
-chiamate, notifiche, comandi vocali, dati del veicolo, casa intelligente e una mappa, via USB o senza fili.
-
-- Il telefono non perde l'audio se l'app si chiude all'improvviso: l'audio spostato da Shizuku torna al suo
-  altoparlante, e un collegamento senza fili che cade non fa più chiudere l'app.
-- I problemi arrivano per notifica: Shizuku fermo, musica rimasta sul telefono.
-- La musica parte da sola alla connessione, anche mentre il lettore si sta ancora collegando o l'auto si
-  riprende l'audio per un attimo.
-- Il telefono viene collegato all'auto per le chiamate, con nuovi tentativi quando l'auto risponde lenta.
-- La barra di avanzamento resta leggibile sulle copertine grigie e di notte.

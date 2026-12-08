@@ -4,12 +4,19 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.simoneluconi.betterauto.assist.FuelReserve
+import com.simoneluconi.betterauto.map.nav.FasterBy
+import com.simoneluconi.betterauto.map.nav.TrafficReroute
+import com.simoneluconi.betterauto.carcare.TireThreshold
+import com.simoneluconi.betterauto.guide.TourGuideMode
+import com.simoneluconi.betterauto.history.HistoryKeep
 import com.simoneluconi.betterauto.car.TemperatureUnit
 import com.simoneluconi.betterauto.car.UnitSystem
 import com.simoneluconi.betterauto.prayer.AsrJuristic
 import com.simoneluconi.betterauto.prayer.AzanSound
 import com.simoneluconi.betterauto.prayer.PrayerCity
 import com.simoneluconi.betterauto.prayer.PrayerMethod
+import com.simoneluconi.betterauto.prayer.RamadanOffset
+import com.simoneluconi.betterauto.ui.theme.AmbientTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.abs
@@ -32,7 +39,7 @@ enum class DriverSide {
 }
 
 /** SMART_HOME shows the provider in [com.simoneluconi.betterauto.smarthome.SmartHome.screenProvider]. */
-enum class Section { HOME, MUSIC, MAP, PHONE, VEHICLE, NOTIFICATIONS, SETTINGS, SMART_HOME, RADIO }
+enum class Section { HOME, MUSIC, MAP, PHONE, VEHICLE, NOTIFICATIONS, SETTINGS, SMART_HOME, RADIO, MY_CAR }
 
 /**
  * Kinds of home widget; what each one shows and when it is offered is in `ui/widgets/HomeWidgets`.
@@ -54,6 +61,12 @@ enum class MapZoom(val level: Double) { CLOSE(19.0), MEDIUM(17.0), FAR(16.0) }
 
 /** What the navigation says: every instruction, only the arrivals (stops, destination), or nothing. */
 enum class GuidanceVoice { FULL, ALERTS, MUTE }
+
+/** The limit shown where the map data states none: guessed from the road's class, the driver's fixed one, or none. */
+enum class UnknownLimit { GUESS, FIXED, OFF }
+
+/** The driver's fixed limit for [UnknownLimit.FIXED], km/h. */
+enum class FixedLimit(val kmh: Int) { KMH_60(60), KMH_80(80), KMH_90(90), KMH_100(100), KMH_120(120) }
 
 /** New messages in the car: not read, only who wrote ("Message from Ahmed"), or read with a voice reply after. */
 enum class ReadMessages { OFF, ANNOUNCE, READ_REPLY }
@@ -138,9 +151,42 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     private val _mapAutoZoom = boolFlow(KEY_MAP_AUTO_ZOOM, true)
     val mapAutoZoom: StateFlow<Boolean> = _mapAutoZoom
 
+    /** The buildings stand up in 3D on the map, close in. */
+    private val _map3dBuildings = boolFlow(KEY_MAP_3D_BUILDINGS, true)
+    val map3dBuildings: StateFlow<Boolean> = _map3dBuildings
+
+    /** The map tilts, looking ahead, while a route is followed (flat otherwise). */
+    private val _mapNavTilt = boolFlow(KEY_MAP_NAV_TILT, true)
+    val mapNavTilt: StateFlow<Boolean> = _mapNavTilt
+
     /** The speed limit of the road, on the map. */
     private val _showSpeedLimit = boolFlow(KEY_SHOW_SPEED_LIMIT, true)
     val showSpeedLimit: StateFlow<Boolean> = _showSpeedLimit
+
+    /** Where the map data states no limit: a guess from the road's class (Egyptian defaults), a fixed one, or none. */
+    private val _unknownLimit = MutableStateFlow(enumOf(KEY_UNKNOWN_LIMIT, UnknownLimit.GUESS))
+    val unknownLimit: StateFlow<UnknownLimit> = _unknownLimit
+
+    private val _fixedLimit = MutableStateFlow(enumOf(KEY_FIXED_LIMIT, FixedLimit.KMH_90))
+    val fixedLimit: StateFlow<FixedLimit> = _fixedLimit
+
+    /** The car's speed on the map, beside the limit. */
+    private val _mapShowSpeed = boolFlow(KEY_MAP_SHOW_SPEED, true)
+    val mapShowSpeed: StateFlow<Boolean> = _mapShowSpeed
+
+    fun setMapShowSpeed(value: Boolean) = saveBool(KEY_MAP_SHOW_SPEED, value, _mapShowSpeed)
+
+    /** The close-up of a complex junction (motorway exit, fork, big roundabout, lanes that split) as it comes. */
+    private val _junctionView = boolFlow(KEY_JUNCTION_VIEW, true)
+    val junctionView: StateFlow<Boolean> = _junctionView
+
+    /** The rest of the route as a strip along the map's edge (traffic, stops, fuel, cameras, the arrival time). */
+    private val _routeStrip = boolFlow(KEY_ROUTE_STRIP, true)
+    val routeStrip: StateFlow<Boolean> = _routeStrip
+
+    /** Parking places near the destination on the arrival card. */
+    private val _arrivalParking = boolFlow(KEY_ARRIVAL_PARKING, true)
+    val arrivalParking: StateFlow<Boolean> = _arrivalParking
 
     /** The navigation's voice, kept as the driver last left it (on the map or here). */
     private val _guidanceVoice = MutableStateFlow(enumOf(KEY_GUIDANCE_VOICE, GuidanceVoice.FULL))
@@ -216,6 +262,21 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     val announceCalls: StateFlow<Boolean> = _announceCalls
 
     fun setAnnounceCalls(value: Boolean) = saveBool(KEY_ANNOUNCE_CALLS, value, _announceCalls)
+
+    private val _autoReply = boolFlow(KEY_AUTO_REPLY, false)
+    /** A contact's message gets "I'm driving" when the car moves and the driver doesn't answer it within a minute. */
+    val autoReply: StateFlow<Boolean> = _autoReply
+
+    fun setAutoReply(value: Boolean) = saveBool(KEY_AUTO_REPLY, value, _autoReply)
+
+    private val _autoReplyText = MutableStateFlow(prefs.getString(KEY_AUTO_REPLY_TEXT, null).orEmpty())
+    /** What the auto-reply says, typed on the phone; empty: the standard text in the voice language. */
+    val autoReplyText: StateFlow<String> = _autoReplyText
+
+    fun setAutoReplyText(text: String) {
+        _autoReplyText.value = text.trim()
+        prefs.edit { putString(KEY_AUTO_REPLY_TEXT, text.trim()) }
+    }
 
     private val _hiddenCalendars = MutableStateFlow(loadList(KEY_HIDDEN_CALENDARS))
     /** Calendars the calendar widget leaves out, by the provider's id: a new calendar shows up by default. */
@@ -456,7 +517,21 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
 
     fun setMapAutoZoom(value: Boolean) = saveBool(KEY_MAP_AUTO_ZOOM, value, _mapAutoZoom)
 
+    fun setMap3dBuildings(value: Boolean) = saveBool(KEY_MAP_3D_BUILDINGS, value, _map3dBuildings)
+
+    fun setMapNavTilt(value: Boolean) = saveBool(KEY_MAP_NAV_TILT, value, _mapNavTilt)
+
     fun setShowSpeedLimit(value: Boolean) = saveBool(KEY_SHOW_SPEED_LIMIT, value, _showSpeedLimit)
+
+    fun setUnknownLimit(value: UnknownLimit) = saveEnum(KEY_UNKNOWN_LIMIT, value, _unknownLimit)
+
+    fun setFixedLimit(value: FixedLimit) = saveEnum(KEY_FIXED_LIMIT, value, _fixedLimit)
+
+    fun setJunctionView(value: Boolean) = saveBool(KEY_JUNCTION_VIEW, value, _junctionView)
+
+    fun setRouteStrip(value: Boolean) = saveBool(KEY_ROUTE_STRIP, value, _routeStrip)
+
+    fun setArrivalParking(value: Boolean) = saveBool(KEY_ARRIVAL_PARKING, value, _arrivalParking)
 
     fun setGuidanceVoice(value: GuidanceVoice) = saveEnum(KEY_GUIDANCE_VOICE, value, _guidanceVoice)
 
@@ -476,6 +551,18 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     val prayerCity: StateFlow<PrayerCity> = _prayerCity
 
     fun setPrayerCity(value: PrayerCity) = saveEnum(KEY_PRAYER_CITY, value, _prayerCity)
+
+    private val _ambientTheme = MutableStateFlow(enumOf(KEY_AMBIENT_THEME, AmbientTheme.OFF))
+    /** What the accent follows: nothing (the baby blue), the sun, Ramadan, or both. */
+    val ambientTheme: StateFlow<AmbientTheme> = _ambientTheme
+
+    fun setAmbientTheme(value: AmbientTheme) = saveEnum(KEY_AMBIENT_THEME, value, _ambientTheme)
+
+    private val _ramadanOffset = MutableStateFlow(enumOf(KEY_RAMADAN_OFFSET, RamadanOffset.NONE))
+    /** The local start of Ramadan against the Umm al-Qura calendar: a day earlier, the same, a day later. */
+    val ramadanOffset: StateFlow<RamadanOffset> = _ramadanOffset
+
+    fun setRamadanOffset(value: RamadanOffset) = saveEnum(KEY_RAMADAN_OFFSET, value, _ramadanOffset)
 
     private val _azanSound = MutableStateFlow(enumOf(KEY_AZAN_SOUND, AzanSound.SPOKEN))
     /** What is heard at prayer time in the car. */
@@ -500,17 +587,71 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
 
     fun setAssistRest(value: Boolean) = saveBool(KEY_ASSIST_REST, value, _assistRest)
 
+    private val _assistDrowsy = boolFlow(KEY_ASSIST_DROWSY, true)
+    /** At night or on a long drive, a friendly spoken question now and then; no answer: a rest suggested. */
+    val assistDrowsy: StateFlow<Boolean> = _assistDrowsy
+
+    fun setAssistDrowsy(value: Boolean) = saveBool(KEY_ASSIST_DROWSY, value, _assistDrowsy)
+
+    private val _assistNewsBrief = boolFlow(KEY_ASSIST_NEWS_BRIEF, false)
+    /** Online, the day's top headline after the arrival brief. */
+    val assistNewsBrief: StateFlow<Boolean> = _assistNewsBrief
+
+    fun setAssistNewsBrief(value: Boolean) = saveBool(KEY_ASSIST_NEWS_BRIEF, value, _assistNewsBrief)
+
     private val _assistSpeed = boolFlow(KEY_ASSIST_SPEED, true)
     /** A soft chime over the road's known speed limit. */
     val assistSpeed: StateFlow<Boolean> = _assistSpeed
 
     fun setAssistSpeed(value: Boolean) = saveBool(KEY_ASSIST_SPEED, value, _assistSpeed)
 
+    private val _assistCameras = boolFlow(KEY_ASSIST_CAMERAS, true)
+    /** A speed camera 500 m ahead said once, with its limit (map/cameras: OpenStreetMap's, for Egypt). */
+    val assistCameras: StateFlow<Boolean> = _assistCameras
+
+    fun setAssistCameras(value: Boolean) = saveBool(KEY_ASSIST_CAMERAS, value, _assistCameras)
+
+    private val _tourGuide = MutableStateFlow(enumOf(KEY_TOUR_GUIDE, TourGuideMode.OFF))
+    /** Short stories about the landmarks passed: off, on, or on long trips only. */
+    val tourGuide: StateFlow<TourGuideMode> = _tourGuide
+
+    fun setTourGuide(value: TourGuideMode) = saveEnum(KEY_TOUR_GUIDE, value, _tourGuide)
+
+    private val _hazardReports = boolFlow(KEY_HAZARD_REPORTS, true)
+    /** Bumps and potholes reported by voice or the map's button, kept on the phone (map/hazards). */
+    val hazardReports: StateFlow<Boolean> = _hazardReports
+
+    fun setHazardReports(value: Boolean) = saveBool(KEY_HAZARD_REPORTS, value, _hazardReports)
+
+    private val _hazardWarnings = boolFlow(KEY_HAZARD_WARNINGS, true)
+    /** A saved bump or pothole ahead said once, a few seconds before (map/hazards/HazardWatch). */
+    val hazardWarnings: StateFlow<Boolean> = _hazardWarnings
+
+    fun setHazardWarnings(value: Boolean) = saveBool(KEY_HAZARD_WARNINGS, value, _hazardWarnings)
+
+    private val _laneGuidance = boolFlow(KEY_LANE_GUIDANCE, true)
+    /** The lanes at each turn, asked of the Valhalla server after a route is taken (map/nav/Lanes). */
+    val laneGuidance: StateFlow<Boolean> = _laneGuidance
+
+    fun setLaneGuidance(value: Boolean) = saveBool(KEY_LANE_GUIDANCE, value, _laneGuidance)
+
+    private val _routeTraffic = boolFlow(KEY_ROUTE_TRAFFIC, true)
+    /** Google's traffic along the route's line, for the map (a dearer request: Enterprise instead of Pro). */
+    val routeTraffic: StateFlow<Boolean> = _routeTraffic
+
+    fun setRouteTraffic(value: Boolean) = saveBool(KEY_ROUTE_TRAFFIC, value, _routeTraffic)
+
     private val _assistFuel = boolFlow(KEY_ASSIST_FUEL, true)
     /** The nearest station offered when the fuel runs low (cars that share their fuel level). */
     val assistFuel: StateFlow<Boolean> = _assistFuel
 
     fun setAssistFuel(value: Boolean) = saveBool(KEY_ASSIST_FUEL, value, _assistFuel)
+
+    private val _autoClimate = boolFlow(KEY_AUTO_CLIMATE, true)
+    /** At connect, when the cabin is hot or cold, the A/C is offered by voice (cars that share the climate). */
+    val autoClimate: StateFlow<Boolean> = _autoClimate
+
+    fun setAutoClimate(value: Boolean) = saveBool(KEY_AUTO_CLIMATE, value, _autoClimate)
 
     private val _fuelReserve = MutableStateFlow(enumOf(KEY_FUEL_RESERVE, FuelReserve.NORMAL))
     val fuelReserve: StateFlow<FuelReserve> = _fuelReserve
@@ -527,6 +668,73 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     val assistParkedNotify: StateFlow<Boolean> = _assistParkedNotify
 
     fun setAssistParkedNotify(value: Boolean) = saveBool(KEY_ASSIST_PARKED_NOTIFY, value, _assistParkedNotify)
+
+    private val _trafficReroute = MutableStateFlow(enumOf(KEY_TRAFFIC_REROUTE, TrafficReroute.ASK))
+    /** A faster route by other roads found by the traffic check (Google's routes): asked, taken, or let go. */
+    val trafficReroute: StateFlow<TrafficReroute> = _trafficReroute
+
+    fun setTrafficReroute(value: TrafficReroute) = saveEnum(KEY_TRAFFIC_REROUTE, value, _trafficReroute)
+
+    private val _trafficFasterBy = MutableStateFlow(enumOf(KEY_TRAFFIC_FASTER_BY, FasterBy.MIN_5))
+    /** How much quicker that route must be. */
+    val trafficFasterBy: StateFlow<FasterBy> = _trafficFasterBy
+
+    fun setTrafficFasterBy(value: FasterBy) = saveEnum(KEY_TRAFFIC_FASTER_BY, value, _trafficFasterBy)
+
+    private val _assistRain = boolFlow(KEY_ASSIST_RAIN, true)
+    /** Rain expected along the route, said once per trip (Open-Meteo's forecast). */
+    val assistRain: StateFlow<Boolean> = _assistRain
+
+    fun setAssistRain(value: Boolean) = saveBool(KEY_ASSIST_RAIN, value, _assistRain)
+
+    // ETA updates: after "send my ETA to…", up to two short updates on that trip (voice/EtaUpdates)
+    private val _etaUpdates = boolFlow(KEY_ETA_UPDATES, true)
+    /** The person the arrival time went to hears again when it moves by 5 minutes or 3 minutes before the arrival. */
+    val etaUpdates: StateFlow<Boolean> = _etaUpdates
+
+    fun setEtaUpdates(value: Boolean) = saveBool(KEY_ETA_UPDATES, value, _etaUpdates)
+
+    // Video on the car screen: a video app playing shows the phone's own screen there (projection/PhoneMirror)
+    private val _videoOnCar = boolFlow(KEY_VIDEO_ON_CAR, true)
+    val videoOnCar: StateFlow<Boolean> = _videoOnCar
+
+    fun setVideoOnCar(value: Boolean) = saveBool(KEY_VIDEO_ON_CAR, value, _videoOnCar)
+
+    private val _careTires = boolFlow(KEY_CARE_TIRES, true)
+    /** Tyre alerts during a drive: a low or leaking tyre said, and a warning light in the status bar. */
+    val careTires: StateFlow<Boolean> = _careTires
+
+    fun setCareTires(value: Boolean) = saveBool(KEY_CARE_TIRES, value, _careTires)
+
+    private val _tireThreshold = MutableStateFlow(enumOf(KEY_TIRE_THRESHOLD, TireThreshold.BAR_2_0))
+    /** Under this pressure a tyre counts as low. */
+    val tireThreshold: StateFlow<TireThreshold> = _tireThreshold
+
+    fun setTireThreshold(value: TireThreshold) = saveEnum(KEY_TIRE_THRESHOLD, value, _tireThreshold)
+
+    private val _careService = boolFlow(KEY_CARE_SERVICE, true)
+    /** The service reminder at the start of a drive (oil change and the other items set on the phone). */
+    val careService: StateFlow<Boolean> = _careService
+
+    fun setCareService(value: Boolean) = saveBool(KEY_CARE_SERVICE, value, _careService)
+
+    private val _careTrips = boolFlow(KEY_CARE_TRIPS, true)
+    /** Each drive kept in the trip log, on the phone. */
+    val careTrips: StateFlow<Boolean> = _careTrips
+
+    fun setCareTrips(value: Boolean) = saveBool(KEY_CARE_TRIPS, value, _careTrips)
+
+    private val _careScoreVoice = boolFlow(KEY_CARE_SCORE_VOICE, true)
+    /** The drive's driving score said at the arrival (past 5 km). */
+    val careScoreVoice: StateFlow<Boolean> = _careScoreVoice
+
+    fun setCareScoreVoice(value: Boolean) = saveBool(KEY_CARE_SCORE_VOICE, value, _careScoreVoice)
+
+    private val _historyKeep = MutableStateFlow(enumOf(KEY_HISTORY_KEEP, HistoryKeep.DAYS_90))
+    /** The places history ("where did I go?"), on the phone only, kept this long; Off deletes it. */
+    val historyKeep: StateFlow<HistoryKeep> = _historyKeep
+
+    fun setHistoryKeep(value: HistoryKeep) = saveEnum(KEY_HISTORY_KEEP, value, _historyKeep)
 
 
     private fun boolFlow(key: String, default: Boolean) = MutableStateFlow(prefs.getBoolean(key, default))
@@ -667,11 +875,21 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
         private const val KEY_MAP_ORIENTATION = "map_orientation"
         private const val KEY_MAP_ZOOM = "map_zoom"
         private const val KEY_MAP_AUTO_ZOOM = "map_auto_zoom"
+        private const val KEY_MAP_3D_BUILDINGS = "map_3d_buildings"
+        private const val KEY_MAP_NAV_TILT = "map_nav_tilt"
         private const val KEY_SHOW_SPEED_LIMIT = "show_speed_limit"
+        private const val KEY_UNKNOWN_LIMIT = "unknown_limit"
+        private const val KEY_FIXED_LIMIT = "fixed_limit"
+        private const val KEY_MAP_SHOW_SPEED = "map_show_speed"
+        private const val KEY_JUNCTION_VIEW = "junction_view"
+        private const val KEY_ROUTE_STRIP = "route_strip"
+        private const val KEY_ARRIVAL_PARKING = "arrival_parking"
         private const val KEY_GUIDANCE_VOICE = "guidance_voice"
         private const val KEY_PRAYER_METHOD = "prayer_method"
         private const val KEY_ASR_JURISTIC = "asr_juristic"
         private const val KEY_PRAYER_CITY = "prayer_city"
+        private const val KEY_AMBIENT_THEME = "ambient_theme"
+        private const val KEY_RAMADAN_OFFSET = "ramadan_offset"
         private const val KEY_AZAN_SOUND = "azan_sound"
         private const val KEY_ROUTE_SERVER = "route_server"
         private const val KEY_UNITS = "unit_system"
@@ -692,11 +910,31 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
         private const val KEY_SHOW_BELL = "show_bell"
         private const val KEY_ASSIST_BRIEF = "assist_brief"
         private const val KEY_ASSIST_REST = "assist_rest"
+        private const val KEY_ASSIST_DROWSY = "assist_drowsy"
+        private const val KEY_ASSIST_NEWS_BRIEF = "assist_news_brief"
         private const val KEY_ASSIST_SPEED = "assist_speed"
+        private const val KEY_ASSIST_CAMERAS = "assist_cameras"
+        private const val KEY_TOUR_GUIDE = "tour_guide"
+        private const val KEY_HAZARD_REPORTS = "hazard_reports"
+        private const val KEY_HAZARD_WARNINGS = "hazard_warnings"
+        private const val KEY_LANE_GUIDANCE = "lane_guidance"
+        private const val KEY_ROUTE_TRAFFIC = "route_traffic"
         private const val KEY_ASSIST_FUEL = "assist_fuel"
+        private const val KEY_AUTO_CLIMATE = "auto_climate"
         private const val KEY_FUEL_RESERVE = "assist_fuel_reserve"
         private const val KEY_ASSIST_PARKED = "assist_parked"
         private const val KEY_ASSIST_PARKED_NOTIFY = "assist_parked_notify"
+        private const val KEY_TRAFFIC_REROUTE = "traffic_reroute"
+        private const val KEY_TRAFFIC_FASTER_BY = "traffic_faster_by"
+        private const val KEY_ASSIST_RAIN = "assist_rain"
+        private const val KEY_ETA_UPDATES = "eta_updates"
+        private const val KEY_VIDEO_ON_CAR = "video_on_car"
+        private const val KEY_CARE_TIRES = "care_tires"
+        private const val KEY_TIRE_THRESHOLD = "care_tire_threshold"
+        private const val KEY_CARE_SERVICE = "care_service"
+        private const val KEY_CARE_TRIPS = "care_trips"
+        private const val KEY_CARE_SCORE_VOICE = "care_score_voice"
+        private const val KEY_HISTORY_KEEP = "history_keep"
         private const val KEY_SHOW_SIGNAL = "show_signal"
         private const val KEY_SHOW_BATTERY = "show_battery"
 
@@ -707,6 +945,8 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
         private const val KEY_READ_MESSAGES = "read_messages"
         private const val KEY_READ_APPS = "read_aloud_apps"
         private const val KEY_ANNOUNCE_CALLS = "announce_calls"
+        private const val KEY_AUTO_REPLY = "auto_reply"
+        private const val KEY_AUTO_REPLY_TEXT = "auto_reply_text"
         private const val KEY_MUTED_CHATS = "muted_chats"
         private const val MAX_NOTIF_APPS = 40
         private const val KEY_PHONE_TAB = "phone_tab"

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the assistant says about the guide, in everyday Egyptian Arabic (the voice language is ar-EG). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="guide_voice_opened">دي الحاجات اللي تقدر تقولها.</string>
+    <string name="guide_voice_examples">تقدر تقول: «%1$s»، «%2$s»، أو «%3$s».</string>
+</resources>

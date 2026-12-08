@@ -98,6 +98,10 @@ object VoiceClips {
         ManeuverKind.U_TURN -> "u_turn"
         ManeuverKind.ROUNDABOUT -> m.roundaboutExit?.takeIf { it in 1..6 }?.let { "rb$it" } ?: "roundabout"
         ManeuverKind.ARRIVE -> (if (m.stop != null) "stop_" else "arrive_") + if (soon) "soon" else "now"
+        // Not recorded yet: the whole line in the phone's voice (the bridge's words, or the route's own sentence),
+        // never "straight" for a fork
+        ManeuverKind.KEEP_LEFT, ManeuverKind.KEEP_RIGHT, ManeuverKind.KEEP_STRAIGHT, ManeuverKind.RAMP_LEFT, ManeuverKind.RAMP_RIGHT, ManeuverKind.MERGE ->
+            (if (m.bridge != null) "bridge_${m.bridge.name.lowercase()}_" else "") + m.kind.name.lowercase()
     }
 
     /** The recording [text] is a form of: the string itself, or its template with anything in place of %1$s. */

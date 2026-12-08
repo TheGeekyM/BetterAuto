@@ -77,7 +77,8 @@ object CallAnnouncer {
         val name = call.name?.takeIf { it.isNotBlank() }
         EventLog.log("Calls: announcing the caller${if (name == null) " (no name)" else ""}")
         val said = name?.let { text(R.string.voice_call_incoming, it) } ?: text(R.string.voice_call_unknown)
-        MessageReader.say(appContext, said) {
+        // Shown under the green ring while said; dismissed there, the call just keeps ringing
+        MessageReader.say(appContext, said, show = true) {
             if (ringing(id) == null || VoiceAssistant.isBusy) return@say
             asking = id
             VoiceAssistant.ask(appContext, VoiceAssistant.Question(text(R.string.voice_call_hint), LISTEN_MS, yesNo = true) { words ->

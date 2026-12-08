@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Saved Home and Work (map/nav/SavedPlaces) and the ETA updates (voice/EtaUpdates). -->
+<resources>
+    <string name="nav_save_as_home">Save as Home</string>
+    <string name="nav_save_as_work">Save as Work</string>
+    <string name="nav_saved_as_home">Saved as Home</string>
+    <string name="nav_saved_as_work">Saved as Work</string>
+    <string name="nav_save_replace">Replace the saved one?</string>
+    <string name="voice_kind_home">home</string>
+    <string name="voice_kind_work">work</string>
+    <string name="voice_saved_place">Saved %1$s as %2$s.</string>
+    <string name="voice_saved_here">Saved where you are as %1$s.</string>
+    <string name="voice_save_replace">You already have a saved %1$s. Replace it with this place?</string>
+    <string name="voice_save_kept">Okay, %1$s stays as it was.</string>
+    <string name="voice_save_nowhere">I don\'t know where you are right now.</string>
+    <string name="voice_saved_none">I don\'t know where %1$s is yet. When you\'re there, say \"set this as %1$s\".</string>
+    <string name="voice_eta_sent_updates">Sent to %1$s: %2$s. I\'ll update them if it changes.</string>
+    <string name="voice_eta_update_sent">Update sent to %1$s: %2$s</string>
+    <string name="settings_eta_updates">ETA updates</string>
+    <string name="settings_eta_updates_desc">After you send your arrival time by voice, the same chat gets at most two short updates on that trip: when the arrival moves by 5 minutes or more, and 3 minutes before you get there.</string>
+</resources>

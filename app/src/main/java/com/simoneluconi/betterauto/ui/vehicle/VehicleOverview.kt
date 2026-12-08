@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,6 +53,8 @@ import com.simoneluconi.betterauto.car.HeadLights
 import com.simoneluconi.betterauto.car.TurnSignal
 import com.simoneluconi.betterauto.car.Units
 import com.simoneluconi.betterauto.car.VehicleSnapshot
+import com.simoneluconi.betterauto.settings.LauncherSettings
+import com.simoneluconi.betterauto.settings.Section
 import com.simoneluconi.betterauto.ui.CarIcon
 import com.simoneluconi.betterauto.ui.CarIcons
 import com.simoneluconi.betterauto.ui.CarLabel
@@ -81,10 +84,16 @@ private class Tile(
 @Composable
 internal fun VehicleOverview(s: VehicleSnapshot, onAllData: () -> Unit, modifier: Modifier = Modifier) {
     val tiles = tiles(s)
+    val context = LocalContext.current
+    val settings = remember { LauncherSettings.get(context) }
     val side = @Composable { mod: Modifier ->
         Column(mod, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             TileGrid(tiles, Modifier.weight(1f).fillMaxWidth())
-            AllDataButton(onAllData)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                SideButton(CarIcons.List, stringResource(R.string.vehicle_all_data), Modifier.weight(1f), onAllData)
+                // The trip log, the parked car, the day's places and the service: the "My car" screen
+                SideButton(CarIcons.Gauge, stringResource(R.string.nav_my_car), Modifier.weight(1f)) { settings.setSection(Section.MY_CAR) }
+            }
         }
     }
     BoxWithConstraints(modifier) {
@@ -104,21 +113,19 @@ internal fun VehicleOverview(s: VehicleSnapshot, onAllData: () -> Unit, modifier
 
 /** The full list of values, as a slim bar under the tiles. */
 @Composable
-private fun AllDataButton(onClick: () -> Unit) {
+private fun SideButton(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     val colors = LocalCarColors.current
     val shape = RoundedCornerShape(50)
-    val label = stringResource(R.string.vehicle_all_data)
     Row(
-        Modifier
-            .fillMaxWidth()
+        modifier
             .carClickable(shape, label, onClick = onClick)
             .background(colors.surface2, shape)
             .padding(horizontal = 22.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        CarIcon(CarIcons.List, colors.text2, Modifier.size(24.dp))
-        CarLabel(label, 20.sp, colors.text, Modifier.weight(1f), weight = FontWeight.Bold)
+        CarIcon(icon, colors.text2, Modifier.size(24.dp))
+        CarLabel(label, 20.sp, colors.text, Modifier.weight(1f), weight = FontWeight.Bold, shrinkToFit = true)
         CarIcon(CarIcons.Chevron, colors.text2, Modifier.size(22.dp))
     }
 }

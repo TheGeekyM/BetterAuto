@@ -6,8 +6,11 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** A speed limit as the road data states it, in its own unit. */
-data class SpeedLimit(val value: Int, val mph: Boolean) {
+/**
+ * A speed limit as the road data states it, in its own unit. [guessed]: not stated by the data but guessed from the
+ * road's class or the driver's fixed value ([LimitGuess]): the sign shows it apart, it is never official.
+ */
+data class SpeedLimit(val value: Int, val mph: Boolean, val guessed: Boolean = false) {
     val kmh: Double get() = if (mph) value * KM_PER_MILE else value.toDouble()
 
     /** The same limit for a driver reading [inMph]: as the sign says when units match, else converted and rounded to 5. */
@@ -101,7 +104,48 @@ class RoadSegment(
     val partial: Boolean = false,
     /** Names for parts of it, when it changes name along the way; [name] otherwise. */
     val nameRules: List<NameRule> = emptyList(),
+    /** Where it meets other roads (Overture's connectors): two roads sharing one are joined there, nowhere else. */
+    val junctions: List<Junction> = emptyList(),
+    /** How high parts of it run (OSM's layer: 1 a flyover, -1 an underpass), where the data says. */
+    val levels: List<LevelRule> = emptyList(),
+    /** "is_bridge", "is_tunnel", "is_link" along parts of it. */
+    val flags: List<FlagRule> = emptyList(),
+    /** Overture's subclass: "link" for a ramp or slip road, "parking_aisle", … */
+    val subclass: String? = null,
+    /** The only way it may be driven, for a one-way road; null both ways or not known. */
+    val oneWay: TravelDirection? = null,
 ) {
+    /** A ramp or slip road: where an expressway or flyover meets the rest. */
+    val isLink: Boolean get() = subclass == "link" || flags.any { LINK in it.flags }
+
+    /**
+     * How high the road runs at [fraction]: its level where stated, else 1 on a bridge, -1 in a tunnel, 0 on the
+     * ground. Null when it can't be told (a piece of a road whose parts differ).
+     */
+    fun elevationAt(fraction: Double): Int? {
+        if (levels.isEmpty() && flags.none { BRIDGE in it.flags || TUNNEL in it.flags }) return 0
+        if (!partial) return elevationAtKnown(fraction)
+        // Where along the road a piece is is not known: only an answer that holds all along it
+        return ELEVATION_SAMPLES.map { elevationAtKnown(it) }.toSet().singleOrNull()
+    }
+
+    private fun elevationAtKnown(fraction: Double): Int {
+        levels.firstOrNull { fraction >= it.from - EDGE && fraction <= it.to + EDGE }?.let { return it.level }
+        val here = flags.filter { fraction >= it.from - EDGE && fraction <= it.to + EDGE }.flatMap { it.flags }
+        return when {
+            BRIDGE in here -> 1
+            TUNNEL in here -> -1
+            else -> 0
+        }
+    }
+
+    /** Its length along the line, metres. */
+    val lengthM: Double by lazy {
+        var total = 0.0
+        for (i in 0 until size - 1) total += metresBetween(lat(i), lon(i), lat(i + 1), lon(i + 1))
+        total
+    }
+
     /** The name at [fraction] along the road. */
     fun nameAt(fraction: Double): String? {
         if (partial || nameRules.isEmpty()) return name
@@ -147,11 +191,30 @@ class RoadSegment(
         return here.map { it.limit }.toSet().singleOrNull()
     }
 
-    private companion object {
-        const val EDGE = 0.001
-        const val EARTH_RADIUS_M = 6_371_000.0
+    companion object {
+        private const val EDGE = 0.001
+        private const val EARTH_RADIUS_M = 6_371_000.0
+        const val BRIDGE = "is_bridge"
+        const val TUNNEL = "is_tunnel"
+        const val LINK = "is_link"
+        private val ELEVATION_SAMPLES = listOf(0.0, 0.25, 0.5, 0.75, 1.0)
+
+        internal fun metresBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+            val x = Math.toRadians(lon2 - lon1) * cos(Math.toRadians((lat1 + lat2) / 2)) * EARTH_RADIUS_M
+            val y = Math.toRadians(lat2 - lat1) * EARTH_RADIUS_M
+            return sqrt(x * x + y * y)
+        }
     }
 }
+
+/** A point where roads meet (an Overture connector), with its place. */
+class Junction(val id: String, val latitude: Double, val longitude: Double)
+
+/** The level of part of a road (fractions of its length). */
+data class LevelRule(val level: Int, val from: Double = 0.0, val to: Double = 1.0)
+
+/** Flags of part of a road ([RoadSegment.BRIDGE], …). */
+data class FlagRule(val flags: Set<String>, val from: Double = 0.0, val to: Double = 1.0)
 
 /** A point on a road's line, [distanceM] from where it was asked for, with the line's [bearing] (drawing order). */
 data class RoadPoint(val latitude: Double, val longitude: Double, val distanceM: Double, val bearing: Double)
@@ -159,94 +222,3 @@ data class RoadPoint(val latitude: Double, val longitude: Double, val distanceM:
 /** Where the car is on a road. */
 data class RoadMatch(val segment: RoadSegment, val fraction: Double, val direction: TravelDirection?, val distanceM: Double)
 
-/**
- * Picks the road the car is on from the roads around it: the nearest one, weighed by how well its direction
- * agrees with the car's heading (a side street at a junction, or a parallel road, runs another way), and
- * sticking to the road it was on unless another is clearly better, so a junction doesn't flicker the name.
- */
-class RoadMatcher {
-    private var current: String? = null
-
-    fun reset() {
-        current = null
-    }
-
-    fun match(roads: List<RoadSegment>, latitude: Double, longitude: Double, bearing: Float?, accuracyM: Float? = null): RoadMatch? {
-        val maxDistance = MAX_DISTANCE_M + (accuracyM?.coerceAtMost(MAX_EXTRA_M.toFloat())?.toDouble() ?: 0.0)
-        var best: Scored? = null
-        var stay: Scored? = null
-        for (road in roads) {
-            if (road.size < 2) continue
-            val s = score(road, latitude, longitude, bearing) ?: continue
-            if (s.match.distanceM > maxDistance) continue
-            if (best == null || s.score < best.score) best = s
-            if (road.id == current && (stay == null || s.score < stay.score)) stay = s
-        }
-        val chosen = if (stay != null && best != null && stay.score <= best.score + STICK_M) stay else best
-        current = chosen?.match?.segment?.id
-        return chosen?.match
-    }
-
-    private class Scored(val match: RoadMatch, val score: Double)
-
-    private fun score(road: RoadSegment, latitude: Double, longitude: Double, bearing: Float?): Scored? {
-        val cosLat = cos(Math.toRadians(latitude))
-        fun x(i: Int) = Math.toRadians(road.lon(i) - longitude) * cosLat * EARTH_RADIUS_M
-        fun y(i: Int) = Math.toRadians(road.lat(i) - latitude) * EARTH_RADIUS_M
-
-        var total = 0.0
-        for (i in 0 until road.size - 1) total += hypot(x(i + 1) - x(i), y(i + 1) - y(i))
-        if (total <= 0.0) return null
-
-        var bestD = Double.MAX_VALUE
-        var bestAlong = 0.0
-        var bestEdgeBearing = 0.0
-        var along = 0.0
-        for (i in 0 until road.size - 1) {
-            val ax = x(i)
-            val ay = y(i)
-            val dx = x(i + 1) - ax
-            val dy = y(i + 1) - ay
-            val len2 = dx * dx + dy * dy
-            val len = sqrt(len2)
-            if (len2 == 0.0) continue
-            // The car is at the origin: the nearest point of this edge to it
-            val t = ((-ax) * dx + (-ay) * dy).div(len2).coerceIn(0.0, 1.0)
-            val d = hypot(ax + t * dx, ay + t * dy)
-            if (d < bestD) {
-                bestD = d
-                bestAlong = along + t * len
-                bestEdgeBearing = (Math.toDegrees(atan2(dx, dy)) + 360) % 360
-            }
-            along += len
-        }
-        var direction: TravelDirection? = null
-        var penalty = 0.0
-        if (bearing != null) {
-            val diff = angleDiff(bearing.toDouble(), bestEdgeBearing)
-            direction = if (diff <= 90) TravelDirection.FORWARD else TravelDirection.BACKWARD
-            // How far the road's line is from the car's, either way along it
-            penalty = minOf(diff, 180 - diff) / 90 * HEADING_WEIGHT_M
-        }
-        return Scored(RoadMatch(road, bestAlong / total, direction, bestD), bestD + penalty)
-    }
-
-    companion object {
-        /** Farther than this from every road: not on any road the data knows (a car park, a field). */
-        const val MAX_DISTANCE_M = 25.0
-        private const val MAX_EXTRA_M = 25.0
-        /** A road at right angles to the car counts as this much farther away. */
-        private const val HEADING_WEIGHT_M = 25.0
-        /** How much better another road must be to leave the current one. */
-        private const val STICK_M = 8.0
-        private const val EARTH_RADIUS_M = 6_371_000.0
-
-        private fun hypot(a: Double, b: Double) = sqrt(a * a + b * b)
-
-        /** 0..180 degrees between two bearings. */
-        fun angleDiff(a: Double, b: Double): Double {
-            val d = abs((a - b) % 360)
-            return if (d > 180) 360 - d else d
-        }
-    }
-}

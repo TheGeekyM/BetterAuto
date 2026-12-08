@@ -119,6 +119,9 @@ import kotlin.concurrent.thread
  *                            "panel" reopens the panel, "real" goes back to the real position. Also works
  *                            without a car session. Each check is logged ("Smart home: <id> 812 m, outside,
  *                            next check in 20 s", "entered ... at 380 m", "left ...")
+ *   ... --es voice preview_listen  the assistant on screen with nothing behind it: preview_listen (blue ring and
+ *                            words), preview_think (thinking), preview_reply (green ring and a reply), preview_call,
+ *                            preview_confirm (the panels); preview_off or a tap takes it away
  *   ... --es voiceClips m300,right               the recorded voice (Settings > Voice), clips joined as the guidance does
  *   ... --es voiceReply "…"                      a reply as the assistant says it (recorded when one matches the text)
  *   ... --es navPrompt "In 300 metres, turn right"  speak it like a navigation app (navigation guidance usage):
@@ -251,6 +254,8 @@ class DebugInputReceiver : BroadcastReceiver() {
             "preview_call" -> VoiceAssistant.preview(VoiceState.Calling("Mario Rossi", "Mobile", android.os.SystemClock.elapsedRealtime() + 3000))
             "preview_confirm" -> VoiceAssistant.preview(VoiceState.Choosing(listOf("Mario Rossi"), null, confirm = true))
             "preview_listen" -> VoiceAssistant.preview(VoiceState.Listening("chiama Mario", 0.4f, carMicrophone = true))
+            "preview_think" -> VoiceAssistant.preview(VoiceState.Searching("che tempo fa domani a Milano?", ""))
+            "preview_reply" -> VoiceAssistant.preview(VoiceState.Done("", "Domani a Milano sole e 24 gradi, poche nuvole nel pomeriggio.", understood = true))
             "preview_off" -> VoiceAssistant.preview(VoiceState.Idle)
         }
         intent.getStringExtra("navPrompt")?.let { FakeNavPrompt.speak(context, it) }

@@ -1,0 +1,17 @@
+{
+  "category": "general",
+  "questions": [
+    {"answer": 0, "ar": {"q": "إيه أكبر كوكب في المجموعة الشمسية؟", "choices": ["المشتري", "زحل", "الأرض"]}, "en": {"q": "What is the largest planet in the solar system?", "choices": ["Jupiter", "Saturn", "Earth"]}},
+    {"answer": 0, "ar": {"q": "الرمز الكيميائي للمية إيه؟", "choices": ["H2O", "CO2", "NaCl"]}, "en": {"q": "What is the chemical formula of water?", "choices": ["H2O", "CO2", "NaCl"]}},
+    {"answer": 0, "ar": {"q": "المية بتغلي عند كام درجة مئوية على سطح البحر؟", "choices": ["100", "90", "120"]}, "en": {"q": "At sea level, water boils at how many degrees Celsius?", "choices": ["100", "90", "120"]}},
+    {"answer": 0, "ar": {"q": "السنة الكبيسة فيها كام يوم؟", "choices": ["366", "365", "364"]}, "en": {"q": "How many days are there in a leap year?", "choices": ["366", "365", "364"]}},
+    {"answer": 0, "ar": {"q": "إيه أسرع حيوان على الأرض؟", "choices": ["الفهد", "الأسد", "الحصان"]}, "en": {"q": "What is the fastest land animal?", "choices": ["The cheetah", "The lion", "The horse"]}},
+    {"answer": 0, "ar": {"q": "مين رسم الموناليزا؟", "choices": ["ليوناردو دافنشي", "بيكاسو", "فان جوخ"]}, "en": {"q": "Who painted the Mona Lisa?", "choices": ["Leonardo da Vinci", "Picasso", "Van Gogh"]}},
+    {"answer": 0, "ar": {"q": "إيه أكبر محيط في العالم؟", "choices": ["الهادي", "الأطلنطي", "الهندي"]}, "en": {"q": "What is the largest ocean on Earth?", "choices": ["The Pacific", "The Atlantic", "The Indian Ocean"]}},
+    {"answer": 0, "ar": {"q": "أنهي كوكب بيسموه الكوكب الأحمر؟", "choices": ["المريخ", "الزهرة", "عطارد"]}, "en": {"q": "Which planet is called the Red Planet?", "choices": ["Mars", "Venus", "Mercury"]}},
+    {"answer": 0, "ar": {"q": "النباتات بتمتص أنهي غاز عشان تعمل البناء الضوئي؟", "choices": ["ثاني أكسيد الكربون", "الأكسجين", "النيتروجين"]}, "en": {"q": "Which gas do plants take in for photosynthesis?", "choices": ["Carbon dioxide", "Oxygen", "Nitrogen"]}},
+    {"answer": 0, "ar": {"q": "الشكل السداسي ليه كام ضلع؟", "choices": ["6", "5", "8"]}, "en": {"q": "How many sides does a hexagon have?", "choices": ["6", "5", "8"]}},
+    {"answer": 0, "ar": {"q": "إيه أصلب مادة طبيعية؟", "choices": ["الألماس", "الحديد", "الدهب"]}, "en": {"q": "What is the hardest natural material?", "choices": ["Diamond", "Iron", "Gold"]}},
+    {"answer": 0, "ar": {"q": "مين اكتشف البنسلين؟", "choices": ["ألكسندر فليمنج", "إسحاق نيوتن", "لويس باستير"]}, "en": {"q": "Who discovered penicillin?", "choices": ["Alexander Fleming", "Isaac Newton", "Louis Pasteur"]}}
+  ]
+}

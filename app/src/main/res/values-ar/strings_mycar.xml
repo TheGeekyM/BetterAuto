@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- شاشة "عربيتي" (ui/vehicle/MyCarScreen): اللي التليفون شايله عن العربية. -->
+<resources>
+    <string name="nav_my_car">عربيتي</string>
+    <string name="mycar_last_trip">آخر مشوار</string>
+    <string name="mycar_today_score">سكور النهارده</string>
+    <string name="mycar_parking">راكنة</string>
+    <string name="mycar_next_service">الصيانة الجاية</string>
+    <string name="mycar_no_trips">لسه مفيش مشاوير متسجلة</string>
+    <string name="mycar_no_score">مفيش مشوار ليه سكور النهارده</string>
+    <string name="mycar_no_parking">هيظهر بعد أول مشوار</string>
+    <string name="mycar_moving_note">القوايم كاملة هترجع لما العربية تقف</string>
+    <string name="mycar_all_off">المشاوير ومكان الركنة وتنبيهات الصيانة كلهم مقفولين من الإعدادات.</string>
+    <string name="mycar_service">الصيانة</string>
+    <string name="mycar_service_none">مفيش بند صيانة متفعّل: فعّلهم من أبلكيشن التليفون.</string>
+    <string name="mycar_service_unknown">لسه متسجلش</string>
+    <string name="mycar_tyres">الكاوتش</string>
+    <string name="mycar_tyres_ok">الكاوتش كله تمام</string>
+    <string name="mycar_tyres_none">العربية مش بتبعت ضغط الكاوتش.</string>
+
+    <!-- The trip log, score and tyre lines the screen shares with the phone app's cards (EN/IT in strings.xml) -->
+    <string name="assist_parked_card_time">راكنة من %1$s</string>
+    <string name="care_chip_leak">%1$s · بيفرّغ هوا</string>
+    <string name="care_chip_low">%1$s · %2$s</string>
+    <string name="care_chip_warning">%1$s · بص عليه</string>
+    <string name="care_litres">%1$s لتر</string>
+    <string name="care_score_accels_label">دوس بنزين جامد</string>
+    <string name="care_score_brakes_label">فرامل مفاجئة</string>
+    <string name="care_score_minutes">%1$s دقيقة</string>
+    <string name="care_score_speeding_label">فوق السرعة المسموحة</string>
+    <string name="care_score_title">سكور السواقة</string>
+    <string name="care_score_trip">سكور %1$s</string>
+    <string name="care_trips_none">لسه مفيش مشاوير متسجلة: كل مشوار بالعربية بيتضاف لما يخلص.</string>
+    <string name="care_trips_recent">آخر المشاوير</string>
+    <string name="care_trips_title">المشاوير والبنزين</string>
+    <string name="care_up_to_date">كله تمام</string>
+</resources>

@@ -43,8 +43,8 @@ private const val TWO_PI = (2 * PI).toFloat()
 private const val SOURCE_SIZE = 440f
 
 /**
- * The recognizer's level reaches 1 on ordinary speech; aidle's input volume (the mean of the voice-band
- * spectrum) sits around 0.3 to 0.6 then. Scaled so a spoken word swells the ring as much as there.
+ * Our level ([com.simoneluconi.betterauto.voice.VoiceLevel]) reads 0.6 to 1 on ordinary speech; aidle's input volume
+ * (the mean of the voice-band spectrum) sits around 0.3 to 0.6 then. Scaled so a spoken word swells the ring as there.
  */
 private const val LEVEL_TO_INPUT = 0.6f
 
@@ -59,9 +59,6 @@ private val Base = Color(0xFF3D8BFF)
 val VoiceRingSpeaking = Color(0xFF2FD180)
 /** The ring while it listens (the driver's blue). */
 val VoiceRingListening = Base
-
-/** The listening pill's edge: a little of the ring's light on the glass under it. */
-internal val VoiceRingEdge = Base.copy(alpha = 0.5f)
 
 /**
  * The ring's state between frames: strands, particles and the smoothed energy. Flat arrays and one [Path],
@@ -156,8 +153,8 @@ private class Orb(random: Random) {
         val u = side / SOURCE_SIZE
         val cx = size.width / 2
         val cy = size.height / 2
-        // Big: the ring is the whole show while listening (the panel under it is a slim pill)
-        val r0 = side * 0.40f
+        // Big: the ring is the whole show (the words have a place of their own under it); room for its swell
+        val r0 = side * 0.38f
         val e = energy
         if (size != forSize || base != forColor) {
             forSize = size
@@ -173,7 +170,8 @@ private class Orb(random: Random) {
             qSin[i] = sin(q); qCos[i] = cos(q)
         }
         val wobble = 0.03f + e * 0.06f
-        val swell = 1f + e * 0.05f
+        // A little more than aidle's 5%: in the car the ring is seen out of the corner of an eye
+        val swell = 1f + e * 0.09f
 
         // The core: a soft disc and a faint ring
         drawCircle(coreBrush, r0 * 0.32f, Offset(cx, cy), alpha = 0.10f + e * 0.14f, blendMode = BlendMode.Plus)
@@ -237,7 +235,8 @@ private class Orb(random: Random) {
  * wobble wider and brighten and the dust speeds up, eased as the source does.
  *
  * Colors are aidle's accent, hard-coded (see [Base]); aidle's other themes use other accents. Its other states
- * (thinking, working, speaking with the reply's spectrum) are left out: the ring shows only while listening.
+ * (thinking, working, speaking with the reply's spectrum) are left out: thinking and speaking are this same ring in
+ * other colours, with a breath or a talking pulse for the level ([VoiceScrim]).
  * Driven by the frame clock while on screen; a frame allocates nothing.
  */
 @Composable

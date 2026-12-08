@@ -22,6 +22,8 @@ object CarIcons {
     )
     val Map = icon("M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z", circle(12f, 10f, 2.5f))
     val Phone = icon("M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z")
+    val Cast = icon("M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6", "M2 12a9 9 0 0 1 8 8", "M2 16a5 5 0 0 1 4 4", "M2 20h.01")
+    val Menu = icon("M4 7h16", "M4 12h16", "M4 17h16")
     val Bell = icon("M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0")
     val Settings = icon(
         "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12",
@@ -65,6 +67,8 @@ object CarIcons {
     )
     val Library = icon("M5 4v16", "M9.5 4v16", "M14 4.6l4.6 15")
     val Lyrics = icon("M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M7.5 8.5h9", "M7.5 12.5h5")
+    // A hand-held microphone: its round head and the handle
+    val Karaoke = icon(circle(15f, 9f, 5f), "M11.5 12.5l-7.1 7.2a1.4 1.4 0 0 0 2 2l7.1-7.2", "M11.5 5.5l7 7")
     val Check = icon("M5 12.5l4.5 4.5L19 7.5")
     val Wireless = icon("M2 9a15 15 0 0 1 20 0", "M5.5 12.5a10 10 0 0 1 13 0", "M9 16a5 5 0 0 1 6 0", circle(12f, 19.5f, 0.6f))
     val Speaker = icon("M11 5L6 9H3v6h3l5 4V5z", "M15.5 8.5a5 5 0 0 1 0 7", "M18.5 5.5a9.5 9.5 0 0 1 0 13")
@@ -141,8 +145,17 @@ object CarIcons {
     val TurnSharpLeft = icon("M17 21V6a3 3 0 0 0-5-2l-7 9", "M5 7v6h6")
     val UTurn = icon("M8 21V9a5 5 0 0 1 10 0v6", "M14 12l4 4 4-4")
     val Roundabout = icon(circle(12f, 9f, 4.5f), "M12 13.5V21", "M16.5 4.5L20 1", "M15 1h5v5")
+    // Forks: the way to keep with its arrow, the other a short stub; a ramp leaves a road that goes on
+    val KeepLeft = icon("M15 21v-7L7 6", "M14 6H7v7", "M15 14l4-5")
+    val KeepRight = icon("M9 21v-7l8-8", "M10 6h7v7", "M9 14L5 9")
+    val KeepStraight = icon("M12 21V4", "M7 9l5-5 5 5", "M12 16l5-4", "M12 16l-5-4")
+    val RampLeft = icon("M16 21V3", "M16 16L8 8", "M13.5 8H8v5.5")
+    val RampRight = icon("M8 21V3", "M8 16l8-8", "M10.5 8H16v5.5")
+    val Merge = icon("M14 21V4", "M9 9l5-5 5 5", "M6 21c0-5 8-6 8-10")
     val Arrive = icon("M6 21V4", "M6 4h11l-2.5 4 2.5 4H6")
     val Search = icon(circle(10.5f, 10.5f, 6.5f), "M15.5 15.5L21 21")
+    /** A parking sign: a P in a rounded square. */
+    val Parking = icon("M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z", "M10 17V7h3a3 3 0 0 1 0 6h-3")
     /** The handle a row is dragged by. */
     val DragHandle = icon("M5 9h14", "M5 15h14")
     /** A row picked up with the knob: it moves up or down. */
@@ -152,6 +165,56 @@ object CarIcons {
     val SpeakerMute = icon("M11 5L6 9H3v6h3l5 4V5z", "M16 9.5l5 5", "M21 9.5l-5 5")
     val Plus = icon("M12 5v14M5 12h14")
     val Minus = icon("M5 12h14")
+    /** A road hazard: a warning triangle with a bump in the road. */
+    val RoadHazard = icon("M10.3 4.2a2 2 0 0 1 3.4 0l7.9 13.6a2 2 0 0 1-1.7 3H4.1a2 2 0 0 1-1.7-3z", "M6.5 17.5h2c1-3 6-3 7 0h2")
+    /** A speed bump: a hump on the road. */
+    val Bump = icon("M2 18h4c2-6.5 10-6.5 12 0h4", "M9 11.5l-1-2M15 11.5l1-2M12 10.5v-2.5")
+    /** A pothole: a broken hole in the road's surface. */
+    val Pothole = icon("M3 19h18", "M6 14l2-2.5 2 1.5 2-2 2 1.5 2-1.5 2 3", "M6 14c2 2 10 2 12 0")
+
+    /** The AI settings: a big four-point sparkle with curved sides, a small one and a dot. */
+    val Sparkle = icon(
+        "M10 3c.7 4.2 2.8 6.3 7 7-4.2.7-6.3 2.8-7 7-.7-4.2-2.8-6.3-7-7 4.2-.7 6.3-2.8 7-7z",
+        "M18 14.5c.3 1.7 1 2.4 2.5 2.5-1.5.1-2.2.8-2.5 2.5-.3-1.7-1-2.4-2.5-2.5 1.5-.1 2.2-.8 2.5-2.5z",
+        circle(18.5f, 4.5f, 0.6f),
+    )
+
+    /** The guide: a question mark in a circle. */
+    val Help = icon(circle(12f, 12f, 9f), "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7", "M12 17h.01")
+    /** Copy: two sheets, one over the other. */
+    val Copy = icon("M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z", "M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5")
+
+    // The route strip's marks: bolder, simpler shapes that read at 20 dp on a moving map
+    /** A speed camera: a modern camera, rounded body and a big lens, its centre filled to read at 15 dp. */
+    val SpeedCamera = icon(
+        "M3 9a2 2 0 0 1 2-2h2.5l1.5-2.5h6L16.5 7H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", circle(12f, 13.5f, 4f),
+        filled = listOf(circle(12f, 13.5f, 1.6f), circle(18f, 10f, 0.9f)),
+    )
+    /** A fuel pump with its nozzle on the side. */
+    val FuelPump = icon(
+        "M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16", "M3 21h13", "M14 10h1.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 0 3 0V8.5L17 5.5",
+        filled = listOf("M7.5 6h4v4h-4z"),
+    )
+    /** A mosque: the dome with its crescent, a minaret. */
+    val MosqueDome = icon(
+        "M3 21h18", "M5 21v-6a5 5 0 0 1 10 0v6", "M10 10V7.5", "M18.5 21V9", "M17 9h3", "M18.5 9V6",
+        filled = listOf("M10 3.5a2 2 0 1 0 1.6 3.2 1.6 1.6 0 1 1 0-2.4A2 2 0 0 0 10 3.5z"),
+    )
+    /** The destination: a chequered flag. */
+    val FlagFinish = icon(
+        "M5 21V4", "M5 4h13v9H5",
+        filled = listOf("M5 4h4.33v3H5z", "M13.67 4H18v3h-4.33z", "M9.33 7h4.34v3H9.33z", "M5 10h4.33v3H5z", "M13.67 10H18v3h-4.33z"),
+    )
+    /** Work: a briefcase. */
+    val Work = icon("M4 8h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z", "M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2", "M3 13h18")
+    /** Restaurants: a fork and a knife. */
+    val Restaurant = icon("M7 3v18", "M4 3v5a3 3 0 0 0 6 0V3", "M17 21V3c-2 1-3 4-3 8h3")
+    /** Directions: a turn arrow in a road sign's diamond. */
+    val Directions = icon("M12 2.5l9.5 9.5-9.5 9.5L2.5 12z", "M9 15v-3a2 2 0 0 1 2-2h4", "M13 8l2 2-2 2")
+    /** The map's layers: two sheets stacked. */
+    val Layers = icon("M12 3l9 5-9 5-9-5z", "M3 13l9 5 9-5")
+    /** The compass: a needle in a ring, north filled. */
+    val Compass = icon(circle(12f, 12f, 9.5f), "M12 12l-3 5.5L12 16l3 1.5z", filled = listOf("M12 4.5L15 12H9z"))
 
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"

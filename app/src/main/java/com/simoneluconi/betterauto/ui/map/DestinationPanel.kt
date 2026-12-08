@@ -51,6 +51,7 @@ import com.simoneluconi.betterauto.map.nav.Navigation
 import com.simoneluconi.betterauto.map.nav.PlaceResult
 import com.simoneluconi.betterauto.map.nav.PlaceSearch
 import com.simoneluconi.betterauto.map.nav.RoutePlanning
+import com.simoneluconi.betterauto.map.nav.SavedPlace
 import com.simoneluconi.betterauto.map.nav.Trip
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.ui.CarIcon
@@ -70,22 +71,24 @@ import kotlinx.coroutines.delay
  * destination. "Edit trip" shows the trip's places instead, moved and removed only with the car standing (on the
  * way that is for the voice or a passenger with the phone; the list still shows). Opened by pressing the knob on
  * the map or the destinations button; takes the knob on its first row and keeps it; Back goes one level back,
- * a tap outside closes it, and so does a new destination set meanwhile on the phone.
+ * a tap outside closes it, and so does a new destination set meanwhile on the phone. [search]: opened straight on the
+ * search with that text (the map's search pill and chips); Back then closes it. Typing only with the car standing.
  */
 @Composable
-fun DestinationPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun DestinationPanel(onClose: () -> Unit, modifier: Modifier = Modifier, search: String? = null) {
     val colors = LocalCarColors.current
     val context = LocalContext.current
     val units = rememberUnits()
     val places by Trip.places.collectAsStateWithLifecycle()
     val recents by Destinations.recents.collectAsStateWithLifecycle()
+    val saved by Destinations.saved.collectAsStateWithLifecycle()
     val planning by Navigation.planning.collectAsStateWithLifecycle()
     val settings = remember { LauncherSettings.get(context) }
     val guidance by settings.guidanceVoice.collectAsStateWithLifecycle()
     val motion by CarMotionState.state.collectAsStateWithLifecycle()
     var searchSent by remember { mutableStateOf(false) }
     var tripPage by remember { mutableStateOf(false) }
-    var searchPage by remember { mutableStateOf(false) }
+    var searchPage by remember { mutableStateOf(search != null) }
     val searchFirst = remember { FocusRequester() }
     val searchRow = remember { FocusRequester() }
     val pick = remember { TripPick() }
@@ -93,7 +96,7 @@ fun DestinationPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
     val editRow = remember { FocusRequester() }
     val tripBack = remember { FocusRequester() }
     // Which page the focus goes to once it is drawn: the first row, the trip page's back, or "Edit trip" again
-    var focusTarget by remember { mutableStateOf<FocusRequester?>(first) }
+    var focusTarget by remember { mutableStateOf<FocusRequester?>(if (search != null) searchFirst else first) }
     LaunchedEffect(Unit) { Destinations.init(context) }
     LaunchedEffect(focusTarget) {
         val target = focusTarget ?: return@LaunchedEffect
@@ -116,6 +119,7 @@ fun DestinationPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
     fun back() {
         when {
             pick.active -> pick.cancel()
+            searchPage && search != null -> onClose()
             searchPage -> {
                 searchPage = false
                 focusTarget = searchRow
@@ -126,6 +130,11 @@ fun DestinationPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
             }
             else -> onClose()
         }
+    }
+    // No typing on the way: the car moving closes the keyboard (the voice is there)
+    val moving = motion == CarMotion.MOVING
+    LaunchedEffect(moving) {
+        if (moving && searchPage) back()
     }
 
     Box(
@@ -152,7 +161,7 @@ fun DestinationPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (searchPage) {
-                CarSearchPage(searchFirst, ::back) { place ->
+                CarSearchPage(searchFirst, search.orEmpty(), ::back) { place ->
                     // As a recent place: during a trip the driver then says whether it is a stop or the destination
                     Trip.choose(place)
                     onClose()
@@ -180,11 +189,13 @@ fun DestinationPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
                 }
                 PanelRow(
                     CarIcons.Search, stringResource(R.string.nav_search_car),
-                    stringResource(R.string.nav_search_car_desc),
+                    stringResource(if (moving) R.string.nav_search_when_standing else R.string.nav_search_car_desc),
                     firstFocus().focusRequester(searchRow),
                 ) {
-                    searchPage = true
-                    focusTarget = searchFirst
+                    if (!moving) {
+                        searchPage = true
+                        focusTarget = searchFirst
+                    }
                 }
                 PanelRow(
                     CarIcons.Phone, stringResource(R.string.nav_search_on_phone),
@@ -213,6 +224,8 @@ fun DestinationPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
                         tripPage = true
                         focusTarget = tripBack
                     }
+                    // The trip's destination as the driver's home or work (the map's chips and "take me home" go there)
+                    SaveAsRow(places.last())
                     if (places.size > 1) {
                         val stop = places.first()
                         ConfirmRow(CarIcons.Next, stringResource(R.string.nav_skip_stop), stop.name, stringResource(R.string.nav_confirm_skip, stop.name)) {
@@ -224,10 +237,21 @@ fun DestinationPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
                         onClose()
                     }
                 }
-                // The recent places, not the ones already in the trip
-                val shownRecents = recents.filter { recent -> places.none { same(it, recent) } }
+                // The saved home and work, then the recent places: none already in the trip, none twice
+                val shownSaved = SavedPlace.entries.mapNotNull { k -> saved[k]?.let { k to it } }.filter { (_, p) -> places.none { same(it, p) } }
+                val shownRecents = recents.filter { recent -> places.none { same(it, recent) } && shownSaved.none { same(it.second, recent) } }
                 CarLabel(stringResource(R.string.nav_recents), 18.sp, colors.text2, weight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-                if (shownRecents.isEmpty()) {
+                for ((kind, place) in shownSaved) {
+                    PanelRow(
+                        if (kind == SavedPlace.HOME) CarIcons.Home else CarIcons.Work,
+                        stringResource(if (kind == SavedPlace.HOME) R.string.map_chip_home else R.string.map_chip_work),
+                        place.name, Modifier,
+                    ) {
+                        Trip.choose(place)
+                        onClose()
+                    }
+                }
+                if (shownRecents.isEmpty() && shownSaved.isEmpty()) {
                     CarLabel(stringResource(R.string.nav_no_recents), 18.sp, colors.text2)
                 }
                 for (place in shownRecents) {
@@ -273,22 +297,32 @@ private fun TripPage(places: List<Destination>, standing: Boolean, pick: TripPic
 /**
  * Search typed in the car: the field, a keyboard (English or Arabic, switched by its first key in the last row)
  * and what was found, chosen like a recent place. It searches once the typing pauses, or at once with the search
- * key. Typing works on the way too: the owner asked for it (a passenger, a red light). Wide screens show the keyboard and the results side by side; narrow ones one at a time (the
+ * key. Only with the car standing (the panel closes it when the car moves; on the way the voice is there). Wide screens show the keyboard and the results side by side; narrow ones one at a time (the
  * search key shows the results, the field brings the keyboard back).
  */
 @Composable
-private fun CarSearchPage(firstFocus: FocusRequester, onBack: () -> Unit, onChoose: (Destination) -> Unit) {
+private fun CarSearchPage(firstFocus: FocusRequester, initial: String, onBack: () -> Unit, onChoose: (Destination) -> Unit) {
     val colors = LocalCarColors.current
     val context = LocalContext.current
     val units = rememberUnits()
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(initial) }
     var arabic by rememberSaveable { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<PlaceResult>?>(null) }
     var searching by remember { mutableStateOf(false) }
-    var typing by remember { mutableStateOf(true) }
+    // Opened with a text (a chip): its results at once, the keyboard a tap on the field away
+    var typing by remember { mutableStateOf(initial.isEmpty()) }
     // The search key: the same search without waiting for the pause
-    var now by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(initial.isNotEmpty()) }
     var searches by remember { mutableStateOf(0) }
+    val history by Destinations.searches.collectAsStateWithLifecycle()
+    val places by Destinations.recents.collectAsStateWithLifecycle()
+    // A past search again: its text, its results at once
+    fun searchAgain(text: String) {
+        query = text
+        typing = false
+        now = true
+        searches++
+    }
     LaunchedEffect(query, searches) {
         if (query.isBlank()) {
             results = null
@@ -342,6 +376,18 @@ private fun CarSearchPage(firstFocus: FocusRequester, onBack: () -> Unit, onChoo
                 Column(m.verticalScrollWithBar().padding(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val shown = results
                     when {
+                        // Nothing typed yet: the last searches and places, so the side is never empty
+                        query.isBlank() -> {
+                            if (history.isNotEmpty()) {
+                                CarLabel(stringResource(R.string.nav_recent_searches), 18.sp, colors.text2, weight = FontWeight.Bold)
+                                for (text in history) PanelRow(CarIcons.Clock, text, null, Modifier) { searchAgain(text) }
+                            }
+                            if (places.isNotEmpty()) {
+                                CarLabel(stringResource(R.string.nav_recents), 18.sp, colors.text2, weight = FontWeight.Bold)
+                                for (d in places) PanelRow(CarIcons.Map, d.name, d.address, Modifier) { onChoose(d) }
+                            }
+                            if (history.isEmpty() && places.isEmpty()) CarLabel(stringResource(R.string.nav_no_recents), 18.sp, colors.text2)
+                        }
                         searching && shown == null -> CarLabel(stringResource(R.string.nav_searching), 18.sp, colors.text2)
                         shown != null && shown.isEmpty() -> CarLabel(stringResource(R.string.nav_search_none), 18.sp, colors.text2)
                         shown != null -> {
@@ -351,7 +397,10 @@ private fun CarSearchPage(firstFocus: FocusRequester, onBack: () -> Unit, onChoo
                                     CarIcons.Map, d.name,
                                     listOfNotNull(d.address, r.distanceM?.let { distanceText(it, units) }).joinToString(" · ").ifBlank { null },
                                     Modifier,
-                                ) { onChoose(d) }
+                                ) {
+                                    Destinations.addSearch(query)
+                                    onChoose(d)
+                                }
                             }
                             // The places are the geocoder's and OpenStreetMap's: credited as the licence asks
                             CarLabel(stringResource(R.string.nav_search_attribution), 12.sp, colors.text2, maxLines = 1)
@@ -470,7 +519,7 @@ private fun same(a: Destination, b: Destination) = distanceM(a.latitude, a.longi
 
 /** One choice in the panel: an icon in a circle, its title and a line under it. */
 @Composable
-private fun PanelRow(icon: ImageVector, title: String, detail: String?, modifier: Modifier, asking: Boolean = false, onClick: () -> Unit) {
+internal fun PanelRow(icon: ImageVector, title: String, detail: String?, modifier: Modifier, asking: Boolean = false, onClick: () -> Unit) {
     val colors = LocalCarColors.current
     val shape = RoundedCornerShape(20.dp)
     Row(

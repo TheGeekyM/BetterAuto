@@ -19,19 +19,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** A radio station from radio-browser.info. */
-data class Station(val id: String, val name: String, val url: String, val tags: String)
+/** A radio station from radio-browser.info; [quran] for the Quran group, shown first. */
+data class Station(val id: String, val name: String, val url: String, val tags: String, val quran: Boolean = false)
 
 /**
  * Egypt's internet radio stations, played by the app itself: the list comes from radio-browser.info (the open
  * station directory, every station listed in Egypt), kept on the phone for the next time without a connection.
+ * The Quran stations come first ([QuranStations]: Egypt's own and the directory's "quran" tag).
  * Played with a media session of its own, for the phone's media keys and notification. The music player never shows
  * it (it keeps the song the radio paused); the car's media keys and the voice reach the radio through NowPlaying.
  */
@@ -42,9 +47,11 @@ object Radio {
     private const val REFRESH_MS = 24 * 60 * 60 * 1000L
     private const val PREFS = "radio"
     private const val KEY_LAST = "last"
+    /** How long a voice request for the Quran waits for the list, read for the first time. */
+    private const val QURAN_WAIT_MS = 15_000L
 
     private val _stations = MutableStateFlow<List<Station>?>(null)
-    /** Null until the list is read (from the phone or the directory); empty when neither has it. */
+    /** Null until the list is read (from the phone or the directory); empty when neither has it. The Quran group first. */
     val stations: StateFlow<List<Station>?> = _stations
 
     private val _current = MutableStateFlow<Station?>(null)
@@ -77,57 +84,112 @@ object Radio {
             .build()
     }
 
-    /** Reads the list: the phone's copy at once, the directory's when the copy is a day old or missing. */
+    /** One directory answer kept on the phone ([file]), asked again when a day old, missing or of no use. */
+    private class Source(val file: File, val url: String, val what: String)
+
+    /** Reads the lists: the phone's copies at once, the directory's when a copy is a day old or missing. */
     fun load(context: Context) {
         appContext = context.applicationContext
         if (loading) return
         loading = true
         scope.launch {
-            val cache = File(appContext.filesDir, "radio_eg.json")
+            val sources = listOf(
+                Source(File(appContext.filesDir, "radio_eg.json"), LIST_URL, "Egyptian stations"),
+                Source(File(appContext.filesDir, "radio_quran.json"), QuranStations.TAG_URL, "Quran stations"),
+            )
+            val texts = sources.map { runCatching { it.file.readText() }.getOrNull() }.toMutableList()
             if (_stations.value == null) {
-                _stations.value = runCatching { parse(cache.readText()) }.getOrNull()
+                _stations.value = groups(texts[0], texts[1]).takeIf { it.isNotEmpty() }
                 val last = appContext.getSharedPreferences(PREFS, 0).getString(KEY_LAST, null)
                 if (_current.value == null) _current.value = _stations.value?.firstOrNull { it.id == last }
             }
-            if (!cache.exists() || System.currentTimeMillis() - cache.lastModified() > REFRESH_MS || _stations.value.isNullOrEmpty()) {
+            var changed = false
+            sources.forEachIndexed { i, source ->
+                val stale = !source.file.exists() || System.currentTimeMillis() - source.file.lastModified() > REFRESH_MS
+                if (!stale && entriesOrEmpty(texts[i]).isNotEmpty()) return@forEachIndexed
+                // One list failing keeps the other (and its own copy)
                 runCatching {
-                    val request = Request.Builder().url(LIST_URL).header("User-Agent", "BetterAuto").build()
+                    val request = Request.Builder().url(source.url).header("User-Agent", "BetterAuto").build()
                     client.newCall(request).execute().use { response ->
                         check(response.isSuccessful) { "HTTP ${response.code}" }
                         val body = response.body!!.string()
-                        val list = parse(body)
-                        check(list.isNotEmpty()) { "no stations" }
-                        cache.writeText(body)
-                        _stations.value = list
-                        EventLog.log("Radio: ${list.size} Egyptian stations from radio-browser.info")
+                        val count = entries(body).size
+                        check(count > 0) { "no stations" }
+                        source.file.writeText(body)
+                        texts[i] = body
+                        changed = true
+                        EventLog.log("Radio: $count ${source.what} from radio-browser.info")
                     }
-                }.onFailure { EventLog.log("Radio: station list not reached ($it)") }
+                }.onFailure { EventLog.log("Radio: ${source.what} not reached ($it)") }
             }
+            if (changed) _stations.value = groups(texts[0], texts[1])
             if (_stations.value == null) _stations.value = emptyList()
             loading = false
         }
     }
 
+    /** The directory's entries that can be played (an address). Throws on what is not a list. */
+    private fun entries(json: String): List<JSONObject> {
+        val array = JSONArray(json)
+        return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+            .filter { it.optString("url_resolved").isNotBlank() || it.optString("url").isNotBlank() }
+    }
+
+    private fun entriesOrEmpty(json: String?): List<JSONObject> = json?.let { runCatching { entries(it) }.getOrNull() }.orEmpty()
+
+    private fun key(name: String) = name.trim().lowercase().replace(Regex("\\s+"), " ")
+
+    private fun station(entry: JSONObject, quran: Boolean) = Station(
+        id = entry.optString("stationuuid"),
+        name = entry.optString("name").replace(Regex("\\s+"), " ").trim(),
+        url = entry.optString("url_resolved").ifBlank { entry.optString("url") },
+        tags = entry.optString("tags").split(',').filter { tag -> tag.isNotBlank() }.take(3).joinToString(" · "),
+        quran = quran,
+    )
+
     /**
      * The directory's answer as stations: one per name (several entries of a station are the same one), the
      * working and most voted first, as the directory ranks them.
      */
-    internal fun parse(json: String): List<Station> {
-        val array = JSONArray(json)
-        val entries = (0 until array.length()).map { array.getJSONObject(it) }
-            .filter { it.optString("url_resolved").isNotBlank() || it.optString("url").isNotBlank() }
-            .sortedWith(compareByDescending<org.json.JSONObject> { it.optInt("lastcheckok") }.thenByDescending { it.optInt("votes") })
-        return entries
-            .distinctBy { it.optString("name").trim().lowercase().replace(Regex("\\s+"), " ") }
-            .map {
-                Station(
-                    id = it.optString("stationuuid"),
-                    name = it.optString("name").replace(Regex("\\s+"), " ").trim(),
-                    url = it.optString("url_resolved").ifBlank { it.optString("url") },
-                    tags = it.optString("tags").split(',').filter { tag -> tag.isNotBlank() }.take(3).joinToString(" · "),
-                )
-            }
+    internal fun parse(json: String): List<Station> =
+        entries(json)
+            .sortedWith(compareByDescending<JSONObject> { it.optInt("lastcheckok") }.thenByDescending { it.optInt("votes") })
+            .distinctBy { key(it.optString("name")) }
+            .map { station(it, quran = false) }
             .filter { it.name.isNotBlank() }
+
+    /**
+     * The whole list from Egypt's answer and the "quran" tag's: the Quran group first ([QuranStations.pick]), then
+     * the rest of Egypt's. Each station once, by its directory id and by its name (a row key and a name each).
+     */
+    internal fun groups(egypt: String?, tagged: String?): List<Station> {
+        val egyptEntries = entriesOrEmpty(egypt)
+        val ids = HashSet<String>()
+        val names = HashSet<String>()
+        fun firstTime(s: Station) = s.name.isNotBlank() && s.id.isNotBlank() && ids.add(s.id) && names.add(key(s.name))
+        val quran = QuranStations.pick(egyptEntries, entriesOrEmpty(tagged)).map { station(it, quran = true) }.filter(::firstTime)
+        val rest = egypt?.let { runCatching { parse(it) }.getOrNull() }.orEmpty().filter(::firstTime)
+        return quran + rest
+    }
+
+    /**
+     * "شغّلي إذاعة القرآن": the top Quran station, at once or, while the list is still being read, as soon as it is
+     * there. False when the list is read and has none.
+     */
+    fun playQuran(context: Context): Boolean {
+        appContext = context.applicationContext
+        _stations.value?.let { list ->
+            val top = list.firstOrNull { it.quran } ?: return false
+            play(appContext, top)
+            return true
+        }
+        load(appContext)
+        scope.launch {
+            val list = withTimeoutOrNull(QURAN_WAIT_MS) { stations.first { it != null } }
+            val top = list?.firstOrNull { it.quran }
+            if (top == null) EventLog.log("Radio: no Quran station to play") else withContext(Dispatchers.Main) { play(appContext, top) }
+        }
+        return true
     }
 
     fun play(context: Context, station: Station) {

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The car's "My car" screen (ui/vehicle/MyCarScreen): what the phone keeps about the car. -->
+<resources>
+    <string name="nav_my_car">My car</string>
+    <string name="mycar_last_trip">Last trip</string>
+    <string name="mycar_today_score">Today\'s score</string>
+    <string name="mycar_parking">Parked</string>
+    <string name="mycar_next_service">Next service</string>
+    <string name="mycar_no_trips">No drives recorded yet</string>
+    <string name="mycar_no_score">No scored drive today</string>
+    <string name="mycar_no_parking">Shown after a drive</string>
+    <string name="mycar_moving_note">The full lists come back when the car stands</string>
+    <string name="mycar_all_off">Trips, the parked car and the service reminders are all turned off in the settings.</string>
+    <string name="mycar_service">Service</string>
+    <string name="mycar_service_none">No service item turned on: set them in the phone app.</string>
+    <string name="mycar_service_unknown">Not recorded yet</string>
+    <string name="mycar_tyres">Tyres</string>
+    <string name="mycar_tyres_ok">All tyres fine</string>
+    <string name="mycar_tyres_none">The car shares no tyre pressures.</string>
+</resources>

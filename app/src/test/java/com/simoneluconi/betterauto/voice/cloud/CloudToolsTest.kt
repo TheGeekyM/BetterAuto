@@ -12,6 +12,15 @@ class CloudToolsTest {
     private fun cmd(c: VoiceCommand) = CloudResult.Command(c)
 
     @Test
+    fun `the A-C tools name the Egyptian phrases`() {
+        fun description(name: String) = CloudTools.specs.first { it.name == name }.description
+        listOf("شغّلي التكييف", "ممكن تفتحي التكييف", "اقفلي التكييف").forEach { assertTrue(it, it in description("set_ac")) }
+        listOf("علّي التكييف", "وطّي التكييف").forEach { assertTrue(it, it in description("set_fan")) }
+        assertTrue("set_ac" in description("play_music"))
+        assertTrue("التكييف" in ClaudeAgent.systemPrompt(emptyList()))
+    }
+
+    @Test
     fun `every tool runs an existing command`() {
         assertEquals(cmd(VoiceCommand.Play("Amr Diab")), r("play_music", "query" to " Amr Diab "))
         assertEquals(cmd(VoiceCommand.Pause), r("media", "action" to "pause"))

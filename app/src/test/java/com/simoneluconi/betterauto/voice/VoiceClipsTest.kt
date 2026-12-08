@@ -31,6 +31,13 @@ class VoiceClipsTest {
         assertEquals("roundabout", VoiceClips.maneuver(m(ManeuverKind.ROUNDABOUT, exit = 9), soon = false))
         assertEquals("arrive_soon", VoiceClips.maneuver(m(ManeuverKind.ARRIVE), soon = true))
         assertEquals("stop_now", VoiceClips.maneuver(m(ManeuverKind.ARRIVE, stop = 0), soon = false))
+        // Forks have no recording yet: their key is none of the plain turns', so the phone's voice says the sentence
+        assertEquals("keep_left", VoiceClips.maneuver(m(ManeuverKind.KEEP_LEFT), soon = true))
+        assertEquals("ramp_right", VoiceClips.maneuver(m(ManeuverKind.RAMP_RIGHT), soon = false))
+        assertEquals(
+            "bridge_down_ramp_right",
+            VoiceClips.maneuver(m(ManeuverKind.RAMP_RIGHT).copy(bridge = com.simoneluconi.betterauto.map.nav.BridgeMove.DOWN), soon = false),
+        )
     }
 }
 

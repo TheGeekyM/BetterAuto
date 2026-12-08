@@ -20,7 +20,7 @@ class BrainTest {
         assertFalse(Brain.route(VoiceBrain.ONLINE, true, false, 36).cloud)
         assertFalse(Brain.route(VoiceBrain.AUTO, true, true, 32).cloud)
         assertEquals("offline: no internet", Brain.route(VoiceBrain.AUTO, true, false, 36).why)
-        assertEquals("offline: this build has no Gemini/Anthropic keys", Brain.route(VoiceBrain.AUTO, false, false, 36).why)
+        assertEquals("offline: no Gemini/Anthropic keys", Brain.route(VoiceBrain.AUTO, false, false, 36).why)
     }
 
     @Test

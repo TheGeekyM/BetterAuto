@@ -176,7 +176,9 @@ class VideoChannel(
         startStream()
 
         val (width, height) = cfg.size()
-        val fps = cfg.fps()
+        val carFps = cfg.fps()
+        val fps = minOf(carFps, MAX_STREAM_FPS)
+        if (fps != carFps) EventLog.log("Video: capping $carFps fps to $fps to keep the USB link stable")
         val newEncoder = VideoEncoder(width, height, fps, bitrate = width * height * fps / 8)
         encoder = newEncoder
         statsStart = System.nanoTime()
@@ -255,6 +257,12 @@ class VideoChannel(
             return
         }
         val silentMs = (now - running.lastOutputNanos) / 1_000_000
+        // The phone's screen standing still (a video paused) gives no frames, and a redraw of the launcher can't
+        // bring one: silence there is no stall
+        if (projection.showingPhone) {
+            redrawAskedAt = 0L
+            return
+        }
         if (silentMs < STALL_MS) {
             redrawAskedAt = 0L
             return
@@ -339,6 +347,12 @@ class VideoChannel(
         @Volatile
         var active: VideoChannel? = null
             private set
+
+        // ponytail: cap the encode to 30 fps — roughly halves the bytes and acks on the USB link, which gives a
+        // head unit that drains slowly more headroom. NOTE: this did NOT stop this Geely/ECARX unit's periodic
+        // ~3 s USB-read freezes (those are head-unit side; the link ran at ~1 Mbps when it still stalled). Kept
+        // because lighter load can't hurt. Make it a setting if a unit that truly sustains 60 ever turns up.
+        private const val MAX_STREAM_FPS = 30
 
         private const val WINDOW_TIMEOUT_MS = 500L
         private const val WATCHDOG_PERIOD_MS = 1000L

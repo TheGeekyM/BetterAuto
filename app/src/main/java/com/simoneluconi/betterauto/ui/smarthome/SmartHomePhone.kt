@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.ui.smarthome
 
+import com.simoneluconi.betterauto.ui.theme.glassKey
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -401,7 +402,7 @@ internal fun ProviderBadge(provider: SmartHomeProvider, size: Int = 44) {
     val colors = LocalCarColors.current
     val context = LocalContext.current
     val icon = remember(provider.id) { provider.icon(context) }
-    Box(Modifier.size(size.dp).background(colors.surface2, CircleShape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size.dp).glassKey(CircleShape), contentAlignment = Alignment.Center) {
         if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size((size * 0.75f).dp).clip(CircleShape))
         else CarIcon(CarIcons.SmartHome, colors.text2, Modifier.size((size / 2).dp))
     }

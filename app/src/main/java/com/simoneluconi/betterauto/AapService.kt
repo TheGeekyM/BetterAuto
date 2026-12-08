@@ -202,6 +202,8 @@ class AapService : Service() {
             return START_NOT_STICKY
         }
         startSession(UsbAccessoryTransport(fd), Link.USB, "${accessory.manufacturer} ${accessory.model}")
+        // On USB the car's WiFi is free: give it the phone's internet through the hotspot (needs Shizuku)
+        com.simoneluconi.betterauto.car.CarHotspot.on(this)
         return START_NOT_STICKY
     }
 
@@ -324,7 +326,13 @@ class AapService : Service() {
     }
 
     /** The one way a session starts, whatever carries it: USB accessory or TCP. */
-    private fun startSession(transport: Transport, newLink: Link, label: String) {
+    private fun startSession(
+        transport: Transport,
+        newLink: Link,
+        label: String,
+        versionRequest: ByteArray? = null,
+        restarts: Int = 0,
+    ) {
         val tls = try {
             AapTls.fromAssets(this)
         } catch (e: Exception) {
@@ -352,6 +360,7 @@ class AapService : Service() {
                 val carMaker = tls.peerOrganization
                 main.post { showProblem(this, problem, code, carMaker) }
             },
+            firstVersionRequest = versionRequest,
         ) {
             AppIcon.Sizes.mapNotNull { AppIcon.png(this, it) }.takeIf { it.size == AppIcon.Sizes.size }.orEmpty()
         }
@@ -366,8 +375,18 @@ class AapService : Service() {
             }, SETUP_TIMEOUT_MS)
         }
         thread(name = "aap-session") {
+            var restart: AapSession.HeadUnitRestarted? = null
             try {
                 newSession.run()
+            } catch (e: AapSession.HeadUnitRestarted) {
+                if (restarts < MAX_HEAD_UNIT_RESTARTS) {
+                    EventLog.log("Head unit started over on the same link, new session (${restarts + 1} of $MAX_HEAD_UNIT_RESTARTS)")
+                    // Our channels stop sending before the new session answers, so the car's handshake sees only its own
+                    newSession.closeForRestart()
+                    restart = e
+                } else {
+                    EventLog.log("Session ended: the head unit started over $restarts times on this link")
+                }
             } catch (e: Exception) {
                 EventLog.log("Session ended: $e")
             } finally {
@@ -375,7 +394,15 @@ class AapService : Service() {
                 CarAudio.onDisconnected()
                 NowPlaying.pause()
                 newSession.close()
-                main.post { onSessionEnded(newSession) }
+                main.post {
+                    if (restart != null && session === newSession) {
+                        startSession(transport, newLink, label, restart.versionRequest, restarts + 1)
+                    } else {
+                        // Replaced or stopped meanwhile: the link kept open for the restart goes too
+                        if (restart != null) runCatching { transport.close() }
+                        onSessionEnded(newSession)
+                    }
+                }
             }
         }
     }
@@ -424,6 +451,7 @@ class AapService : Service() {
         CarState.reset()
         VehicleData.onDisconnected()
         Speech.release()
+        if (endedLink == Link.USB) com.simoneluconi.betterauto.car.CarHotspot.off(this)
         if (endedLink == Link.NETWORK && retryAfterWirelessEnd()) return
         stopSelf()
     }
@@ -501,6 +529,9 @@ class AapService : Service() {
         const val EXTRA_DEVICE = "device"
         /** Started by auto-connect (the car came into range): ignored if the phone is already connected. */
         const val EXTRA_AUTO = "auto"
+
+        /** New sessions on one link for a head unit that keeps starting over, before we let the link go. */
+        private const val MAX_HEAD_UNIT_RESTARTS = 5
         /** Stops a wireless connection on its way, or ends the wireless session. */
         const val ACTION_CANCEL_WIRELESS = "com.simoneluconi.betterauto.CANCEL_WIRELESS"
         /** Tries after the first, and the pause between them. */

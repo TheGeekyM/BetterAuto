@@ -54,6 +54,8 @@ class AapSession(
     private val onEstablished: () -> Unit = {},
     /** Something the driver should know, with the car's status code when it sent one. Called on the session thread. */
     private val onProblem: (ConnectionProblem, code: Int?) -> Unit = { _, _ -> },
+    /** The VERSION_REQUEST that ended the previous session on this link ([HeadUnitRestarted]), answered first. */
+    private val firstVersionRequest: ByteArray? = null,
     /** The app icon as PNG in [com.simoneluconi.betterauto.AppIcon.Sizes], for the head unit's source list. */
     private val icons: () -> List<ByteArray> = { emptyList() },
 ) : Closeable {
@@ -73,10 +75,30 @@ class AapSession(
     @Volatile
     private var problemReported = false
 
+    private var versionAnswered = false
+
+    /** [close] leaves the transport open: a new session takes it over ([HeadUnitRestarted]). */
+    @Volatile
+    private var keepTransport = false
+
+    /**
+     * The head unit sent VERSION_REQUEST again on a live link: it dropped its side and starts over (OpenHeadunit on a
+     * Geely does, seconds in). Answered from this session, with its TLS done and channels sending, the car's new
+     * handshake failed and it reset the USB link; a new session on the same transport answers it instead.
+     */
+    class HeadUnitRestarted(val versionRequest: ByteArray) : Exception("the head unit started a new session on the same link")
+
+    /** Closes the channels but not the transport, for the session that takes over after [HeadUnitRestarted]. */
+    fun closeForRestart() {
+        keepTransport = true
+        close()
+    }
+
     /** Blocks until the connection ends. */
     fun run() {
         EventLog.log("Session started, waiting for VERSION_REQUEST")
         try {
+            firstVersionRequest?.let(::onVersionRequest)
             while (running) {
                 val msg = codec.read()
                 if (msg.channel == Aap.CONTROL_CHANNEL) onControlMessage(msg) else onChannelMessage(msg)
@@ -135,6 +157,8 @@ class AapSession(
     private fun onVersionRequest(payload: ByteArray) {
         val major = u16(payload, 0)
         val minor = u16(payload, 2)
+        if (versionAnswered) throw HeadUnitRestarted(payload)
+        versionAnswered = true
         EventLog.log("Head unit protocol version: $major.$minor")
         // Echo the requested version with STATUS_SUCCESS (0)
         val response = ByteArray(6)
@@ -347,7 +371,7 @@ class AapSession(
         channels.clear()
         audioSink = null
         guidanceSink = null
-        runCatching { transport.close() }
+        if (!keepTransport) runCatching { transport.close() }
     }
 
     private fun describeId(id: Int) = ControlMessageType.forNumber(id)?.name ?: id.toString()

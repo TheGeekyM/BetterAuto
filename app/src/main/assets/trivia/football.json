@@ -1,0 +1,17 @@
+{
+  "category": "football",
+  "questions": [
+    {"answer": 0, "ar": {"q": "كل فريق بيلعب بكام لاعب جوه الملعب؟", "choices": ["11", "9", "7"]}, "en": {"q": "How many players does each team have on the pitch?", "choices": ["11", "9", "7"]}},
+    {"answer": 0, "ar": {"q": "مين كسب أول كاس عالم سنة 1930؟", "choices": ["أوروجواي", "البرازيل", "إيطاليا"]}, "en": {"q": "Who won the first World Cup in 1930?", "choices": ["Uruguay", "Brazil", "Italy"]}},
+    {"answer": 0, "ar": {"q": "محمد صلاح من أنهي محافظة؟", "choices": ["الغربية", "الشرقية", "المنوفية"]}, "en": {"q": "Mohamed Salah comes from which Egyptian governorate?", "choices": ["Gharbia", "Sharqia", "Monufia"]}},
+    {"answer": 0, "ar": {"q": "مصر لعبت أول كاس عالم ليها سنة كام؟", "choices": ["1934", "1990", "2018"]}, "en": {"q": "In which year did Egypt first play at a World Cup?", "choices": ["1934", "1990", "2018"]}},
+    {"answer": 0, "ar": {"q": "محمد صلاح جه ليفربول سنة 2017 من أنهي نادي؟", "choices": ["روما", "تشيلسي", "بازل"]}, "en": {"q": "Mohamed Salah joined Liverpool in 2017 from which club?", "choices": ["Roma", "Chelsea", "Basel"]}},
+    {"answer": 0, "ar": {"q": "كاس العالم بيتلعب كل كام سنة؟", "choices": ["4", "5", "6"]}, "en": {"q": "The World Cup is played every how many years?", "choices": ["4", "5", "6"]}},
+    {"answer": 0, "ar": {"q": "منتخب مصر مشهور بلقب إيه؟", "choices": ["الفراعنة", "النسور", "الأسود"]}, "en": {"q": "What is the nickname of Egypt's national team?", "choices": ["The Pharaohs", "The Eagles", "The Lions"]}},
+    {"answer": 0, "ar": {"q": "النادي الأهلي اتأسس سنة كام؟", "choices": ["1907", "1911", "1925"]}, "en": {"q": "In which year was Al Ahly founded?", "choices": ["1907", "1911", "1925"]}},
+    {"answer": 0, "ar": {"q": "كاس العالم 2022 اتلعب في أنهي دولة؟", "choices": ["قطر", "روسيا", "البرازيل"]}, "en": {"q": "Which country hosted the 2022 World Cup?", "choices": ["Qatar", "Russia", "Brazil"]}},
+    {"answer": 0, "ar": {"q": "الماتش العادي من غير وقت إضافي مدته كام دقيقة؟", "choices": ["90", "80", "100"]}, "en": {"q": "How many minutes does a regular match last, without extra time?", "choices": ["90", "80", "100"]}},
+    {"answer": 0, "ar": {"q": "أنهي نادي لقبه الفارس الأبيض؟", "choices": ["الزمالك", "الإسماعيلي", "المصري"]}, "en": {"q": "Which Egyptian club is nicknamed the White Knights?", "choices": ["Zamalek", "Ismaily", "Al Masry"]}},
+    {"answer": 0, "ar": {"q": "أنهي نادي لقبه الدراويش؟", "choices": ["الإسماعيلي", "الاتحاد السكندري", "المقاولون العرب"]}, "en": {"q": "Which Egyptian club is nicknamed the Daraweesh?", "choices": ["Ismaily", "Al Ittihad", "Arab Contractors"]}}
+  ]
+}

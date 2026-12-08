@@ -1,6 +1,5 @@
 package com.simoneluconi.betterauto.ui.widgets
 
-import android.os.SystemClock
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.R
+import com.simoneluconi.betterauto.car.CarMotion
+import com.simoneluconi.betterauto.car.CarMotionState
 import com.simoneluconi.betterauto.media.LibraryItem
 import com.simoneluconi.betterauto.media.LibrarySection
 import com.simoneluconi.betterauto.media.LibraryState
@@ -66,7 +68,6 @@ import com.simoneluconi.betterauto.media.MediaApps
 import com.simoneluconi.betterauto.media.MediaLibrary
 import com.simoneluconi.betterauto.media.NowPlaying
 import com.simoneluconi.betterauto.media.RecentTracks
-import com.simoneluconi.betterauto.media.SongLyrics
 import com.simoneluconi.betterauto.media.Track
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.settings.Section
@@ -85,10 +86,7 @@ import com.simoneluconi.betterauto.ui.launcher.carZone
 import com.simoneluconi.betterauto.ui.rememberAlphabetJump
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.ui.theme.glass
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.withContext
 
 private enum class MusicTab { HOME, QUEUE, LYRICS, LIBRARY, APPS }
 
@@ -97,13 +95,27 @@ private enum class MusicTab { HOME, QUEUE, LYRICS, LIBRARY, APPS }
  * rows of cards, the sources) and its other sections, with the floating mini player and the sections bar at the
  * bottom; the mini player opens the full-screen player, Back closes it again. With nothing playing there is no
  * player to open: the home shows. The choice and the open section are remembered.
+ *
+ * The karaoke ([KaraokeScreen]) opens from the player and the lyrics, only while the car stands: the screen is the
+ * driver's. When the car moves it goes, back to the lyrics, which stay small.
  */
 @Composable
 fun MusicScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { RecentTracks.start() }
     val showPanel by settings.musicPanel.collectAsStateWithLifecycle()
     val track by NowPlaying.track.collectAsStateWithLifecycle()
-    val player = !showPanel && track != null
+    val motion by CarMotionState.state.collectAsStateWithLifecycle()
+    // No data counts as standing, as for the settings
+    val standing = motion != CarMotion.MOVING
+    var karaoke by remember { mutableStateOf(false) }
+    LaunchedEffect(standing) {
+        if (standing || !karaoke) return@LaunchedEffect
+        karaoke = false
+        settings.setMusicTab(MusicTab.LYRICS.name)
+        settings.setMusicPanel(true)
+    }
+    val singing = karaoke && standing && track != null
+    val player = !singing && !showPanel && track != null
     Box(
         modifier
             // No page of its own: the rows and pills sit on the launcher's backdrop, the cover blurred
@@ -115,13 +127,19 @@ fun MusicScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                 true
             },
     ) {
-        if (player) {
-            MusicWidget(Modifier.fillMaxSize().carZone(), extended = true, onShowPanel = { settings.setMusicPanel(true) })
-        } else {
-            MusicBrowse(settings, track)
+        val openKaraoke = if (standing) ({ karaoke = true }) else null
+        CompositionLocalProvider(LocalOpenKaraoke provides openKaraoke) {
+            when {
+                singing -> KaraokeScreen(track!!, onClose = { karaoke = false })
+                player -> MusicWidget(Modifier.fillMaxSize().carZone(), extended = true, onShowPanel = { settings.setMusicPanel(true) })
+                else -> MusicBrowse(settings, track)
+            }
         }
     }
 }
+
+/** Opens the karaoke; null while the car moves (no button then). */
+internal val LocalOpenKaraoke = compositionLocalOf<(() -> Unit)?> { null }
 
 /** The home and the other sections under the floating pills: one row of them on wide screens, stacked on narrow ones. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -386,37 +404,37 @@ private fun Carousel(spacing: Dp = 18.dp, content: LazyListScope.() -> Unit) {
 }
 
 /**
- * The song's words from LRCLIB: timed ones follow the song, the line being sung bright and kept in view;
- * plain ones just scroll.
+ * The song's words from LRCLIB (or kept from an earlier time): timed ones follow the song, the line being sung
+ * bright and kept in view; plain ones just scroll. Timed ones offer the karaoke while the car stands.
  */
 @Composable
 private fun LyricsList(track: Track?) {
     val colors = LocalCarColors.current
     if (track == null) return PanelMessage(stringResource(R.string.music_nothing_playing))
-    val key = "${track.artist}|${track.title}"
-    var lyrics by remember(key) { mutableStateOf<SongLyrics?>(null) }
-    var looked by remember(key) { mutableStateOf(false) }
-    LaunchedEffect(key) {
-        lyrics = withContext(Dispatchers.IO) { Lyrics.find(track.title, track.artist, track.album, track.durationMs) }
-        looked = true
-    }
-    val song = lyrics
-    if (song == null) return PanelMessage(stringResource(if (looked) R.string.music_no_lyrics else R.string.music_lyrics_loading))
-    // Where the song is now, from the player's last position and its speed
-    var now by remember { mutableStateOf(0L) }
-    LaunchedEffect(song, track.playing, track.positionMs, track.positionUpdatedAt) {
-        while (true) {
-            val since = if (track.playing) SystemClock.elapsedRealtime() - track.positionUpdatedAt else 0L
-            now = track.positionMs + (since * track.speed).toLong()
-            if (!track.playing || !song.synced) break
-            delay(250)
-        }
-    }
+    val words = rememberSongWords(track)
+    val song = words.lyrics
+    if (song == null) return PanelMessage(stringResource(if (words.looked) R.string.music_no_lyrics else R.string.music_lyrics_loading))
+    val now by songPosition(track, 250)
     val current = if (song.synced) Lyrics.lineAt(song.lines, now) else -1
     val listState = rememberLazyListState()
     LaunchedEffect(current) { if (current > 1) listState.animateScrollToItem(current - 1) }
+    val openKaraoke = LocalOpenKaraoke.current.takeIf { song.synced }
     LazyColumnWithBar(Modifier.fillMaxSize().padding(horizontal = PAGE_MARGIN), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Spacer(Modifier.height(LIST_TOP)) }
+        openKaraoke?.let { open ->
+            item(key = "karaoke") {
+                val label = stringResource(R.string.music_karaoke)
+                val shape = RoundedCornerShape(50)
+                Row(
+                    Modifier.carClickable(shape, label, onClick = open).background(colors.surface2, shape).padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CarIcon(CarIcons.Karaoke, colors.accent, Modifier.size(26.dp))
+                    CarLabel(label, 21.sp, colors.text, weight = FontWeight.Bold)
+                }
+            }
+        }
         itemsIndexed(song.lines) { index, line ->
             CarLabel(
                 line.text.ifEmpty { "♪" },

@@ -64,6 +64,7 @@ import com.simoneluconi.betterauto.ui.launcher.carZone
 import com.simoneluconi.betterauto.ui.launcher.contentFocus
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.ui.theme.glass
+import com.simoneluconi.betterauto.ui.theme.glassKey
 import androidx.compose.ui.draw.shadow
 import kotlinx.coroutines.delay
 
@@ -373,14 +374,19 @@ private fun PillFrame(
                 if (subtitle.isNotEmpty()) CarLabel(subtitle, 18.sp, colors.text2)
             }
         }
-        Box(Modifier.carClickable(CircleShape, nextLabel, onClick = onNext).size(60.dp), contentAlignment = Alignment.Center) {
-            CarIcon(CarIcons.Next, colors.text, Modifier.size(28.dp))
+        Box(
+            Modifier.carClickable(CircleShape, nextLabel, onClick = onNext).padding(4.dp).glassKey(CircleShape).size(52.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            CarIcon(CarIcons.Next, colors.text, Modifier.size(24.dp))
         }
         Box(
             Modifier
                 .contentFocus(main)
                 .carClickable(CircleShape, stringResource(if (playing) R.string.music_pause else R.string.music_play), onClick = onPlay)
-                .size(60.dp),
+                .padding(4.dp)
+                .glassKey(CircleShape, colors.accent)
+                .size(52.dp),
             contentAlignment = Alignment.Center,
         ) {
             val icon = when {
@@ -389,8 +395,8 @@ private fun PillFrame(
                 else -> CarIcons.Play
             }
             Crossfade(icon, animationSpec = tween(180), label = "pillPlay") {
-                if (it == null) LoadingSpinner(colors.text, Modifier.size(28.dp))
-                else CarIcon(it, colors.text, Modifier.size(32.dp))
+                if (it == null) LoadingSpinner(colors.text, Modifier.size(26.dp))
+                else CarIcon(it, colors.text, Modifier.size(26.dp))
             }
         }
     }

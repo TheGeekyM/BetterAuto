@@ -5,6 +5,11 @@ import com.simoneluconi.betterauto.EventLog
 import android.content.Context
 import com.simoneluconi.betterauto.R
 import com.simoneluconi.betterauto.assist.FuelReserve
+import com.simoneluconi.betterauto.map.nav.FasterBy
+import com.simoneluconi.betterauto.map.nav.TrafficReroute
+import com.simoneluconi.betterauto.carcare.TireThreshold
+import com.simoneluconi.betterauto.guide.TourGuideMode
+import com.simoneluconi.betterauto.history.HistoryKeep
 import com.simoneluconi.betterauto.car.TemperatureUnit
 import com.simoneluconi.betterauto.car.UnitSystem
 import com.simoneluconi.betterauto.media.MediaApps
@@ -12,6 +17,8 @@ import com.simoneluconi.betterauto.prayer.AsrJuristic
 import com.simoneluconi.betterauto.prayer.AzanSound
 import com.simoneluconi.betterauto.prayer.PrayerCity
 import com.simoneluconi.betterauto.prayer.PrayerMethod
+import com.simoneluconi.betterauto.prayer.RamadanOffset
+import com.simoneluconi.betterauto.ui.theme.AmbientTheme
 import kotlinx.coroutines.flow.StateFlow
 
 /** Where a setting is being changed from, for the log, and where it is shown. */
@@ -32,6 +39,7 @@ enum class SettingsCategory(@param:StringRes val title: Int, val summaryKeys: Li
     MUSIC(R.string.settings_cat_music, listOf("auto_play")),
     NOTIFICATIONS(R.string.settings_cat_notifications, listOf("quiet_mode", "notification_privacy")),
     VOICE(R.string.settings_cat_voice, listOf("voice_enabled", "voice_microphone")),
+    AI(R.string.settings_cat_ai, listOf("voice_brain")),
     MAP(R.string.settings_cat_map, listOf("map_orientation")),
     VEHICLE(R.string.settings_cat_vehicle, listOf("units", "temperature_unit")),
     SMART_HOME(R.string.settings_cat_smart_home, emptyList()),
@@ -286,6 +294,7 @@ object SettingsCatalog {
     private val music = SettingsCategory.MUSIC
     private val notifications = SettingsCategory.NOTIFICATIONS
     private val voice = SettingsCategory.VOICE
+    private val ai = SettingsCategory.AI
     private val vehicle = SettingsCategory.VEHICLE
 
     val all: List<SettingItem> = listOf(
@@ -333,6 +342,25 @@ object SettingsCatalog {
                 SettingOption(ThemeMode.NIGHT, R.string.option_night),
             ),
             { it.themeMode }, LauncherSettings::setThemeMode,
+        ),
+        ChoiceSetting(
+            "ambient_theme", display, R.string.settings_ambient_theme, R.string.settings_ambient_theme_desc,
+            listOf(
+                SettingOption(AmbientTheme.OFF, R.string.option_off),
+                SettingOption(AmbientTheme.TIME_OF_DAY, R.string.option_ambient_time_of_day),
+                SettingOption(AmbientTheme.RAMADAN, R.string.option_ambient_ramadan),
+                SettingOption(AmbientTheme.BOTH, R.string.option_ambient_both),
+            ),
+            { it.ambientTheme }, LauncherSettings::setAmbientTheme,
+        ),
+        ChoiceSetting(
+            "ramadan_offset", display, R.string.settings_ramadan_offset, R.string.settings_ramadan_offset_desc,
+            listOf(
+                SettingOption(RamadanOffset.EARLIER, R.string.option_day_earlier),
+                SettingOption(RamadanOffset.NONE, R.string.option_ramadan_as_calendar),
+                SettingOption(RamadanOffset.LATER, R.string.option_day_later),
+            ),
+            { it.ramadanOffset }, LauncherSettings::setRamadanOffset, more = true,
         ),
         ChoiceSetting(
             "app_bar", display, R.string.settings_app_bar, R.string.settings_app_bar_desc,
@@ -394,6 +422,10 @@ object SettingsCatalog {
 
         // Music
         ChoiceSetting("auto_play", music, R.string.settings_auto_play, R.string.settings_auto_play_desc, onOff, { it.autoPlay }, LauncherSettings::setAutoPlay),
+        ChoiceSetting(
+            "video_on_car", music, R.string.settings_video_on_car, R.string.settings_video_on_car_desc, onOff,
+            { it.videoOnCar }, LauncherSettings::setVideoOnCar,
+        ),
         AppsSetting(
             "bar_apps", music, R.string.settings_bar_apps, R.string.settings_bar_apps_desc, R.string.settings_pinned_summary,
             R.string.settings_no_apps,
@@ -456,6 +488,17 @@ object SettingsCatalog {
             "announce_calls", notifications, R.string.settings_announce_calls, R.string.settings_announce_calls_desc, onOff,
             { it.announceCalls }, LauncherSettings::setAnnounceCalls,
         ),
+        ChoiceSetting(
+            "auto_reply", notifications, R.string.settings_auto_reply, R.string.settings_auto_reply_desc, onOff,
+            { it.autoReply }, LauncherSettings::setAutoReply,
+        ),
+        PhoneNote("auto_reply_text_note", notifications, R.string.settings_auto_reply_text, R.string.settings_auto_reply_text_car_desc),
+
+        // ETA updates after "send my ETA to…" (voice/EtaUpdates)
+        ChoiceSetting(
+            "eta_updates", notifications, R.string.settings_eta_updates, R.string.settings_eta_updates_desc, onOff,
+            { it.etaUpdates }, LauncherSettings::setEtaUpdates,
+        ),
 
         // Voice
         ChoiceSetting(
@@ -505,8 +548,16 @@ object SettingsCatalog {
         ),
         ChoiceSetting("voice_replies", voice, R.string.settings_voice_replies, R.string.settings_voice_replies_desc, onOff, { it.voiceReplies }, LauncherSettings::setVoiceReplies),
         PhoneNote("driver_name_note", voice, R.string.settings_driver_name, R.string.settings_driver_name_car_desc),
+        ChoiceSetting("mic_button", voice, R.string.settings_mic_button, R.string.settings_mic_button_desc, shownHidden, { it.showMicButton }, LauncherSettings::setShowMicButton),
+        // The driving assistant's spoken words
+        ChoiceSetting("assist_brief", voice, R.string.settings_assist_brief, R.string.settings_assist_brief_desc, onOff, { it.assistBrief }, LauncherSettings::setAssistBrief),
+        ChoiceSetting("assist_rest", voice, R.string.settings_assist_rest, R.string.settings_assist_rest_desc, onOff, { it.assistRest }, LauncherSettings::setAssistRest),
+        ChoiceSetting("assist_drowsy", voice, R.string.settings_assist_drowsy, R.string.settings_assist_drowsy_desc, onOff, { it.assistDrowsy }, LauncherSettings::setAssistDrowsy),
+        ChoiceSetting("assist_news_brief", voice, R.string.settings_assist_news_brief, R.string.settings_assist_news_brief_desc, onOff, { it.assistNewsBrief }, LauncherSettings::setAssistNewsBrief, more = true),
+
+        // AI: the online assistant; its keys are typed on the phone
         ChoiceSetting(
-            "voice_brain", voice, R.string.settings_voice_brain, R.string.settings_voice_brain_desc,
+            "voice_brain", ai, R.string.settings_voice_brain, R.string.settings_voice_brain_desc,
             listOf(
                 SettingOption(VoiceBrain.AUTO, R.string.option_auto),
                 SettingOption(VoiceBrain.ONLINE, R.string.option_brain_online),
@@ -515,7 +566,7 @@ object SettingsCatalog {
             { it.voiceBrain }, LauncherSettings::setVoiceBrain,
         ),
         ChoiceSetting(
-            "claude_model", voice, R.string.settings_claude_model, R.string.settings_claude_model_desc,
+            "claude_model", ai, R.string.settings_claude_model, R.string.settings_claude_model_desc,
             listOf(
                 SettingOption(ClaudeModel.HAIKU, R.string.option_claude_haiku),
                 SettingOption(ClaudeModel.SONNET, R.string.option_claude_sonnet),
@@ -524,25 +575,22 @@ object SettingsCatalog {
             { it.claudeModel }, LauncherSettings::setClaudeModel, more = true,
         ),
         ChoiceSetting(
-            "stt_model", voice, R.string.settings_stt_model, R.string.settings_stt_model_desc,
+            "stt_model", ai, R.string.settings_stt_model, R.string.settings_stt_model_desc,
             listOf(SettingOption(SttModel.FLASH_LITE, R.string.option_stt_flash_lite), SettingOption(SttModel.FLASH, R.string.option_stt_flash)),
             { it.sttModel }, LauncherSettings::setSttModel, more = true,
         ),
         // One voice, shown in two groups: the one picked is selected in its own group
         ChoiceSetting(
-            "gemini_voice_female", voice, R.string.settings_gemini_voice_female, R.string.settings_gemini_voice_female_desc,
+            "gemini_voice_female", ai, R.string.settings_gemini_voice_female, R.string.settings_gemini_voice_female_desc,
             GeminiVoice.entries.filter { it.female }.map { SettingOption(it, geminiVoiceLabel(it)) },
             { it.geminiVoice }, LauncherSettings::setGeminiVoice, more = true,
         ),
         ChoiceSetting(
-            "gemini_voice_male", voice, R.string.settings_gemini_voice_male, R.string.settings_gemini_voice_male_desc,
+            "gemini_voice_male", ai, R.string.settings_gemini_voice_male, R.string.settings_gemini_voice_male_desc,
             GeminiVoice.entries.filter { !it.female }.map { SettingOption(it, geminiVoiceLabel(it)) },
             { it.geminiVoice }, LauncherSettings::setGeminiVoice, more = true,
         ),
-        ChoiceSetting("mic_button", voice, R.string.settings_mic_button, R.string.settings_mic_button_desc, shownHidden, { it.showMicButton }, LauncherSettings::setShowMicButton),
-        // The driving assistant's spoken words
-        ChoiceSetting("assist_brief", voice, R.string.settings_assist_brief, R.string.settings_assist_brief_desc, onOff, { it.assistBrief }, LauncherSettings::setAssistBrief),
-        ChoiceSetting("assist_rest", voice, R.string.settings_assist_rest, R.string.settings_assist_rest_desc, onOff, { it.assistRest }, LauncherSettings::setAssistRest),
+        PhoneNote("ai_keys_note", ai, R.string.settings_ai_keys, R.string.settings_ai_keys_car_desc),
 
         // Map
         ChoiceSetting(
@@ -567,12 +615,71 @@ object SettingsCatalog {
             { it.mapAutoZoom }, LauncherSettings::setMapAutoZoom,
         ),
         ChoiceSetting(
+            "map_nav_tilt", SettingsCategory.MAP, R.string.settings_map_nav_tilt, R.string.settings_map_nav_tilt_desc, onOff,
+            { it.mapNavTilt }, LauncherSettings::setMapNavTilt,
+        ),
+        ChoiceSetting(
+            "map_3d_buildings", SettingsCategory.MAP, R.string.settings_map_3d_buildings, R.string.settings_map_3d_buildings_desc, onOff,
+            { it.map3dBuildings }, LauncherSettings::setMap3dBuildings, more = true,
+        ),
+        ChoiceSetting(
             "speed_limit", SettingsCategory.MAP, R.string.settings_speed_limit, R.string.settings_speed_limit_desc, shownHidden,
             { it.showSpeedLimit }, LauncherSettings::setShowSpeedLimit,
         ),
         ChoiceSetting(
+            "unknown_limit", SettingsCategory.MAP, R.string.settings_unknown_limit, R.string.settings_unknown_limit_desc,
+            listOf(
+                SettingOption(UnknownLimit.GUESS, R.string.option_limit_guess),
+                SettingOption(UnknownLimit.FIXED, R.string.option_limit_fixed),
+                SettingOption(UnknownLimit.OFF, R.string.option_off),
+            ),
+            { it.unknownLimit }, LauncherSettings::setUnknownLimit,
+        ),
+        ChoiceSetting(
+            "fixed_limit", SettingsCategory.MAP, R.string.settings_fixed_limit, R.string.settings_fixed_limit_desc,
+            FixedLimit.entries.map { SettingOption(it, fixedLimitLabel(it)) },
+            { it.fixedLimit }, LauncherSettings::setFixedLimit, more = true,
+        ),
+        ChoiceSetting(
+            "map_speed", SettingsCategory.MAP, R.string.settings_map_speed, R.string.settings_map_speed_desc, shownHidden,
+            { it.mapShowSpeed }, LauncherSettings::setMapShowSpeed,
+        ),
+        ChoiceSetting(
+            "junction_view", SettingsCategory.MAP, R.string.settings_junction_view, R.string.settings_junction_view_desc, onOff,
+            { it.junctionView }, LauncherSettings::setJunctionView,
+        ),
+        ChoiceSetting(
+            "route_strip", SettingsCategory.MAP, R.string.settings_route_strip, R.string.settings_route_strip_desc, shownHidden,
+            { it.routeStrip }, LauncherSettings::setRouteStrip,
+        ),
+        ChoiceSetting(
+            "arrival_parking", SettingsCategory.MAP, R.string.settings_arrival_parking, R.string.settings_arrival_parking_desc, onOff,
+            { it.arrivalParking }, LauncherSettings::setArrivalParking,
+        ),
+        ChoiceSetting(
             "assist_speed", SettingsCategory.MAP, R.string.settings_assist_speed, R.string.settings_assist_speed_desc, onOff,
             { it.assistSpeed }, LauncherSettings::setAssistSpeed,
+        ),
+        ChoiceSetting(
+            "assist_cameras", SettingsCategory.MAP, R.string.settings_assist_cameras, R.string.settings_assist_cameras_desc, onOff,
+            { it.assistCameras }, LauncherSettings::setAssistCameras,
+        ),
+        ChoiceSetting(
+            "tour_guide", SettingsCategory.MAP, R.string.settings_tour_guide, R.string.settings_tour_guide_desc,
+            listOf(
+                SettingOption(TourGuideMode.OFF, R.string.option_off),
+                SettingOption(TourGuideMode.ON, R.string.option_on),
+                SettingOption(TourGuideMode.LONG_TRIPS, R.string.option_tour_guide_long),
+            ),
+            { it.tourGuide }, LauncherSettings::setTourGuide,
+        ),
+        ChoiceSetting(
+            "hazard_reports", SettingsCategory.MAP, R.string.settings_hazard_reports, R.string.settings_hazard_reports_desc, onOff,
+            { it.hazardReports }, LauncherSettings::setHazardReports,
+        ),
+        ChoiceSetting(
+            "hazard_warnings", SettingsCategory.MAP, R.string.settings_hazard_warnings, R.string.settings_hazard_warnings_desc, onOff,
+            { it.hazardWarnings }, LauncherSettings::setHazardWarnings,
         ),
         ChoiceSetting(
             "guidance_voice", SettingsCategory.MAP, R.string.settings_guidance_voice, R.string.settings_guidance_voice_desc,
@@ -582,6 +689,36 @@ object SettingsCatalog {
                 SettingOption(GuidanceVoice.MUTE, R.string.option_guidance_mute),
             ),
             { it.guidanceVoice }, LauncherSettings::setGuidanceVoice,
+        ),
+        ChoiceSetting(
+            "traffic_reroute", SettingsCategory.MAP, R.string.settings_traffic_reroute, R.string.settings_traffic_reroute_desc,
+            listOf(
+                SettingOption(TrafficReroute.ASK, R.string.option_traffic_ask),
+                SettingOption(TrafficReroute.SWITCH, R.string.option_traffic_switch),
+                SettingOption(TrafficReroute.OFF, R.string.option_off),
+            ),
+            { it.trafficReroute }, LauncherSettings::setTrafficReroute,
+        ),
+        ChoiceSetting(
+            "traffic_faster_by", SettingsCategory.MAP, R.string.settings_traffic_faster_by, R.string.settings_traffic_faster_by_desc,
+            listOf(
+                SettingOption(FasterBy.MIN_3, R.string.option_minutes_3),
+                SettingOption(FasterBy.MIN_5, R.string.option_minutes_5),
+                SettingOption(FasterBy.MIN_10, R.string.option_minutes_10),
+            ),
+            { it.trafficFasterBy }, LauncherSettings::setTrafficFasterBy, more = true,
+        ),
+        ChoiceSetting(
+            "route_traffic", SettingsCategory.MAP, R.string.settings_route_traffic, R.string.settings_route_traffic_desc, onOff,
+            { it.routeTraffic }, LauncherSettings::setRouteTraffic, more = true,
+        ),
+        ChoiceSetting(
+            "lane_guidance", SettingsCategory.MAP, R.string.settings_lane_guidance, R.string.settings_lane_guidance_desc, onOff,
+            { it.laneGuidance }, LauncherSettings::setLaneGuidance, more = true,
+        ),
+        ChoiceSetting(
+            "assist_rain", SettingsCategory.MAP, R.string.settings_assist_rain, R.string.settings_assist_rain_desc, onOff,
+            { it.assistRain }, LauncherSettings::setAssistRain,
         ),
 
         // Vehicle and units
@@ -605,6 +742,7 @@ object SettingsCatalog {
         ),
         ChoiceSetting("engine_light", vehicle, R.string.settings_engine_light, R.string.settings_engine_light_desc, shownHidden, { it.showEngineLight }, LauncherSettings::setShowEngineLight),
         ChoiceSetting("assist_fuel", vehicle, R.string.settings_assist_fuel, R.string.settings_assist_fuel_desc, onOff, { it.assistFuel }, LauncherSettings::setAssistFuel),
+        ChoiceSetting("auto_climate", vehicle, R.string.settings_auto_climate, R.string.settings_auto_climate_desc, onOff, { it.autoClimate }, LauncherSettings::setAutoClimate),
         ChoiceSetting(
             "assist_fuel_reserve", vehicle, R.string.settings_assist_fuel_reserve, R.string.settings_assist_fuel_reserve_desc,
             listOf(
@@ -619,6 +757,32 @@ object SettingsCatalog {
             "assist_parked_notify", vehicle, R.string.settings_assist_parked_notify, R.string.settings_assist_parked_notify_desc, onOff,
             { it.assistParkedNotify }, LauncherSettings::setAssistParkedNotify, more = true,
         ),
+        // Car care: tyres, service, the trip log; the service items and the fuel price are typed on the phone
+        ChoiceSetting("care_tires", vehicle, R.string.settings_care_tires, R.string.settings_care_tires_desc, onOff, { it.careTires }, LauncherSettings::setCareTires),
+        ChoiceSetting(
+            "care_tire_threshold", vehicle, R.string.settings_care_tire_threshold, R.string.settings_care_tire_threshold_desc,
+            listOf(
+                SettingOption(TireThreshold.BAR_1_8, R.string.option_tire_1_8),
+                SettingOption(TireThreshold.BAR_2_0, R.string.option_tire_2_0),
+                SettingOption(TireThreshold.BAR_2_2, R.string.option_tire_2_2),
+                SettingOption(TireThreshold.BAR_2_4, R.string.option_tire_2_4),
+            ),
+            { it.tireThreshold }, LauncherSettings::setTireThreshold, more = true,
+        ),
+        ChoiceSetting("care_service", vehicle, R.string.settings_care_service, R.string.settings_care_service_desc, onOff, { it.careService }, LauncherSettings::setCareService),
+        ChoiceSetting("care_trips", vehicle, R.string.settings_care_trips, R.string.settings_care_trips_desc, onOff, { it.careTrips }, LauncherSettings::setCareTrips),
+        ChoiceSetting("care_score_voice", vehicle, R.string.settings_care_score, R.string.settings_care_score_desc, onOff, { it.careScoreVoice }, LauncherSettings::setCareScoreVoice),
+        ChoiceSetting(
+            "history_keep", vehicle, R.string.settings_history, R.string.settings_history_desc,
+            listOf(
+                SettingOption(HistoryKeep.OFF, R.string.option_off),
+                SettingOption(HistoryKeep.DAYS_30, R.string.option_history_30),
+                SettingOption(HistoryKeep.DAYS_90, R.string.option_history_90),
+                SettingOption(HistoryKeep.DAYS_365, R.string.option_history_365),
+            ),
+            { it.historyKeep }, LauncherSettings::setHistoryKeep,
+        ),
+        PhoneNote("care_note", vehicle, R.string.care_title, R.string.settings_care_car_desc),
 
         // Smart home: linked and chosen on the phone
         PhoneNote("smart_home_note", SettingsCategory.SMART_HOME, R.string.smarthome_title, R.string.settings_smart_home_car_desc),
@@ -671,4 +835,13 @@ private fun geminiVoiceLabel(voice: GeminiVoice): Int = when (voice) {
     GeminiVoice.ZUBENELGENUBI -> R.string.gemini_voice_zubenelgenubi
     GeminiVoice.SADACHBIA -> R.string.gemini_voice_sadachbia
     GeminiVoice.SADALTAGER -> R.string.gemini_voice_sadaltager
+}
+
+/** The fixed limits, as the sign says them (km/h). */
+private fun fixedLimitLabel(limit: FixedLimit): Int = when (limit) {
+    FixedLimit.KMH_60 -> R.string.option_limit_60
+    FixedLimit.KMH_80 -> R.string.option_limit_80
+    FixedLimit.KMH_90 -> R.string.option_limit_90
+    FixedLimit.KMH_100 -> R.string.option_limit_100
+    FixedLimit.KMH_120 -> R.string.option_limit_120
 }

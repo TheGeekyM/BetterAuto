@@ -55,8 +55,12 @@ import com.simoneluconi.betterauto.media.NowPlaying
 import com.simoneluconi.betterauto.phone.Calls
 import com.simoneluconi.betterauto.settings.AppLocales
 import com.simoneluconi.betterauto.ui.phone.CallScreen
+import com.simoneluconi.betterauto.ui.vehicle.MyCarScreen
 import com.simoneluconi.betterauto.ui.vehicle.VehicleScreen
 import com.simoneluconi.betterauto.ui.voice.VoiceOverlay
+import com.simoneluconi.betterauto.help.SayGuide
+import com.simoneluconi.betterauto.ui.help.SayGuideScreen
+import com.simoneluconi.betterauto.ui.help.SayGuideShown
 import com.simoneluconi.betterauto.ui.voice.VoiceScrim
 import com.simoneluconi.betterauto.voice.VoiceAssistant
 import com.simoneluconi.betterauto.voice.VoiceState
@@ -76,13 +80,13 @@ import com.simoneluconi.betterauto.settings.ThemeMode
 import com.simoneluconi.betterauto.settings.WidgetType
 import com.simoneluconi.betterauto.ui.CarBringIntoView
 import com.simoneluconi.betterauto.ui.LocalFormatLocale
-import com.simoneluconi.betterauto.ui.theme.CarTheme
 import com.simoneluconi.betterauto.ui.widgets.MusicScreen
 import com.simoneluconi.betterauto.ui.widgets.RadioScreen
 import com.simoneluconi.betterauto.ui.map.MapScreen
 import com.simoneluconi.betterauto.ui.map.NavOverlayShown
 import com.simoneluconi.betterauto.map.MapLocation
 import com.simoneluconi.betterauto.prayer.Azan
+import com.simoneluconi.betterauto.game.TriviaGame
 import com.simoneluconi.betterauto.map.nav.Navigation
 import com.simoneluconi.betterauto.map.nav.Trip
 import com.simoneluconi.betterauto.ui.widgets.WidgetArea
@@ -175,6 +179,8 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
         onDispose {
             releaseLocation?.invoke()
             releaseAzan?.invoke()
+            // The car's screen is gone: no game goes on talking to the phone
+            if (projected) TriviaGame.stop(context, say = false)
             if (projected) Navigation.screenGone()
         }
     }
@@ -231,6 +237,11 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                     runCatching { NavOverlayShown.first?.requestFocus() }
                     true
                 }
+                // And the guide's "What can I say?" page
+                SayGuide.open.value && SayGuideShown.first != null -> {
+                    runCatching { SayGuideShown.first?.requestFocus() }
+                    true
+                }
                 // And the home's edit mode: on its first place, or where a moving place can go
                 HomeEdit.active.value && HomeEdit.entry != null -> {
                     runCatching { HomeEdit.entry?.requestFocus() }
@@ -248,7 +259,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
         }
     }
 
-    CarTheme(night = night) {
+    AmbientCarTheme(settings, night = night) {
         // The glass sits on the page and the playing cover, blurred; it reaches the hidden edges too
         Box(Modifier.fillMaxSize()) {
             Backdrop(Modifier.fillMaxSize())
@@ -258,10 +269,25 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                     .onFocusChanged { hasFocus = it.hasFocus }
                     .onPreviewKeyEvent { event ->
                         val down = event.type == KeyEventType.KeyDown
-                        // Back stops listening before anything else
-                        if ((event.key == Key.Back || event.key == Key.Escape) && VoiceAssistant.isBusy) {
-                            if (!down) VoiceAssistant.cancel()
+                        // Back stops the assistant (listening, thinking or talking) before anything else
+                        // The trivia game with it: over, quietly, before its question hears the cancel
+                        if ((event.key == Key.Back || event.key == Key.Escape) && (VoiceAssistant.onScreen || TriviaGame.active)) {
+                            if (!down) {
+                                TriviaGame.stop(context, say = false)
+                                if (VoiceAssistant.onScreen) VoiceAssistant.cancel()
+                            }
                             return@onPreviewKeyEvent true
+                        }
+                        // The guide's page, wherever the focus is; a knob move from outside lands in it
+                        if (SayGuide.open.value && shownCall == null) {
+                            if (event.key == Key.Back || event.key == Key.Escape) {
+                                if (!down) SayGuide.close()
+                                return@onPreviewKeyEvent true
+                            }
+                            if (!SayGuideShown.hasFocus && event.key in KnobKeys) {
+                                if (down) SayGuideShown.first?.let { runCatching { it.requestFocus() } }
+                                return@onPreviewKeyEvent true
+                            }
                         }
                         // Then the editors, one level at a time, wherever the focus is
                         if ((event.key == Key.Back || event.key == Key.Escape) && (BarEditor.open.value || HomeEdit.active.value)) {
@@ -312,7 +338,8 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                             Key.DirectionDown -> FocusDirection.Down
                             else -> null
                         }
-                        val panelOpen = ArrivalPanelShown.value || NavOverlayShown.value || VoiceAssistant.isBusy || BarEditor.open.value || HomeEdit.active.value
+                        val panelOpen = ArrivalPanelShown.value || NavOverlayShown.value || VoiceAssistant.onScreen || TriviaGame.active ||
+                            BarEditor.open.value || HomeEdit.active.value || SayGuide.open.value
                         if (shownCall == null && hasFocus && !panelOpen && nudge != null) {
                             if (railHasFocus) {
                                 if (event.key == toScreen) {
@@ -426,14 +453,16 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                         else Modifier.align(Alignment.BottomCenter).padding(bottom = 116.dp),
                     )
                 }
-                VoiceScrim(Modifier.fillMaxSize())
-                if (current == null) ArrivalScrim(Modifier.fillMaxSize())
                 // Centered over the screen beside the app bar, where the driver looks, not over the whole frame
                 val besideRail = when {
                     current != null -> Modifier
                     left -> Modifier.padding(start = RAIL_WIDTH)
                     else -> Modifier.padding(bottom = RAIL_HEIGHT)
                 }
+                // "What can I say?" over the screen, under the voice's ring (a card pressed starts it)
+                if (current == null) SayGuideScreen(Modifier.fillMaxSize(), area = besideRail.padding(24.dp))
+                VoiceScrim(Modifier.fillMaxSize(), area = besideRail)
+                if (current == null) ArrivalScrim(Modifier.fillMaxSize())
                 // Arrival buttons where the voice panel goes; never over a call
                 if (current == null) ArrivalPanel(Modifier.align(Alignment.BottomCenter).then(besideRail).padding(bottom = 28.dp, start = 24.dp, end = 24.dp))
                 VoiceOverlay(Modifier.align(Alignment.BottomCenter).then(besideRail).padding(bottom = 28.dp, start = 24.dp, end = 24.dp))
@@ -488,6 +517,7 @@ private fun MainArea(section: Section, settings: LauncherSettings, modifier: Mod
                 Section.SETTINGS -> SettingsScreen(settings, Modifier.fillMaxSize())
                 Section.SMART_HOME -> SmartHomeScreen(Modifier.fillMaxSize())
                 Section.RADIO -> RadioScreen(Modifier.fillMaxSize())
+                Section.MY_CAR -> MyCarScreen(Modifier.fillMaxSize())
             }
         }
     }

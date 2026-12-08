@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The in-app guide (help/, ui/help/): every feature, where it is, and what to say. The phrases themselves are in
+     help/Guide.kt (Arabic and English, checked by HelpGuideTest). -->
+<resources>
+    <string name="guide_title">Guide</string>
+    <string name="guide_card_title">Guide · الدليل</string>
+    <string name="guide_card_text">Everything BetterAuto does, and exactly what to say</string>
+    <string name="guide_search_hint">Search: a word, a feature, a phrase</string>
+    <string name="guide_no_results">Nothing found for “%1$s”</string>
+    <string name="guide_where_label">Where</string>
+    <string name="guide_say_label">Say</string>
+    <string name="guide_path_settings">Settings</string>
+    <string name="guide_path_phone">Phone app › Settings</string>
+    <string name="guide_online">online</string>
+    <string name="guide_soon">soon</string>
+    <string name="guide_copy">Copy</string>
+    <string name="guide_online_note">Phrases marked online need the online assistant (see “Online or offline brain”) and the internet; the rest work offline too.</string>
+    <string name="guide_whats_new_title">What\'s new</string>
+    <string name="guide_whats_new_text">New since you last looked. All of it, with what to say, is in the Guide.</string>
+    <string name="guide_whats_new_open">Open the guide</string>
+    <string name="guide_car_title">What can I say?</string>
+    <string name="guide_car_hint">Press the mic, or say “hi batata”, then:</string>
+    <string name="guide_car_close">Close</string>
+    <string name="guide_car_settings_text">The phrases the assistant understands</string>
+
+    <!-- Spoken in the voice language -->
+    <string name="guide_voice_opened">Here\'s what you can say.</string>
+    <string name="guide_voice_examples">You can say: “%1$s”, “%2$s”, or “%3$s”.</string>
+
+    <string name="guide_group_voice">Voice assistant basics</string>
+    <string name="guide_group_music">Music &amp; radio</string>
+    <string name="guide_group_navigation">Navigation &amp; map</string>
+    <string name="guide_group_calls">Calls &amp; messages</string>
+    <string name="guide_group_car">The car</string>
+    <string name="guide_group_assist">Assistant &amp; safety</string>
+    <string name="guide_group_look">The look</string>
+
+    <string name="guide_where_mic">The mic button at the top right of the car screen, or the steering wheel\'s voice key</string>
+    <string name="guide_where_say">The car\'s Settings (while parked), or ask the assistant</string>
+    <string name="guide_where_radio">Radio in the app bar, or the radio widget</string>
+    <string name="guide_where_lyrics">Music page › Lyrics</string>
+    <string name="guide_where_map">The map page</string>
+    <string name="guide_where_karaoke">Music page › the karaoke button by the player or the lyrics (while parked)</string>
+    <string name="guide_where_head_unit">Cars with our Open Headunit app (Geely/ECARX)</string>
+
+    <string name="guide_mic_title">Mic button &amp; voice key</string>
+    <string name="guide_mic_what">Starts the voice assistant: a short greeting, then it listens until you stop talking.</string>
+    <string name="guide_wake_title">“Hi batata”, hands-free</string>
+    <string name="guide_wake_what">Say it while the car screen is up and the assistant starts, as with the mic button. Off by default; heard offline on the phone.</string>
+    <string name="guide_follow_up_title">Follow-ups &amp; closing</string>
+    <string name="guide_follow_up_what">After a question or an answer it listens again for a moment; say “thanks” or “never mind” to close it at once.</string>
+    <string name="guide_brain_title">Online or offline brain</string>
+    <string name="guide_brain_what">Offline, the phone understands the fixed commands in this guide. Online (Gemini and Claude), it also answers questions and loose phrasing.</string>
+    <string name="guide_say_title">What can I say?</string>
+    <string name="guide_say_what">Opens this guide\'s phrases on the car screen while parked; while driving the assistant says three examples for the screen you are on.</string>
+    <string name="guide_language_title">Voice language &amp; voice</string>
+    <string name="guide_language_what">Egyptian Arabic, English or Italian, and which recorded voice replies.</string>
+
+    <string name="guide_play_title">Play music</string>
+    <string name="guide_play_what">Searches the music app for a song, an artist or a playlist and plays it.</string>
+    <string name="guide_skip_title">Next, previous, pause</string>
+    <string name="guide_skip_what">Controls what plays, the radio included. The steering wheel\'s media keys do the same.</string>
+    <string name="guide_radio_title">Radio &amp; the Quran radio</string>
+    <string name="guide_radio_what">Egypt\'s internet radio stations; the Quran radio is one phrase away.</string>
+    <string name="guide_lyrics_title">Lyrics</string>
+    <string name="guide_lyrics_what">Timed lyrics that follow the song, the line being sung highlighted.</string>
+    <string name="guide_karaoke_title">Karaoke while parked</string>
+    <string name="guide_karaoke_what">The lyrics fill word by word as they are sung, right to left for Arabic. Only while the car stands.</string>
+
+    <string name="guide_navigate_title">Navigate</string>
+    <string name="guide_navigate_what">Finds the place nearby and starts the guidance, with Google\'s traffic when the build has a key.</string>
+    <string name="guide_stop_title">Add or skip a stop</string>
+    <string name="guide_stop_what">A stop on the way, where it makes the shortest detour; or skip the next one.</string>
+    <string name="guide_end_title">End navigation</string>
+    <string name="guide_end_what">Stops the guidance and clears the trip.</string>
+    <string name="guide_shared_title">The location someone sent</string>
+    <string name="guide_shared_what">Drives to the newest location in that person\'s messages of this drive (map links, WhatsApp places).</string>
+    <string name="guide_eta_title">Share your arrival time</string>
+    <string name="guide_eta_what">Sends “On my way, about 20 min 🚗” through the person\'s chat, else by SMS (allowed once on the phone).</string>
+    <string name="guide_traffic_title">Traffic &amp; faster routes</string>
+    <string name="guide_traffic_what">Traffic on the route in amber and red; when other roads are faster the assistant asks “Shall I switch?”: answer yes or no.</string>
+    <string name="guide_lanes_title">Lane guidance</string>
+    <string name="guide_lanes_what">Where the map knows the lanes, the announcement says which ones to keep to.</string>
+    <string name="guide_cameras_title">Speed cameras</string>
+    <string name="guide_cameras_what">A camera 500 m ahead is said once, with its limit; they also show on the map.</string>
+    <string name="guide_rain_title">Rain on the route</string>
+    <string name="guide_rain_what">While navigating, likely rain on the way is said once per trip, with where and when.</string>
+    <string name="guide_offline_map_title">Offline map</string>
+    <string name="guide_offline_map_what">Egypt, and Cairo &amp; Giza in full detail, downloaded on the phone: the map works with no network.</string>
+    <string name="guide_gestures_title">Turn and tilt the map</string>
+    <string name="guide_gestures_what">Two fingers: twist to turn the map, drag up or down to tilt it.</string>
+    <string name="guide_arrow_title">The smart arrow</string>
+    <string name="guide_arrow_what">The car lies on the road as a blue arrow; a dot when stopped, dimmed in a tunnel, hollow and grey when only the last position is known.</string>
+    <string name="guide_panels_title">Junction view, route strip, parking</string>
+    <string name="guide_panels_what">A close-up before complex junctions, the rest of the route along the edge, and the nearest car parks on arrival.</string>
+    <string name="guide_hazards_title">Bumps &amp; potholes</string>
+    <string name="guide_hazards_what">Say it right after one and it is saved where the car was; next time you are warned. Say “fixed” within 10 seconds of a warning to remove it.</string>
+
+    <string name="guide_call_title">Call</string>
+    <string name="guide_call_what">Finds the contact even when spelled loosely or in the other script; a guess is confirmed before dialling.</string>
+    <string name="guide_read_title">Read messages</string>
+    <string name="guide_read_what">New WhatsApp, Telegram and SMS messages read aloud, then “Reply?”: say your message, or “no”.</string>
+    <string name="guide_reply_title">Reply by voice</string>
+    <string name="guide_reply_what">Replies to that person\'s last message through the chat\'s own reply.</string>
+    <string name="guide_auto_reply_title">Auto-reply while driving</string>
+    <string name="guide_auto_reply_what">A contact who writes while you drive gets “I\'m driving, I\'ll call you when I get there 🚗” after a minute. Once an hour per person.</string>
+    <string name="guide_announce_title">Callers announced</string>
+    <string name="guide_announce_what">“Ahmed is calling. Answer?”: answer or decline by voice.</string>
+
+    <string name="guide_climate_title">Climate</string>
+    <string name="guide_climate_what">On, off, auto, temperature and fan. Only with our Open Headunit app on the car (Geely/ECARX); other cars say it is out of reach.</string>
+    <string name="guide_volume_title">The car\'s volume</string>
+    <string name="guide_volume_what">Up, down, mute. Same limit as the climate: our Open Headunit app is needed.</string>
+    <string name="guide_tyres_title">Tyres</string>
+    <string name="guide_tyres_what">The pressures on request, and a tyre low or losing air said while driving.</string>
+    <string name="guide_trips_title">Trips</string>
+    <string name="guide_trips_what">How far you drove today, this week or this month; the phone app\'s Trips &amp; fuel card has the details.</string>
+    <string name="guide_fuel_title">Fuel spent</string>
+    <string name="guide_fuel_what">Litres and cost at your fuel price (set on the phone, Car care).</string>
+    <string name="guide_service_title">Service reminders</string>
+    <string name="guide_service_what">Oil change, tyre rotation, brakes: said at the start of a drive when due, at most once a day.</string>
+    <string name="guide_score_title">Driving score</string>
+    <string name="guide_score_what">0 to 100 per drive, from harsh braking and acceleration, speeding and idling; the week\'s score and tips on the phone.</string>
+    <string name="guide_low_fuel_title">Low fuel</string>
+    <string name="guide_low_fuel_what">The nearest station, “shall I take you?”: “yes” adds it as a stop.</string>
+
+    <string name="guide_brief_title">Arrival brief</string>
+    <string name="guide_brief_what">At the start of a drive: a greeting with your name, the temperature, your next appointment, the road to work or home.</string>
+    <string name="guide_rest_title">Rest reminder</string>
+    <string name="guide_rest_what">After two hours of driving, then every 45 minutes; a 15-minute stop starts over.</string>
+    <string name="guide_drowsy_title">Drowsy driver check</string>
+    <string name="guide_drowsy_what">At night or on a long stretch, now and then a friendly question: answer anything out loud. No answer: a louder chime, then a rest stop offered (yes or no).</string>
+    <string name="guide_speed_title">Speed warning</string>
+    <string name="guide_speed_what">More than 5 km/h over the limit (the map\'s, else the guessed one) for 3 seconds: a soft chime and the sign pulses.</string>
+    <string name="guide_parked_title">Where\'s my car</string>
+    <string name="guide_parked_what">Where you left the car, on a card in the phone app with “Navigate on foot”, and a quiet notification.</string>
+    <string name="guide_prayer_title">Prayer times &amp; Azan</string>
+    <string name="guide_prayer_what">The prayer widget, computed offline; at each time a chime and the Azan notice, the music paused.</string>
+    <string name="guide_news_title">Today\'s news</string>
+    <string name="guide_news_what">The day\'s headlines, read one by one (say “next” or “enough”); found online, so it needs the internet.</string>
+    <string name="guide_tour_title">Tour guide</string>
+    <string name="guide_tour_what">On long trips, a short story about a landmark beside the road. Right after one: “tell me more” or “take me there”.</string>
+    <string name="guide_game_title">Passenger trivia game</string>
+    <string name="guide_game_what">A quiz for the passengers, maybe on a topic (football, movies, Egypt): three choices, answered by voice.</string>
+    <string name="guide_visits_title">Where did I go?</string>
+    <string name="guide_visits_what">The places you stopped at yesterday or on a given day, kept on the phone only.</string>
+    <string name="guide_quiet_title">Quiet mode</string>
+    <string name="guide_quiet_what">No notification sounds or banners until you turn it off.</string>
+
+    <string name="guide_glass_title">Glass theme</string>
+    <string name="guide_glass_what">Dark glass by night, white glass by day, following the car\'s lights or your choice.</string>
+    <string name="guide_ambient_title">Ambient themes</string>
+    <string name="guide_ambient_what">The accent colour follows the sun through the day, or Ramadan.</string>
+    <string name="guide_widgets_title">Home widgets</string>
+    <string name="guide_widgets_what">Tap a widget to make it the big one; double tap (or press twice) opens its page; hold to rearrange the home.</string>
+    <string name="guide_open_title">Open a screen</string>
+    <string name="guide_open_what">The map, music, radio, phone, vehicle, notifications or settings.</string>
+    <string name="guide_my_car_title">My car</string>
+    <string name="guide_my_car_what">Your last trip, today\'s driving score, where the car was parked and the next service on one car screen; with the car standing also the trips, My days, the service items and the tyres.</string>
+    <string name="guide_where_my_car">Vehicle screen, My car; or put it on the bar (hold a bar button)</string>
+</resources>

@@ -104,6 +104,10 @@ class VoiceQueue(private val onDone: (() -> Unit) -> Unit) {
     val hasSound: Boolean
         @Synchronized get() = parts.isNotEmpty()
 
+    /** Something of [owner]'s is waiting to be heard. */
+    @Synchronized
+    fun has(owner: Int): Boolean = parts.any { it.owner == owner }
+
     /** The last chunk delivered held our speech over silent music: its sound is not the players'. */
     @Volatile
     var speechOnly = false

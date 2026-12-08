@@ -108,6 +108,10 @@ object CarAudio {
     val hasProjection: Boolean
         @Synchronized get() = projection != null
 
+    /** The screen capture consent, also what mirrors the phone's screen to the car (projection/Projection.showPhone). */
+    val mediaProjection: MediaProjection?
+        @Synchronized get() = projection
+
     /** The audio is moved to the car through Shizuku, so no capture consent is needed. */
     val movesAudio: Boolean
         @Synchronized get() = shizuku != null

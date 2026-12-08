@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Before running it: appVersion set in app/build.gradle.kts and its section in CHANGELOG.md ("## x.y.z",
-    renamed from "Unreleased", in English and Italian), both committed and pushed. The release key comes from
+    renamed from "Unreleased", in English), both committed and pushed. The release key comes from
     %USERPROFILE%\.gradle\gradle.properties (docs/DEVELOPMENT.md, "Releases").
     Everything lands in build\release\<version>: the APK, the GitHub notes, the changes in each language.
 
@@ -38,7 +38,7 @@ $tag = "v$version"
 $out = Join-Path $root "build\release\$version"
 $apk = Join-Path $out "BetterAuto-$version.apk"
 
-# One language's changes for this version: "## x.y.z ..." in CHANGELOG.md, then "### English" / "### Italiano"
+# One language's changes for this version: "## x.y.z ..." in CHANGELOG.md, then "### English"
 function Get-Changes($language) {
     $changelog = Read-Text (Join-Path $root 'CHANGELOG.md')
     $section = [regex]::Match($changelog, "(?ms)^## $([regex]::Escape($version))(?:[ \t][^\r\n]*)?\r?\n(.*?)(?=^## |\z)")
@@ -56,7 +56,6 @@ function Stop-Release($message) {
 
 Step "BetterAuto $version"
 $english = Get-Changes 'English'
-$italian = Get-Changes 'Italiano'
 
 # What gets built is what is committed: nothing changed or new in the sources
 $dirty = @(git -C $root status --porcelain -- app gradle build.gradle.kts settings.gradle.kts gradle.properties CHANGELOG.md docs/release-intro.md)
@@ -92,7 +91,6 @@ if ($wrong.Count -gt 0) { Remove-Item $apk; Fail "The APK carries the wrong cert
 $notes = (Read-Text (Join-Path $root 'docs\release-intro.md')).Trim() + "`n`n**Changes**`n`n" + $english + "`n"
 Write-Text (Join-Path $out 'github-notes.md') $notes
 Write-Text (Join-Path $out 'changes-en.md') ($english + "`n")
-Write-Text (Join-Path $out 'changes-it.md') ($italian + "`n")
 $size = '{0:N1} MB' -f ((Get-Item $apk).Length / 1MB)
 
 if ($DryRun) {

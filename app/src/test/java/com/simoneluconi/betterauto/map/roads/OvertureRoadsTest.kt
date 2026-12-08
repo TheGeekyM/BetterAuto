@@ -44,6 +44,38 @@ class OvertureRoadsTest {
     }
 
     @Test
+    fun theRoadNetworkJunctionsLevelsAndFlags() {
+        val tile = tile(
+            "connector" to listOf(feature(mapOf("id" to "c1"), listOf(100, 100)), feature(mapOf("id" to "c2"), listOf(3000, 100))),
+            "segment" to listOf(
+                feature(
+                    mapOf(
+                        "id" to "flyover", "subtype" to "road", "class" to "trunk",
+                        "connectors" to """[{"connector_id":"c1","at":0.0},{"connector_id":"c3","at":0.5},{"connector_id":"c2","at":1.0}]""",
+                        "level_rules" to """[{"value":1,"between":[0.2,1.0]}]""",
+                        "road_flags" to """[{"between":[0.2,1.0],"values":["is_bridge"]},{"between":[0.0,0.2],"values":["is_link"]}]""",
+                        "subclass" to "link",
+                        "access_restrictions" to """[{"access_type":"denied","when":{"heading":"backward"}},{"access_type":"denied","when":{"mode":["foot"]}}]""",
+                    ),
+                    listOf(100, 100, 3000, 100),
+                ),
+            ),
+        )
+        val road = OvertureRoads.parse(tile, 14, 8760, 6087).single()
+        assertEquals(listOf("c1", "c3", "c2"), road.junctions.map { it.id })
+        // c3 has no point in the tile: placed halfway along the road
+        assertEquals((road.lon(0) + road.lon(1)) / 2, road.junctions[1].longitude, 1e-6)
+        assertEquals(road.lon(0), road.junctions[0].longitude, 1e-6)
+        assertEquals(1, road.elevationAt(0.5))
+        assertEquals(0, road.elevationAt(0.1))
+        assertTrue(road.isLink)
+        assertEquals(TravelDirection.FORWARD, road.oneWay)
+        assertEquals(-1, RoadSegment("t", null, emptyList(), "primary", road.points, emptyList(), flags = OvertureRoads.flagRules("""[{"values":["is_tunnel"]}]""")).elevationAt(0.3))
+        // A one-way rule for some vehicles only is not a one-way road
+        assertEquals(null, OvertureRoads.oneWay("""[{"access_type":"denied","when":{"heading":"backward","mode":["hgv"]}}]"""))
+    }
+
+    @Test
     fun limitRulesKeepOnlyWhatHoldsForAnyCar() {
         val rules = OvertureRoads.limitRules(
             """[{"max_speed":{"unit":"km/h","value":30},"between":[0.05,1.0]},

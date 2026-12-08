@@ -9,6 +9,7 @@ enum class RailItem(val section: Section) {
     PHONE(Section.PHONE),
     VEHICLE(Section.VEHICLE),
     NOTIFICATIONS(Section.NOTIFICATIONS),
+    MY_CAR(Section.MY_CAR),
 }
 
 /** Where an item goes: its own button, one of two grouped buttons, or nowhere. */
@@ -27,6 +28,8 @@ object RailLayout {
         RailEntry(RailItem.VEHICLE, RailSlot.BAR),
         // The bell in the status bar already opens them
         RailEntry(RailItem.NOTIFICATIONS, RailSlot.HIDDEN),
+        // Opened from the vehicle screen: a seventh button would push Settings off a 720 dp bar with a smart home linked
+        RailEntry(RailItem.MY_CAR, RailSlot.HIDDEN),
     )
 
     val Groups = listOf(RailSlot.GROUP_1, RailSlot.GROUP_2)

@@ -1,5 +1,17 @@
 package com.simoneluconi.betterauto.voice
 
+import com.simoneluconi.betterauto.carcare.CarLogQuery
+import com.simoneluconi.betterauto.carcare.LogPeriod
+import com.simoneluconi.betterauto.game.TriviaCategory
+import com.simoneluconi.betterauto.game.TriviaStart
+import com.simoneluconi.betterauto.guide.GuideAction
+import com.simoneluconi.betterauto.guide.GuidePhrases
+import com.simoneluconi.betterauto.help.HelpPhrases
+import com.simoneluconi.betterauto.history.HistoryQuery
+import com.simoneluconi.betterauto.map.hazards.HazardKind
+import com.simoneluconi.betterauto.map.hazards.HazardPhrases
+import com.simoneluconi.betterauto.map.nav.SavedPlace
+import com.simoneluconi.betterauto.map.nav.SavedPlacePhrases
 import com.simoneluconi.betterauto.settings.Section
 import java.text.Normalizer
 
@@ -40,6 +52,32 @@ sealed interface VoiceCommand {
     data class Volume(val dir: String) : VoiceCommand
     data object Tires : VoiceCommand
     data object Trips : VoiceCommand
+    /** The trip log: how far ([fuel] false), or how much fuel and what it cost ([fuel] true), in [period]. */
+    data class CarLog(val period: LogPeriod, val fuel: Boolean) : VoiceCommand
+    /** The week's driving score, its trend and a tip ("سكوري كام الأسبوع ده؟"). */
+    data object DrivingScore : VoiceCommand
+    /** Where the car went on a day: [daysAgo] (0 today), or the last [weekday] ("روحت فين امبارح؟", "كنت فين يوم الخميس"). */
+    data class Visits(val daysAgo: Int?, val weekday: java.time.DayOfWeek? = null) : VoiceCommand
+    /** The radio's top Quran station ("شغّلي إذاعة القرآن"). */
+    data object QuranRadio : VoiceCommand
+    /** Send the trip's arrival time to [contact] (as heard), or to the last chat when null ("ابعت لماما إني جاي"). */
+    data class ShareEta(val contact: String?) : VoiceCommand
+    /** Drive to the location [contact] sent in a chat, or the latest anyone sent when null. */
+    data class NavigateShared(val contact: String?) : VoiceCommand
+    /** Today's headlines about [topic], read one at a time ("إيه الأخبار", "أخبار الكورة"). */
+    data class News(val topic: NewsTopic) : VoiceCommand
+    /** A bump or pothole where the car just was ("مطب", "فيه حفرة", "pothole"): map/hazards. */
+    data class ReportHazard(val kind: HazardKind) : VoiceCommand
+    /** The hazard just warned about is gone ("مفيش", "اتصلح"). */
+    data object HazardGone : VoiceCommand
+    /** The tour guide on or off, quiet for this trip, one more fact, the place just told as a stop (guide/). */
+    data class TourGuide(val action: GuideAction) : VoiceCommand
+    /** "إيه اللي أقدر أقوله؟", "what can I say": the guide's page while parked, three examples while driving (help/). */
+    data object WhatCanISay : VoiceCommand
+    /** The passengers' trivia game ("يلا نلعب", "let's play a game"), of [category] or all of them in turns (game/). */
+    data class Trivia(val category: TriviaCategory?) : VoiceCommand
+    /** The place in front of the driver saved as home or work ("البيت ده", "set this as work"): map/nav/SavedPlaces. */
+    data class SavePlace(val kind: SavedPlace) : VoiceCommand
 }
 
 /**
@@ -48,7 +86,7 @@ sealed interface VoiceCommand {
  * so it can be tested; tolerant to recognition slips ("Mario Rosi" finds "Mario Rossi").
  */
 class CommandParser(private val contacts: List<String>) {
-    private val index = contacts.map { it to normalize(it) }
+    private val matcher = ContactMatcher(contacts)
 
     /** Why [text] gave no command, when that can be told better than "not understood". */
     sealed interface Miss {
@@ -67,12 +105,32 @@ class CommandParser(private val contacts: List<String>) {
     fun parse(text: String): VoiceCommand? {
         val t = polite(normalize(text))
         if (t.isEmpty()) return null
+        // Before the dismissals: "اسكتي" right after a story hushes the tour guide; "وديني هناك" is not a place
+        GuidePhrases.parse(t)?.let { return it }
         // Before the car: "اقفل" alone closes the panel, "اقفل التكييف" is not only dismiss words
         if (dismisses(t)) return VoiceCommand.Cancel
+        // "إيه اللي أقدر أقوله؟": whole sentences only, before anything could take "قولي" or "help" for its own
+        HelpPhrases.parse(t)?.let { return it }
+        // Whole sentences only ("مطب", "فيه حفرة", "مفيش"): before the places and the replies
+        HazardPhrases.parse(t)?.let { return it }
+        // Whole sentences only ("البيت ده", "set this as home"): before the places and the sections, which know "home"
+        SavedPlacePhrases.parse(t)?.let { return it }
+        // Before the replies and the places: "ابعت لماما إني جاي" is the ETA, "وديني للوكيشن اللي أحمد بعته" a chat's pin
+        MessageCommands.parse(t)?.let { return it }
         // Before the car and the music: what is dictated may name anything ("قوله شغّل التكييف")
         reply(text)?.let { return it }
         // Before the music: "شغّل التكييف" is the climate, not a song
+        // "مشيت كام النهارده؟", "صرفت كام بنزين الشهر ده؟": the trip log, before the car's own data
+        // "مشيت فين النهارده" is the places history, not the distance
+        HistoryQuery.parse(t)?.let { return it }
+        CarLogQuery.parse(t)?.let { return it }
+        // "إيه الأخبار", "أخبار الكورة": before the music ("news" is no song to search)
+        NewsCommands.parse(t)?.let { return it }
         carCommand(t)?.let { return it }
+        // Before the music: "شغّلي إذاعة القرآن" is the radio, not a search
+        quranRadio(t)?.let { return it }
+        // Before the music: "let's play a game" is the trivia game, not a song called "a game"
+        TriviaStart.parse(t)?.let { return it }
 
         startAfter(t, CallWords)?.let { rest -> return call(rest) }
         if (t in PauseWords) return VoiceCommand.Pause
@@ -190,6 +248,21 @@ class CommandParser(private val contacts: List<String>) {
      * The car's own controls and data, by the words in the sentence rather than a fixed phrase: "علّي التكييف شوية",
      * "turn the AC on please", "come sono le gomme".
      */
+    /**
+     * "شغّلي إذاعة القرآن", "play the Quran radio", "metti radio corano": a Quran word with a radio word. Without one
+     * ("شغل القرآن بصوت عبد الباسط", "شغل سورة الكهف") it stays a search for music; "take me to the Quran radio" is a
+     * place.
+     */
+    private fun quranRadio(t: String): VoiceCommand? {
+        val f = fold(t)
+        val words = f.split(' ')
+        fun stem(roots: List<String>) = words.any { w -> roots.any { w.contains(it) } }
+        if (!stem(QuranRoots) || !stem(RadioRoots)) return null
+        val asked = startAfter(t, PlayWords) ?: startAfter(t, OpenWords)
+        if (asked == null && (startAfter(t, CallWords) != null || NavigateRegex.matches(t) || AddStopRegex.matches(t))) return null
+        return VoiceCommand.QuranRadio
+    }
+
     private fun carCommand(text: String): VoiceCommand? {
         val t = fold(text)
         // "Take me to the tyre shop" is a place to drive to
@@ -223,8 +296,10 @@ class CommandParser(private val contacts: List<String>) {
             has(OffWords) || stem(OffRoots) -> VoiceCommand.AcPower(false)
             has(AutoWords) -> VoiceCommand.AcAuto
             number != null -> VoiceCommand.AcTemp(value = number)
-            down -> VoiceCommand.AcTemp(delta = -1)
-            up -> VoiceCommand.AcTemp(delta = 1)
+            // "علّي التكييف" asks for more of the A/C (colder, stronger), never a warmer cabin, as the temperature
+            // "up" did: the fan, which never warms; "وطّي التكييف" the other way. A temperature named stays above
+            down -> VoiceCommand.Fan(-1)
+            up -> VoiceCommand.Fan(1)
             // The climate named with no other wish ("ممكن تفتحي التكييف", "عايز التكييف"): on
             else -> VoiceCommand.AcPower(true)
         }
@@ -242,52 +317,37 @@ class CommandParser(private val contacts: List<String>) {
                 }
             }
         }
-        // "sul", "al", "a" left between the name and the number type
-        name = name.split(' ').dropLastWhile { it in Fillers }.dropWhile { it in Fillers }.joinToString(" ")
-        // "اتصل بأحمد": the "by" sticks to the name; without it when that names someone exactly ("بسمة" stays)
-        if (name.startsWith("ب")) call(name.drop(1), type)?.takeIf { it.exact }?.let { return it }
+        // "sul", "al", "a" left between the name and the number type; "now" after it
+        name = name.split(' ').dropLastWhile { it in Fillers || it in CallTail }.dropWhile { it in Fillers }.joinToString(" ")
+        // "اتصل بأحمد": the "by" sticks to the name; without it when that names someone exactly ("بسمة" stays),
+        // else the better of the two ("بيورتي" is no one, "يورتي" is Yorty)
+        if (name.startsWith("ب")) {
+            val bare = matcher.find(name.drop(1))
+            if (bare?.exact == true) return command(bare, type)
+            val whole = matcher.find(name)
+            return command((if (bare != null && (whole == null || bare.best > whole.best)) bare else whole) ?: return null, type)
+        }
         return call(name, type)
     }
 
-    private fun call(name: String, type: String?): VoiceCommand.Call? {
-        val matches = matchContacts(name)
-        if (matches.isEmpty()) return null
-        val said = name.split(' ').filter { it.isNotBlank() }
-        val exact = matches.size == 1 && said.all { word -> normalize(matches.first()).split(' ').contains(word) }
-        return VoiceCommand.Call(matches, type, exact)
-    }
+    private fun call(name: String, type: String?): VoiceCommand.Call? = matcher.find(name)?.let { command(it, type) }
+
+    private fun command(found: ContactMatcher.Found, type: String?) = VoiceCommand.Call(found.names, type, found.exact)
 
     /** A call to [name] as the online assistant heard it (its words, not a sentence), or null when no contact fits. */
     fun callCommand(name: String, numberType: String?): VoiceCommand.Call? =
         normalize(name).takeIf { it.isNotEmpty() }?.let { call(it, numberType) }
 
-    /** Contacts matching [spoken], best first: exact words, then close spellings. */
-    fun matchContacts(spoken: String): List<String> {
-        if (spoken.isBlank()) return emptyList()
-        val scored = index.map { (name, norm) -> name to score(spoken, norm) }.filter { it.second >= MIN_SCORE }
-        val best = scored.maxOfOrNull { it.second } ?: return emptyList()
-        // Clear winner, or every name about as good (the driver will choose)
-        return scored.filter { it.second >= best - AMBIGUITY }.sortedByDescending { it.second }.map { it.first }.distinct().take(5)
-    }
-
-    private fun score(spoken: String, name: String): Double {
-        val said = spoken.split(' ').filter { it.isNotBlank() }
-        val words = name.split(' ').filter { it.isNotBlank() }
-        if (said.isEmpty() || words.isEmpty()) return 0.0
-        // Each spoken word against its best word of the name; every spoken word must fit, not just on average
-        val perWord = said.map { s -> words.maxOf { w -> similarity(s, w) } }
-        if (perWord.min() < MIN_WORD) return 0.0
-        val coverage = said.size.toDouble() / words.size
-        return perWord.average() * (0.85 + 0.15 * coverage.coerceAtMost(1.0))
-    }
+    /**
+     * Contacts matching [spoken] (normalized), best first: the same words, then close spellings, then the same sounds
+     * in the other script ([ContactMatcher]).
+     */
+    fun matchContacts(spoken: String): List<String> = matcher.find(spoken)?.names ?: emptyList()
 
     companion object {
-        private const val MIN_SCORE = 0.78
-        private const val MIN_WORD = 0.75
-        private const val AMBIGUITY = 0.04
-
+        /** NFKD: letters in a fancy font ("𝒀𝒐𝒓𝒕𝒚") or Arabic presentation forms are the plain ones. */
         fun normalize(text: String): String =
-            Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
+            Normalizer.normalize(text, Normalizer.Form.NFKD).lowercase()
                 .replace(Marks, "")
                 .replace(NotWord, " ")
                 .replace(Spaces, " ")
@@ -350,7 +410,29 @@ class CommandParser(private val contacts: List<String>) {
                 CommandParser(emptyList()).dismisses(normalize(text))
         }
 
+        /**
+         * Said in a follow-up, after the assistant's reply: the driver is done ("خلاص", "شكراً", "thanks", "no",
+         * "that's all"), and the conversation closes without a word. A refusal ([cancels]), or only thanks and the
+         * words that go with them; "ok" alone is not enough (it may say yes to the question just asked).
+         */
+        fun endsConversation(text: String): Boolean {
+            if (cancels(text)) return true
+            val t = fold(normalize(text))
+            if (t in EndPhrases) return true
+            val words = t.split(' ').filter { it.isNotEmpty() }
+            return words.size <= MAX_ANSWER_WORDS && words.any { it in Thanks } && words.all { it in Thanks || it in ThanksFillers || it in NoFillers }
+        }
+
         private const val MAX_ANSWER_WORDS = 5
+
+        private val Thanks = setOf("thanks", "thank", "thx", "grazie", "merci", "cheers") +
+            ar("شكرا", "متشكر", "متشكرة", "مرسي", "ميرسي", "تسلم", "تسلمي", "تسلمى").map(::fold)
+        private val ThanksFillers = setOf("you", "ok", "okay", "very", "much", "so", "a", "lot", "mille", "tante", "va", "bene", "perfect",
+            "perfetto", "great", "good", "fine") + ar("طيب", "تمام", "ماشي", "اوكي", "يا", "كتير", "اوي", "جزيلا", "خلاص", "بس", "كده", "حبيبي", "حبيبتي").map(::fold)
+        private val EndPhrases = (
+            setOf("that s all", "that s it", "nothing else", "basta cosi", "niente altro", "nient altro", "e basta", "a posto cosi") +
+                ar("بس كده", "كده تمام", "مش عايز حاجة تانية", "مش عايزة حاجة تانية", "مفيش حاجة تانية", "خلاص كده")
+            ).map(::fold).toSet()
 
         /** A word ([fold]ed) said alone or with others like it: a refusal. */
         private val NoFillers = setOf("no", "nope", "cancel", "annulla") + ar("لا", "لأ", "لاء", "كنسل", "الغي").map(::fold)
@@ -428,7 +510,11 @@ class CommandParser(private val contacts: List<String>) {
         private val PoliteAfter = ar("لو سمحتي", "لو سمحت", "من فضلك", "please")
 
         private val CallWords = listOf("chiama", "telefona a", "telefona", "fai una chiamata a", "call", "phone", "dial") +
-            ar("اتصل ب", "اتصل على", "اتصل", "كلملي", "كلم", "رن على", "رنلي على", "اتصال ب", "اتصال", "اطلب")
+            // "كول": the English "call" as the Arabic recognizer writes it; "اتصلي", "كلمي": said to a female assistant
+            ar("اتصل ب", "اتصل على", "اتصل", "اتصلي ب", "اتصلي على", "اتصلي", "كلملي", "كلمي", "كلم", "رن على", "رنلي على",
+                "رني على", "اتصال ب", "اتصال", "اطلب", "كول", "كال")
+        /** After the name, not part of it ("call Mario now"). */
+        private val CallTail = setOf("now", "please", "adesso", "subito") + ar("دلوقتي", "حالا", "بسرعة")
         private val PlayWords = listOf("metti", "riproduci", "ascolta", "fammi sentire", "play", "put on", "listen to") +
             ar("شغل لي", "شغللي", "شغلنا", "شغل", "شغلي", "سمعني", "سمعنا", "عايز اسمع", "عاوز اسمع", "اسمع")
         private val OpenWords = listOf("apri", "vai a", "vai su", "vai alla", "vai al", "passa a", "passa alla", "passa al", "mostra", "open", "go to", "show") +
@@ -567,6 +653,9 @@ class CommandParser(private val contacts: List<String>) {
         private val WarmerAlone = ar("warmer", "it s cold") + ar("دفيها", "دفي العربية", "انا بردان", "بردان")
         private val CoolerAlone = ar("cooler", "it s hot") + ar("بردها", "برد العربية", "ساقع العربية", "انا حران", "حران", "الجو حر")
         private val Articles = setOf("il", "lo", "la", "i", "gli", "le", "the")
+        /** Inside a word: "القرآن", "للقرآن", "alquran". */
+        private val QuranRoots = (ar("قرآن") + listOf("quran", "koran", "corano")).map(::fold)
+        private val RadioRoots = (ar("إذاعة", "راديو") + listOf("radio", "station", "stazione")).map(::fold)
         private val NotPlaces = setOf("avanti", "indietro", "back", "forward", "on", "ahead", "home screen") +
             ar("قدام", "ورا", "لورا")
         private val Sections = mapOf(
@@ -576,6 +665,7 @@ class CommandParser(private val contacts: List<String>) {
             setOf("mappa", "la mappa", "mappe", "map", "maps") + ar("الخريطة", "الخرائط", "الخرايط") to Section.MAP,
             setOf("telefono", "il telefono", "rubrica", "phone", "contacts") + ar("التليفون", "الهاتف", "الموبايل", "جهات الاتصال", "الأسماء", "الأرقام") to Section.PHONE,
             setOf("veicolo", "il veicolo", "auto", "macchina", "la macchina", "vehicle", "car") + ar("العربية", "السيارة") to Section.VEHICLE,
+            setOf("la mia auto", "la mia macchina", "my car") + ar("عربيتي", "سيارتي") to Section.MY_CAR,
             setOf("notifiche", "le notifiche", "notifications") + ar("الإشعارات") to Section.NOTIFICATIONS,
             setOf("impostazioni", "le impostazioni", "settings") + ar("الإعدادات") to Section.SETTINGS,
         )

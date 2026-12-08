@@ -1,6 +1,7 @@
 package com.simoneluconi.betterauto.ui.vehicle
 
 import com.simoneluconi.betterauto.ui.LazyColumnWithBar
+import com.simoneluconi.betterauto.carcare.CarCareChips
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -126,6 +127,8 @@ fun VehicleScreen(modifier: Modifier = Modifier) {
         } else if (snapshot.info.name == null && !snapshot.connected && !snapshot.hasData) {
             PanelMessage(stringResource(R.string.vehicle_not_connected))
         } else {
+            // A tyre low or a service due, above the car
+            CarCareChips(Modifier.fillMaxWidth())
             VehicleOverview(snapshot, onAllData = { VehicleScreenState.showAllData.value = true }, modifier = Modifier.weight(1f).fillMaxWidth())
         }
     }

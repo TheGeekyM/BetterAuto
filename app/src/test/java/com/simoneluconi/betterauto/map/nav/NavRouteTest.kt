@@ -7,6 +7,29 @@ import org.junit.Test
 
 class NavRouteTest {
     @Test
+    fun forksRampsAndMergesKeepTheirOwnArrows() {
+        // Bear: a slight turn
+        assertEquals(ManeuverKind.SLIGHT_RIGHT, NavRoute.kindOf(9))
+        assertEquals(ManeuverKind.SLIGHT_LEFT, NavRoute.kindOf(16))
+        // ramp_right, exit_right / ramp_left, exit_left: down the ramp
+        assertEquals(ManeuverKind.RAMP_RIGHT, NavRoute.kindOf(18))
+        assertEquals(ManeuverKind.RAMP_RIGHT, NavRoute.kindOf(20))
+        assertEquals(ManeuverKind.RAMP_LEFT, NavRoute.kindOf(19))
+        // stay_right / stay_left / stay_straight, ramp_straight: the road goes on
+        assertEquals(ManeuverKind.KEEP_RIGHT, NavRoute.kindOf(23))
+        assertEquals(ManeuverKind.KEEP_LEFT, NavRoute.kindOf(24))
+        assertEquals(ManeuverKind.KEEP_STRAIGHT, NavRoute.kindOf(22))
+        assertEquals(ManeuverKind.KEEP_STRAIGHT, NavRoute.kindOf(17))
+        // merge, merge_right, merge_left
+        assertEquals(ManeuverKind.MERGE, NavRoute.kindOf(25))
+        assertEquals(ManeuverKind.MERGE, NavRoute.kindOf(37))
+        assertEquals(ManeuverKind.MERGE, NavRoute.kindOf(38))
+        // Start, continue, becomes: straight on
+        assertEquals(ManeuverKind.STRAIGHT, NavRoute.kindOf(1))
+        assertEquals(ManeuverKind.STRAIGHT, NavRoute.kindOf(7))
+    }
+
+    @Test
     fun decodesAPolylineWithSixDecimals() {
         // The format's own example (5 decimals: 38.5,-120.2 ...), read with 6: the same digits a tenth as big
         val points = NavRoute.decodePolyline6("_p~iF~ps|U_ulLnnqC_mqNvxq`@")
@@ -16,7 +39,7 @@ class NavRouteTest {
     @Test
     fun maneuverArrows() {
         assertEquals(ManeuverKind.RIGHT, NavRoute.kindOf(10))
-        assertEquals(ManeuverKind.SLIGHT_LEFT, NavRoute.kindOf(21))
+        assertEquals(ManeuverKind.RAMP_LEFT, NavRoute.kindOf(21))
         assertEquals(ManeuverKind.ROUNDABOUT, NavRoute.kindOf(26))
         assertEquals(ManeuverKind.ARRIVE, NavRoute.kindOf(4))
         assertEquals(ManeuverKind.STRAIGHT, NavRoute.kindOf(8))

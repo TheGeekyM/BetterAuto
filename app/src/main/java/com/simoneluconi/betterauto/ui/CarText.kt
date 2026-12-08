@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import com.simoneluconi.betterauto.ui.theme.CarText
@@ -24,6 +25,8 @@ fun CarLabel(
     textAlign: TextAlign = TextAlign.Unspecified,
     /** Smaller text rather than an ellipsis when it does not fit, down to half the size. */
     shrinkToFit: Boolean = false,
+    /** Unspecified: from the first strong letter (an Arabic sentence that starts with a Latin name would read LTR). */
+    textDirection: TextDirection = TextDirection.Unspecified,
 ) {
     BasicText(
         text = text,
@@ -35,6 +38,7 @@ fun CarLabel(
             lineHeight = lineHeight,
             fontFeatureSettings = if (tabularNumbers) "tnum" else null,
             textAlign = textAlign,
+            textDirection = textDirection,
         ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,

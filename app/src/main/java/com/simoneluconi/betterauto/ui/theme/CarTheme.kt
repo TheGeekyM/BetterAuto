@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.ui.theme
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -12,6 +13,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
@@ -73,29 +75,36 @@ val NightColors = CarColors(
     focus = Gold,
     accent = Gold,
     onAccent = GoldInk,
-    // A little lighter than the screen's own bg, roads well above it: on a dimmed car display at night the first
-    // palette was nearly black, the road hard to tell from the land (a road test)
+    // Dark glass: deep navy graphite, a little lighter than the screen's own bg, roads well above it (on a dimmed car
+    // display at night a nearly black palette hid the road in the land, a road test). The bigger the road, the more
+    // of the baby blue it takes, muted, so the route (the full baby blue, glowing) still stands apart
     map = MapColors(
-        land = Color(0xFF171B22),
-        landuse = Color(0xFF1A1F26),
-        park = Color(0xFF17211D),
-        water = Color(0xFF11253B),
-        building = Color(0xFF232933),
-        rail = Color(0xFF363D49),
-        roadMinor = Color(0xFF3B4452),
+        land = Color(0xFF111821),
+        landuse = Color(0xFF141C26),
+        park = Color(0xFF122120),
+        water = Color(0xFF0C2236),
+        building = Color(0xFF1B2430),
+        buildingExtrusion = Color(0xFF253241),
+        rail = Color(0xFF2E3946),
+        roadMinor = Color(0xFF2D3846),
         // Casings the color of the land: at night roads stand out by their own shade
-        roadMinorCasing = Color(0xFF171B22),
-        roadMajor = Color(0xFF4C5566),
-        roadMajorCasing = Color(0xFF171B22),
-        motorway = Color(0xFF657186),
-        motorwayCasing = Color(0xFF171B22),
-        boundary = Color(0xFF555E6D),
-        labelRoad = Color(0xFFB4BCC8),
-        labelPlace = Color(0xFFF3F5F8),
-        labelMinor = Color(0xFF8A94A3),
-        labelMotorway = Color(0xFFF3F5F8),
-        halo = Color(0xFF171B22),
-        route = Color(0xFF5EA8FF),
+        roadMinorCasing = Color(0xFF111821),
+        roadMajor = Color(0xFF3B4A5C),
+        roadMajorCasing = Color(0xFF111821),
+        motorway = Color(0xFF4F6A84),
+        motorwayCasing = Color(0xFF1F3347),
+        boundary = Color(0xFF4F5B6C),
+        labelRoad = Color(0xFFC9D3DE),
+        labelPlace = Color(0xFFF3F7FA),
+        labelMinor = Color(0xFF8E9AAA),
+        labelMotorway = Color(0xFFEAF6FD),
+        halo = Color(0xFF111821),
+        route = Gold,
+        routeCasing = Color(0xFF2B6F93),
+        routeGlow = Gold,
+        routeDone = Color(0xFF3D4A5A),
+        shield = Color(0xFF1E3346),
+        shieldEdge = Color(0xFF5F9DBF),
         puck = Color(0xFFA9B1BE),
     ),
 )
@@ -117,26 +126,34 @@ val DayColors = CarColors(
     focus = Color(0xFF3A9AD9),
     accent = Color(0xFF3A9AD9),
     onAccent = GoldInk,
+    // Clean and light, like the white glass over it: white roads on a pale grey, soft water and parks, the motorways
+    // a pale warm tone (a blue one would be taken for the route)
     map = MapColors(
-        land = Color(0xFFEEF1F4),
-        landuse = Color(0xFFE8EBEF),
-        park = Color(0xFFDCEAD9),
-        water = Color(0xFFBFD5EA),
-        building = Color(0xFFDFE3E9),
-        rail = Color(0xFFC9CFD8),
+        land = Color(0xFFF2F4F7),
+        landuse = Color(0xFFEBEEF2),
+        park = Color(0xFFDDEEDF),
+        water = Color(0xFFC4DCF0),
+        building = Color(0xFFE2E6EC),
+        buildingExtrusion = Color(0xFFE9ECF1),
+        rail = Color(0xFFCBD1DA),
         roadMinor = Color(0xFFFFFFFF),
-        roadMinorCasing = Color(0xFFD8DDE4),
+        roadMinorCasing = Color(0xFFD9DEE5),
         roadMajor = Color(0xFFFFFFFF),
-        roadMajorCasing = Color(0xFFC5CDD7),
-        motorway = Color(0xFFF9D99B),
-        motorwayCasing = Color(0xFFE0B868),
+        roadMajorCasing = Color(0xFFC6CFDA),
+        motorway = Color(0xFFFCE6B6),
+        motorwayCasing = Color(0xFFE3C07C),
         boundary = Color(0xFF9AA3AF),
-        labelRoad = Color(0xFF4A5462),
+        labelRoad = Color(0xFF3E4957),
         labelPlace = Color(0xFF0F1318),
         labelMinor = Color(0xFF6B7584),
-        labelMotorway = Color(0xFF5A3E06),
+        labelMotorway = Color(0xFF14161B),
         halo = Color(0xFFFFFFFF),
-        route = Color(0xFF0B63CE),
+        route = Color(0xFF3A9AD9),
+        routeCasing = Color(0xFF1F6FA6),
+        routeGlow = Color(0xFF3A9AD9),
+        routeDone = Color(0xFFADB6C2),
+        shield = Color(0xFFFFFFFF),
+        shieldEdge = Color(0xFF9AA6B4),
         puck = Color(0xFF4A5462),
     ),
 )
@@ -149,6 +166,28 @@ fun Modifier.glass(shape: Shape, fill: (CarColors) -> Color = { it.surface }): M
     val colors = LocalCarColors.current
     background(fill(colors), shape).border(1.dp, colors.glassEdge, shape)
 }
+
+/**
+ * A media key (play, pause, previous, next) as clear glass: what is behind shows through, under a sheen that fades
+ * down from the top and a rim lit from above; [tint] (the accent for play) colours the glass lightly. No shadow:
+ * under clear glass it would show through as a dark blot. Not clipped, like [glass]: put it after `carClickable`.
+ * The sheen and the rim are light falling on the glass, white by day and by night alike; the icon on it takes `text`.
+ */
+fun Modifier.glassKey(shape: Shape, tint: Color? = null): Modifier = composed {
+    val colors = LocalCarColors.current
+    val tinted = if (tint != null) background(tint.copy(alpha = KEY_TINT_ALPHA), shape) else this
+    tinted
+        .background(KeySheen, shape)
+        .border(1.dp, Brush.verticalGradient(listOf(KeyRimLight, colors.glassEdge)), shape)
+}
+
+private const val KEY_TINT_ALPHA = 0.28f
+private val KeySheen = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = 0.22f),
+    0.5f to Color.White.copy(alpha = 0.04f),
+    1f to Color.Transparent,
+)
+private val KeyRimLight = Color.White.copy(alpha = 0.55f)
 
 /** A road sign on the map (the speed limit): the same by day and by night, like the real ones. */
 val SignRed = Color(0xFFD7262E)
@@ -173,6 +212,8 @@ data class MapColors(
     val park: Color,
     val water: Color,
     val building: Color,
+    /** The buildings standing up (3D, from zoom 15): their shade comes from the light, this is their color. */
+    val buildingExtrusion: Color,
     val rail: Color,
     val roadMinor: Color,
     val roadMinorCasing: Color,
@@ -186,15 +227,24 @@ data class MapColors(
     val labelMinor: Color,
     val labelMotorway: Color,
     val halo: Color,
-    /** The route line and the maneuver arrow: drawn by code, not in the style file. */
+    /**
+     * The route line and the maneuver arrow: drawn by code, not in the style file. The driver's baby blue, glowing
+     * ([routeGlow], soft and wide under it), edged in [routeCasing]; the part already driven in [routeDone].
+     */
     val route: Color,
+    val routeCasing: Color,
+    val routeGlow: Color,
+    val routeDone: Color,
+    /** The road-number shield (drawn by code): its fill and edge; the number in [labelMotorway]. */
+    val shield: Color,
+    val shieldEdge: Color,
     /** The car on the map, standing out on the route. */
     val puck: Color,
 ) {
     /** The colors by their placeholder names. */
     fun byName(): Map<String, Color> = mapOf(
         "land" to land, "landuse" to landuse, "park" to park, "water" to water, "building" to building,
-        "rail" to rail, "roadMinor" to roadMinor, "roadMinorCasing" to roadMinorCasing, "roadMajor" to roadMajor,
+        "buildingExtrusion" to buildingExtrusion, "rail" to rail, "roadMinor" to roadMinor, "roadMinorCasing" to roadMinorCasing, "roadMajor" to roadMajor,
         "roadMajorCasing" to roadMajorCasing, "motorway" to motorway, "motorwayCasing" to motorwayCasing,
         "boundary" to boundary, "labelRoad" to labelRoad, "labelPlace" to labelPlace, "labelMinor" to labelMinor,
         "labelMotorway" to labelMotorway, "halo" to halo,
@@ -207,6 +257,7 @@ data class MapColors(
             park = lerp(a.park, b.park, t),
             water = lerp(a.water, b.water, t),
             building = lerp(a.building, b.building, t),
+            buildingExtrusion = lerp(a.buildingExtrusion, b.buildingExtrusion, t),
             rail = lerp(a.rail, b.rail, t),
             roadMinor = lerp(a.roadMinor, b.roadMinor, t),
             roadMinorCasing = lerp(a.roadMinorCasing, b.roadMinorCasing, t),
@@ -221,6 +272,11 @@ data class MapColors(
             labelMotorway = lerp(a.labelMotorway, b.labelMotorway, t),
             halo = lerp(a.halo, b.halo, t),
             route = lerp(a.route, b.route, t),
+            routeCasing = lerp(a.routeCasing, b.routeCasing, t),
+            routeGlow = lerp(a.routeGlow, b.routeGlow, t),
+            routeDone = lerp(a.routeDone, b.routeDone, t),
+            shield = lerp(a.shield, b.shield, t),
+            shieldEdge = lerp(a.shieldEdge, b.shieldEdge, t),
             puck = lerp(a.puck, b.puck, t),
         )
     }
@@ -243,22 +299,46 @@ val CarText = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, 
 
 private const val THEME_FADE_MS = 1400
 
+/** The ambient accent's glide to its next colour: once, every few minutes at most. */
+private const val AMBIENT_FADE_MS = 2000
+
+/**
+ * The ambient look as it is now, not mid-glide: for what is drawn as a picture once per colour (the car's arrow on
+ * the map), the Backdrop's Ramadan motif and the iftar countdown. Tracked: only those readers recompose.
+ */
+val LocalAmbient = compositionLocalOf { AmbientLook.Off }
+
+/** The day's or the night's palette with the ambient accent settled (no fade): for pictures drawn once per colour. */
+fun AmbientLook.settled(night: Boolean): CarColors {
+    val base = if (night) NightColors else DayColors
+    val accent = accent?.let { Color(if (night) it.night else it.day) } ?: return base
+    return base.copy(accent = accent, focus = accent)
+}
+
 /**
  * Day/night palette (the map's too) with a slow fade instead of a flash. Surfaces fade over the whole duration while
  * text flips quickly around the point where the background crosses mid-luminance, so text never fades into it.
+ * [ambient]: the accent (and focus) of the "Ambient theme" setting, in its day and night variants, gliding to a new
+ * colour over [AMBIENT_FADE_MS]; during Ramadan the page tinted toward teal. The route on the map stays blue.
  */
 @Composable
-fun CarTheme(night: Boolean, content: @Composable () -> Unit) {
+fun CarTheme(night: Boolean, ambient: AmbientLook = AmbientLook.Off, content: @Composable () -> Unit) {
     val progress by animateFloatAsState(
         targetValue = if (night) 1f else 0f,
         animationSpec = tween(THEME_FADE_MS, easing = FastOutSlowInEasing),
         label = "theme",
     )
     val textProgress = smoothStep((progress - TEXT_FLIP_START) / (TEXT_FLIP_END - TEXT_FLIP_START))
-    val day = DayColors
-    val dark = NightColors
+    val ambientFade = tween<Color>(AMBIENT_FADE_MS, easing = FastOutSlowInEasing)
+    val dayAccent by animateColorAsState(ambient.accent?.let { Color(it.day) } ?: DayColors.accent, ambientFade, label = "ambientDay")
+    val nightAccent by animateColorAsState(ambient.accent?.let { Color(it.night) } ?: NightColors.accent, ambientFade, label = "ambientNight")
+    val dayBg by animateColorAsState(if (ambient.ramadan) Color(RamadanTint.PAGE_DAY) else DayColors.bg, ambientFade, label = "ambientDayBg")
+    val nightBg by animateColorAsState(if (ambient.ramadan) Color(RamadanTint.PAGE_NIGHT) else NightColors.bg, ambientFade, label = "ambientNightBg")
+    val day = DayColors.copy(bg = dayBg, accent = dayAccent, focus = dayAccent)
+    val dark = NightColors.copy(bg = nightBg, accent = nightAccent, focus = nightAccent)
 
     CompositionLocalProvider(
+        LocalAmbient provides ambient,
         LocalCarColors provides CarColors(
             bg = lerp(day.bg, dark.bg, progress),
             surface = lerp(day.surface, dark.surface, progress),
@@ -279,6 +359,9 @@ fun CarTheme(night: Boolean, content: @Composable () -> Unit) {
                 labelMotorway = lerp(day.map.labelMotorway, dark.map.labelMotorway, textProgress),
                 halo = lerp(day.map.halo, dark.map.halo, textProgress),
                 puck = lerp(day.map.puck, dark.map.puck, textProgress),
+                // The shield is drawn as a picture: flipped with its number, redrawn a few times rather than every frame
+                shield = lerp(day.map.shield, dark.map.shield, textProgress),
+                shieldEdge = lerp(day.map.shieldEdge, dark.map.shieldEdge, textProgress),
             ),
         ),
         content = content,

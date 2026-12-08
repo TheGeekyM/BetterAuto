@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.simoneluconi.betterauto.map.roads.LimitGuess
 import com.simoneluconi.betterauto.map.roads.RoadInfo
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
@@ -31,7 +32,9 @@ fun MapWidget(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val zoom by settings.mapZoom.collectAsStateWithLifecycle()
     val autoZoom by settings.mapAutoZoom.collectAsStateWithLifecycle()
     val showLimit by settings.showSpeedLimit.collectAsStateWithLifecycle()
-    val limit = RoadInfo.state.collectAsStateWithLifecycle().value?.limit
+    val unknownLimit by settings.unknownLimit.collectAsStateWithLifecycle()
+    val fixedLimit by settings.fixedLimit.collectAsStateWithLifecycle()
+    val limit = LimitGuess.limit(RoadInfo.state.collectAsStateWithLifecycle().value, unknownLimit, fixedLimit.kmh)
     // A step farther than the Map section: the widget is smaller
     val state = remember { CarMapState(zoom.level - 1, tilt = WIDGET_TILT) }
     LaunchedEffect(zoom) { state.setDefaultZoom(zoom.level - 1) }

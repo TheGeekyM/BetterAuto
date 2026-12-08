@@ -16,6 +16,7 @@ val RailItem.icon: ImageVector
         RailItem.PHONE -> CarIcons.Phone
         RailItem.VEHICLE -> CarIcons.Car
         RailItem.NOTIFICATIONS -> CarIcons.Bell
+        RailItem.MY_CAR -> CarIcons.Gauge
     }
 
 @get:StringRes
@@ -28,6 +29,7 @@ val RailItem.label: Int
         RailItem.PHONE -> R.string.nav_phone
         RailItem.VEHICLE -> R.string.nav_vehicle
         RailItem.NOTIFICATIONS -> R.string.nav_notifications
+        RailItem.MY_CAR -> R.string.nav_my_car
     }
 
 @get:StringRes

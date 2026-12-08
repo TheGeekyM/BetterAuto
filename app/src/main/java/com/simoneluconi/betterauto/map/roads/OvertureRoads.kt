@@ -17,6 +17,15 @@ object OvertureRoads {
     /** The roads in one tile ([z]/[x]/[y]) as decoded from [tile]. */
     fun parse(tile: ByteArray, z: Int, x: Int, y: Int): List<RoadSegment> {
         val layer = VectorTile.layer(tile, "segment") ?: return emptyList()
+        // Where the roads meet: the connector layer's points, by id (one object per junction, shared by its roads)
+        val junctions = HashMap<String, Junction>()
+        VectorTile.layer(tile, "connector")?.let { c ->
+            for (f in c.features) {
+                val id = f.attributes["id"] as? String ?: continue
+                val p = f.point ?: continue
+                junctions[id] = Junction(id, tileLat(z, y + p[1].toDouble() / c.extent), tileLon(z, x + p[0].toDouble() / c.extent))
+            }
+        }
         val out = ArrayList<RoadSegment>()
         for (f in layer.features) {
             val a = f.attributes
@@ -28,6 +37,11 @@ object OvertureRoads {
             val refs = (a["routes"] as? String)?.let(::routeRefs).orEmpty()
             val limits = (a["speed_limits"] as? String)?.let(::limitRules).orEmpty()
             val names = (a["names"] as? String)?.let(::nameRules).orEmpty()
+            val connectors = (a["connectors"] as? String)?.let(::connectors).orEmpty()
+            val levels = (a["level_rules"] as? String)?.let(::levelRules).orEmpty()
+            val flags = (a["road_flags"] as? String)?.let(::flagRules).orEmpty()
+            val subclass = (a["subclass"] as? String)?.takeIf { it.isNotBlank() }
+            val oneWay = (a["access_restrictions"] as? String)?.let(::oneWay)
             for (line in f.lines) {
                 // Cut at the tile's edge (the tile keeps a margin beyond it): not the whole road
                 val partial = f.lines.size > 1 || line.indices.step(2).any { i ->
@@ -38,7 +52,11 @@ object OvertureRoads {
                     points[i] = tileLat(z, y + line[i + 1].toDouble() / layer.extent)
                     points[i + 1] = tileLon(z, x + line[i].toDouble() / layer.extent)
                 }
-                out += RoadSegment(id, name, refs, roadClass, points, limits, partial, names)
+                // A junction the tile has no point for: placed along the road, where that can be known
+                val joins = connectors.mapNotNull { (cid, at) ->
+                    junctions[cid] ?: if (partial) null else alongLine(points, at)?.let { (la, lo) -> Junction(cid, la, lo) }
+                }
+                out += RoadSegment(id, name, refs, roadClass, points, limits, partial, names, joins, levels, flags, subclass, oneWay)
             }
         }
         return out
@@ -94,6 +112,79 @@ object OvertureRoads {
             NameRule(r.optString("value").takeIf { it.isNotBlank() } ?: return@mapNotNull null, from, to)
         }
     }.getOrDefault(emptyList())
+
+    /** `[{"connector_id":"…","at":0.0},…]`: the junctions along the road and where (fraction of its length). */
+    internal fun connectors(json: String): List<Pair<String, Double>> = runCatching {
+        val list = JSONArray(json)
+        (0 until list.length()).mapNotNull { i ->
+            val c = list.optJSONObject(i) ?: return@mapNotNull null
+            val id = c.optString("connector_id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            id to c.optDouble("at", 0.0)
+        }
+    }.getOrDefault(emptyList())
+
+    /** `[{"value":1,"between":[0.0,0.59]}]`: how high parts of the road run. */
+    internal fun levelRules(json: String): List<LevelRule> = runCatching {
+        val list = JSONArray(json)
+        (0 until list.length()).mapNotNull { i ->
+            val r = list.optJSONObject(i) ?: return@mapNotNull null
+            if (!r.has("value")) return@mapNotNull null
+            val (from, to) = between(r)
+            LevelRule(r.optInt("value"), from, to)
+        }
+    }.getOrDefault(emptyList())
+
+    /** `[{"values":["is_bridge","is_link"],"between":[0.0,0.59]}]`. */
+    internal fun flagRules(json: String): List<FlagRule> = runCatching {
+        val list = JSONArray(json)
+        (0 until list.length()).mapNotNull { i ->
+            val r = list.optJSONObject(i) ?: return@mapNotNull null
+            val values = r.optJSONArray("values") ?: return@mapNotNull null
+            val set = (0 until values.length()).mapNotNull { values.optString(it).takeIf { v -> v.isNotBlank() } }.toSet()
+            if (set.isEmpty()) return@mapNotNull null
+            val (from, to) = between(r)
+            FlagRule(set, from, to)
+        }
+    }.getOrDefault(emptyList())
+
+    /**
+     * The one way a road may be driven, from its access rules: denied all along one heading (for every vehicle, at
+     * every time) is a one-way road the other way. Anything less certain: null.
+     */
+    internal fun oneWay(json: String): TravelDirection? = runCatching {
+        val list = JSONArray(json)
+        var denied: String? = null
+        for (i in 0 until list.length()) {
+            val r = list.optJSONObject(i) ?: continue
+            if (r.optString("access_type") != "denied" || r.has("between")) continue
+            val w = r.optJSONObject("when") ?: continue
+            if (w.keys().asSequence().any { it != "heading" }) continue
+            denied = w.optString("heading")
+        }
+        when (denied) {
+            "backward" -> TravelDirection.FORWARD
+            "forward" -> TravelDirection.BACKWARD
+            else -> null
+        }
+    }.getOrNull()
+
+    /** The point at [fraction] of a line's length (latitude, longitude pairs). */
+    private fun alongLine(points: DoubleArray, fraction: Double): Pair<Double, Double>? {
+        val n = points.size / 2
+        if (n < 2) return null
+        var total = 0.0
+        for (i in 0 until n - 1) total += RoadSegment.metresBetween(points[2 * i], points[2 * i + 1], points[2 * i + 2], points[2 * i + 3])
+        var left = fraction.coerceIn(0.0, 1.0) * total
+        for (i in 0 until n - 1) {
+            val len = RoadSegment.metresBetween(points[2 * i], points[2 * i + 1], points[2 * i + 2], points[2 * i + 3])
+            if (len > 0 && left <= len) {
+                val t = left / len
+                return (points[2 * i] + (points[2 * i + 2] - points[2 * i]) * t) to (points[2 * i + 1] + (points[2 * i + 3] - points[2 * i + 1]) * t)
+            }
+            left -= len
+        }
+        return points[2 * n - 2] to points[2 * n - 1]
+    }
 
     private fun between(r: JSONObject): Pair<Double, Double> {
         val b = r.optJSONArray("between") ?: return 0.0 to 1.0

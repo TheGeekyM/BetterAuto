@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -20,6 +21,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -47,36 +51,56 @@ import com.simoneluconi.betterauto.ui.vehicle.rememberUnits
 
 /**
  * The speed limit as the road sign shows it: a white disc in a red ring, the number in the driver's units. It pulses
- * gently while the car is over it ([DrivingAssist.speeding]).
+ * gently while the car is over it ([DrivingAssist.speeding], or [over] when the caller knows better: the map's
+ * speed panel, which also works without the assistant's session). A guessed limit ([SpeedLimit.guessed]) has a dashed
+ * ring and a "~" over its number, so it is never taken for the road's sign.
  */
 @Composable
-fun SpeedLimitSign(limit: SpeedLimit, size: Dp, modifier: Modifier = Modifier) {
+fun SpeedLimitSign(limit: SpeedLimit, size: Dp, modifier: Modifier = Modifier, over: Boolean? = null) {
     val units = rememberUnits()
     val value = limit.shown(inMph = units.imperial)
     val speeding by DrivingAssist.speeding.collectAsStateWithLifecycle()
-    val pulse = if (speeding) {
+    val pulse = if (over ?: speeding) {
         rememberInfiniteTransition(label = "limit").animateFloat(
             1f, 1.12f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "limit pulse",
         ).value
     } else 1f
-    Box(
-        modifier
-            .size(size)
-            .graphicsLayer { scaleX = pulse; scaleY = pulse }
-            .shadow(6.dp, CircleShape)
-            .background(SignWhite, CircleShape)
-            .border(size * RING, SignRed, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        CarLabel(
-            value.toString(),
-            // Three digits take a little less, as on the real signs
-            (size.value * if (value >= 100) 0.34f else 0.42f).sp,
-            SignInk,
-            weight = FontWeight.ExtraBold,
-            tabularNumbers = true,
-            shrinkToFit = true,
-        )
+    // A guess looks like the real sign (it reads as a limit at a glance), its ring a little lighter, with a small
+    // "≈" badge at its corner in the accent: an estimate from the road type, not the official one
+    Box(modifier.size(size).graphicsLayer { scaleX = pulse; scaleY = pulse }) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .shadow(6.dp, CircleShape)
+                .background(SignWhite, CircleShape)
+                .border(size * (if (limit.guessed) RING * 0.8f else RING), if (limit.guessed) SignRed.copy(alpha = 0.8f) else SignRed, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            CarLabel(
+                value.toString(),
+                // Three digits take a little less, as on the real signs
+                (size.value * (if (value >= 100) 0.34f else 0.42f)).sp,
+                SignInk,
+                weight = FontWeight.ExtraBold,
+                tabularNumbers = true,
+                shrinkToFit = true,
+            )
+        }
+        if (limit.guessed) {
+            val colors = LocalCarColors.current
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = size * 0.06f, y = size * 0.04f)
+                    .size(size * 0.38f)
+                    .shadow(3.dp, CircleShape)
+                    .background(colors.accent, CircleShape)
+                    .border(2.dp, SignWhite, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                CarLabel("≈", (size.value * 0.24f).sp, colors.onAccent, weight = FontWeight.ExtraBold)
+            }
+        }
     }
 }
 

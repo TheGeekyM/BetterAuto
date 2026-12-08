@@ -1,33 +1,35 @@
 package com.simoneluconi.betterauto.ui.voice
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.foundation.layout.height
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -35,77 +37,73 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.R
+import com.simoneluconi.betterauto.game.TriviaGame
 import com.simoneluconi.betterauto.ui.CarIcon
 import com.simoneluconi.betterauto.ui.CarIcons
 import com.simoneluconi.betterauto.ui.CarLabel
 import com.simoneluconi.betterauto.ui.carClickable
 import com.simoneluconi.betterauto.ui.phone.CallGreen
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
+import com.simoneluconi.betterauto.ui.theme.NightColors
 import com.simoneluconi.betterauto.ui.theme.glass
 import com.simoneluconi.betterauto.voice.VoiceAssistant
 import com.simoneluconi.betterauto.voice.VoiceState
 
 /**
- * The voice panel at the bottom of the screen: a microphone that moves with the voice, the live
- * transcription word by word, then what was understood and done. While it waits for the driver
- * (listening, a choice, a call about to start) it takes the knob, and Cancel is always there.
+ * The voice panel at the bottom of the screen, only where the driver has buttons to press: the contacts to pick
+ * from, and the call about to start with its Cancel. It takes the knob meanwhile. Listening, thinking and the
+ * spoken reply have no panel: only the ring and the words ([VoiceScrim]).
  */
 @Composable
 fun VoiceOverlay(modifier: Modifier = Modifier) {
     val state by VoiceAssistant.state.collectAsStateWithLifecycle()
     // Kept while the panel slides away
     val shown = remember { Last() }
-    if (state !is VoiceState.Idle) shown.value = state
-    // Listening and the spoken reply show only the ring (VoiceScrim); the panel is for choices, calls and searches
-    val panel = state !is VoiceState.Idle && state !is VoiceState.Listening && state !is VoiceState.Done
+    if (state is VoiceState.Choosing || state is VoiceState.Calling) shown.value = state
     AnimatedVisibility(
-        visible = panel,
+        visible = state is VoiceState.Choosing || state is VoiceState.Calling,
         modifier = modifier,
         enter = slideInVertically { it } + fadeIn(),
         exit = slideOutVertically { it } + fadeOut(),
     ) {
         val current = shown.value ?: return@AnimatedVisibility
-        val colors = LocalCarColors.current
-        val pill = current is VoiceState.Listening
-        val shape = RoundedCornerShape(if (pill) 50 else 26)
+        val shape = RoundedCornerShape(26)
         Column(
             Modifier
-                .widthIn(min = if (pill) 380.dp else 480.dp, max = if (pill) 620.dp else 760.dp)
+                .widthIn(min = 480.dp, max = 760.dp)
                 .shadow(20.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-                // Floating glass like every pill; while listening its edge takes a little of the ring's light
                 .glass(shape) { it.glass }
-                .then(if (pill) Modifier.border(1.dp, VoiceRingEdge, shape) else Modifier)
                 .clip(shape)
-                .padding(horizontal = if (pill) 20.dp else 22.dp, vertical = if (pill) 10.dp else 16.dp),
+                .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when (current) {
-                is VoiceState.Listening -> Listening(current)
                 is VoiceState.Choosing -> Choosing(current)
                 is VoiceState.Calling -> Calling(current)
-                is VoiceState.Done -> Done(current)
-                is VoiceState.Searching -> Searching(current)
-                VoiceState.Idle -> Unit
+                else -> Unit
             }
         }
     }
@@ -114,72 +112,158 @@ fun VoiceOverlay(modifier: Modifier = Modifier) {
 /** The last state shown, for the exit animation; not a state itself, it never triggers recomposition. */
 private class Last { var value: VoiceState? = null }
 
-/** Behind the voice panel while it waits for the driver: the screen dims, and a tap anywhere else cancels. */
+/** The ring's phases: what the driver sees, and in which colour. */
+private enum class Phase { LISTENING, THINKING, SPEAKING }
+
+private fun phaseOf(state: VoiceState?): Phase? = when (state) {
+    is VoiceState.Listening -> Phase.LISTENING
+    is VoiceState.Searching -> Phase.THINKING
+    is VoiceState.Done -> Phase.SPEAKING
+    else -> null
+}
+
+/**
+ * Behind everything of the assistant's: while it listens, thinks or talks the screen goes dark and shows only the
+ * ring of light (blue listening, drifting between blue and green thinking, green talking) with the words under it:
+ * the driver's as they are heard, then the reply as it is said. Behind the panels ([VoiceOverlay]) only a light dim.
+ * A tap anywhere cancels, as Back does. [area] is where the ring and the words go: beside the app bar.
+ */
 @Composable
-fun VoiceScrim(modifier: Modifier = Modifier) {
+fun VoiceScrim(modifier: Modifier = Modifier, area: Modifier = Modifier) {
     val state by VoiceAssistant.state.collectAsStateWithLifecycle()
-    val waiting = state is VoiceState.Listening || state is VoiceState.Choosing || state is VoiceState.Calling ||
-        state is VoiceState.Searching || state is VoiceState.Done
-    val listening = state as? VoiceState.Listening
-    // Speaking = the reply on show (it lasts about as long as the reply is spoken)
-    // ponytail: Done's show time stands for the speech; follow CarVoice/ClipPlayer's real end if they drift apart
-    val speaking = state is VoiceState.Done
-    val talk by rememberInfiniteTransition(label = "talk").animateFloat(
-        0.25f, 0.75f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "talkLevel",
-    )
-    AnimatedVisibility(visible = waiting, modifier = modifier, enter = fadeIn(), exit = fadeOut()) {
+    // The trivia game keeps the stage between its lines, its question and choices where the words go
+    val board by TriviaGame.board.collectAsStateWithLifecycle()
+    val game = board != null
+    val context = LocalContext.current
+    // Kept while they fade away: the last state, and the last one with the ring
+    val shown = remember { Last() }
+    val ringShown = remember { Last() }
+    if (state !is VoiceState.Idle) shown.value = state
+    val phase = phaseOf(state)
+    if (phase != null) ringShown.value = state
+    val dim by animateFloatAsState(if (phase != null || game) 0.85f else 0.25f, tween(400), label = "voiceDim")
+    AnimatedVisibility(visible = state !is VoiceState.Idle || game, modifier = modifier, enter = fadeIn(), exit = fadeOut()) {
         Box(
             Modifier
                 .fillMaxSize()
-                // Darker while listening: the ring of light shows on it
-                .background(Color.Black.copy(alpha = if (listening != null || speaking) 0.85f else 0.25f))
-                .pointerInput(Unit) { detectTapGestures { VoiceAssistant.cancel() } }
+                // A scrim, the same in both themes: dark enough for the ring of light and light words
+                .background(Color.Black.copy(alpha = dim))
+                .pointerInput(Unit) {
+                    detectTapGestures {
+                        // A tap outside the choices ends the game too, before its question hears the cancel
+                        TriviaGame.stop(context, say = false)
+                        VoiceAssistant.cancel()
+                    }
+                }
         ) {
-            // Only the ring while listening and speaking: blue while it listens, green while it talks
-            AnimatedVisibility(listening != null || speaking, enter = fadeIn(), exit = fadeOut()) {
-                VoiceRing(
-                    if (speaking) talk else listening?.level ?: 0f,
-                    Modifier.fillMaxSize().padding(vertical = 8.dp),
-                    color = if (speaking) VoiceRingSpeaking else VoiceRingListening,
-                )
+            // The ring goes when a panel comes; when everything goes, it fades with the scrim
+            AnimatedVisibility(game || phase != null || state is VoiceState.Idle && phaseOf(shown.value) != null, enter = fadeIn(), exit = fadeOut()) {
+                Stage(if (phase != null || !game) ringShown.value else null, area, board)
             }
         }
     }
 }
 
+/**
+ * The ring, and under it a block kept for the words, so the ring does not move when they come and go. During the
+ * trivia game ([board]) the block is the game's, bigger, and the ring breathes between its lines ([state] null).
+ */
 @Composable
-private fun Listening(state: VoiceState.Listening) {
-    val colors = LocalCarColors.current
-    val cancel = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
-    // The ring above is the microphone: here only where it listens from, the words, and a small ×
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        CarIcon(if (state.carMicrophone) CarIcons.Car else CarIcons.Phone, colors.text2, Modifier.size(20.dp))
-        // Whether this command may go online (Gemini and Claude) or stays on the phone
-        val online by VoiceAssistant.online.collectAsState()
-        CarIcon(if (online) CarIcons.Cloud else CarIcons.CloudOff, colors.text2, Modifier.size(18.dp))
-        if (state.text.isBlank()) {
-            CarLabel(state.hint, 19.sp, colors.text2, maxLines = 1, modifier = Modifier.weight(1f))
-        } else {
-            CarLabel(state.text, 23.sp, colors.text, weight = FontWeight.Bold, maxLines = 2, lineHeight = 28.sp, modifier = Modifier.weight(1f))
+private fun Stage(state: VoiceState?, area: Modifier, board: TriviaGame.Board? = null) {
+    val phase = phaseOf(state) ?: if (board != null) Phase.THINKING else return
+    BoxWithConstraints(Modifier.fillMaxSize().then(area).padding(horizontal = 32.dp, vertical = 8.dp)) {
+        val words = if (board != null) maxHeight * 0.62f else min(maxHeight * 0.34f, 150.dp)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Ring(phase, (state as? VoiceState.Listening)?.level ?: 0f, Modifier.fillMaxWidth().weight(1f))
+            Box(Modifier.fillMaxWidth().height(words), contentAlignment = Alignment.TopCenter) {
+                if (board != null) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // What the players said, as it is heard
+                        val heard = (state as? VoiceState.Listening)?.text.orEmpty()
+                        CarLabel(tail(heard), 20.sp, NightColors.text2, weight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                        TriviaBoard(board)
+                    }
+                } else {
+                    Words(line(state))
+                }
+            }
         }
-        CloseButton(cancel)
     }
 }
 
-/** The listening pill's Cancel: a small round ×, under the knob like [CancelButton]. */
+/** The ring as it is in [phase]; [level] is the voice's while it listens. */
 @Composable
-private fun CloseButton(focus: FocusRequester) {
-    val colors = LocalCarColors.current
-    Box(
-        Modifier
-            .size(44.dp)
-            .focusRequester(focus)
-            .carClickable(CircleShape, stringResource(R.string.voice_call_cancel)) { VoiceAssistant.cancel() }
-            .glass(CircleShape) { it.surface2 },
-        contentAlignment = Alignment.Center,
-    ) {
-        CarIcon(CarIcons.Close, colors.text, Modifier.size(22.dp))
+private fun Ring(phase: Phase, level: Float, modifier: Modifier) {
+    val motion = rememberInfiniteTransition(label = "voiceRing")
+    // Talking: the ring swells as a voice does (the reply's own loudness is not followed)
+    val talk by motion.animateFloat(0.25f, 0.75f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "talk")
+    // Thinking: calm, a slow breath and the colour drifting from the listening blue to the talking green and back
+    val breath by motion.animateFloat(0.1f, 0.35f, infiniteRepeatable(tween(1_400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
+    val drift by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(2_600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "drift")
+    // One ring through every phase: its strands and dust go on, only the level and the colour change
+    VoiceRing(
+        when (phase) {
+            Phase.LISTENING -> level
+            Phase.THINKING -> breath
+            Phase.SPEAKING -> talk
+        },
+        modifier,
+        color = when (phase) {
+            Phase.LISTENING -> VoiceRingListening
+            Phase.THINKING -> lerp(VoiceRingListening, VoiceRingSpeaking, drift * 0.7f)
+            Phase.SPEAKING -> VoiceRingSpeaking
+        },
+    )
+}
+
+/** What is written under the ring: who says it decides the look; a new [role] fades in, new words of the same one just update. */
+private data class Line(val role: Int, val text: String, val dim: Boolean)
+
+private const val HEARD = 0
+private const val SEARCH = 1
+private const val THINK = 2
+private const val REPLY = 3
+private const val HINT = 4
+
+/** The driver's words (a long sentence by its end, the latest words), the place looked for, or the reply. */
+@Composable
+private fun line(state: VoiceState?): Line = when (state) {
+    is VoiceState.Listening -> if (state.text.isNotBlank()) Line(HEARD, tail(state.text), dim = false) else Line(HINT, state.hint, dim = true)
+    is VoiceState.Searching -> when {
+        state.message.isNotBlank() -> Line(SEARCH, state.message, dim = false)
+        state.heard.isNotBlank() -> Line(HEARD, tail(state.heard), dim = false)
+        else -> Line(THINK, stringResource(R.string.voice_thinking), dim = true)
+    }
+    is VoiceState.Done -> Line(REPLY, state.message, dim = false)
+    else -> Line(HINT, "", dim = true)
+}
+
+private fun tail(text: String) = if (text.length <= MAX_HEARD) text else "…" + text.takeLast(MAX_HEARD).substringAfter(' ')
+
+private const val MAX_HEARD = 120
+
+/** Centered, big and light (the scrim is dark in both themes), right to left when Arabic. */
+@Composable
+private fun Words(line: Line) {
+    AnimatedContent(
+        targetState = line,
+        contentKey = { it.role },
+        transitionSpec = { fadeIn(tween(300, delayMillis = 100)) togetherWith fadeOut(tween(200)) },
+        label = "voiceWords",
+    ) { shown ->
+        // By the script most of it is in: an Italian sentence quoting an Arabic name stays left to right
+        val arabic = shown.text.count { it in '\u0600'..'\u06FF' } > shown.text.count { it in 'A'..'Z' || it in 'a'..'z' || it in '\u00C0'..'\u024F' }
+        CarLabel(
+            shown.text,
+            if (shown.dim) 22.sp else 28.sp,
+            if (shown.dim) NightColors.text2 else NightColors.text,
+            Modifier.fillMaxWidth().widthIn(max = 900.dp),
+            weight = if (shown.dim) FontWeight.SemiBold else FontWeight.Bold,
+            maxLines = 3,
+            lineHeight = if (shown.dim) 30.sp else 36.sp,
+            textAlign = TextAlign.Center,
+            textDirection = if (arabic) TextDirection.Rtl else TextDirection.Content,
+        )
     }
 }
 
@@ -256,40 +340,5 @@ private fun Calling(state: VoiceState.Calling) {
             }
         }
         CancelButton(cancel)
-    }
-}
-
-/** Looking for the place that was said: what was heard, the search under way, and Cancel under the knob. */
-@Composable
-private fun Searching(state: VoiceState.Searching) {
-    val colors = LocalCarColors.current
-    val cancel = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Box(Modifier.size(64.dp).background(colors.surface2, CircleShape), contentAlignment = Alignment.Center) {
-            CarIcon(CarIcons.Search, colors.text, Modifier.size(30.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (state.heard.isNotBlank()) CarLabel("“${state.heard}”", 19.sp, colors.text2, maxLines = 1)
-            CarLabel(state.message, 28.sp, colors.text, weight = FontWeight.ExtraBold, maxLines = 2, lineHeight = 34.sp)
-        }
-        CancelButton(cancel)
-    }
-}
-
-@Composable
-private fun Done(state: VoiceState.Done) {
-    val colors = LocalCarColors.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Box(
-            Modifier.size(64.dp).background(if (state.understood) colors.accent else colors.surface2, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            CarIcon(if (state.understood) CarIcons.Check2 else CarIcons.Close, if (state.understood) colors.onAccent else colors.text2, Modifier.size(30.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (state.heard.isNotBlank() && state.understood) CarLabel("“${state.heard}”", 19.sp, colors.text2, maxLines = 1)
-            CarLabel(state.message, 28.sp, colors.text, weight = FontWeight.ExtraBold, maxLines = 3, lineHeight = 34.sp)
-        }
     }
 }

@@ -180,7 +180,43 @@ object NowPlaying {
     private val playerListener = object : Player.Listener {
         // One callback per batch of changes (state, metadata, queue, modes...)
         override fun onEvents(player: Player, events: Player.Events) = publish()
+
+        // Who started or stopped the music: a player that stops by itself needs the reason (Media3 players send it)
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            val why = when (reason) {
+                Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "a command"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "the phone's audio focus lost"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "the audio output went away"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "the player itself"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "the end of the track"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_SUPPRESSED_TOO_LONG -> "suppressed too long"
+                else -> "reason $reason"
+            }
+            val ours = SystemClock.elapsedRealtime() - ownCommandAt < OWN_COMMAND_MS
+            EventLog.log(
+                "Now playing: ${controller?.connectedToken?.packageName} ${if (playWhenReady) "plays" else "pauses"}, by $why" +
+                    (if (ours) " (ours: $ownCommandFrom)" else " (not ours)") +
+                    (if (carBluetoothMedia()) ", phone media also on Bluetooth" else "")
+            )
+        }
     }
+
+    // BetterAuto's own last play/pause, to tell it apart from the car's Bluetooth or the player's in the log
+    private var ownCommandAt = 0L
+    private var ownCommandFrom = ""
+    private const val OWN_COMMAND_MS = 1_500L
+
+    private fun noteOwnCommand(what: String) {
+        ownCommandAt = SystemClock.elapsedRealtime()
+        // The caller of play/pause/resume: the stack's frame after this file's own
+        ownCommandFrom = what + " from " + (Throwable().stackTrace.firstOrNull { it.fileName != "NowPlaying.kt" }
+            ?.let { "${it.fileName}:${it.lineNumber}" } ?: "?")
+    }
+
+    /** A Bluetooth media (A2DP) output is up: a car's own Bluetooth can then play and pause the phone's music. */
+    private fun carBluetoothMedia(): Boolean = ::appContext.isInitialized &&
+        appContext.getSystemService(AudioManager::class.java)?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            ?.any { it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP } == true
 
     private val controllerListener = object : MediaController.Listener {
         override fun onDisconnected(controller: MediaController) {
@@ -209,6 +245,7 @@ object NowPlaying {
 
     fun playPause() {
         val c = controller ?: return
+        noteOwnCommand(if (c.isPlaying) "pause" else "play")
         if (c.isPlaying) c.pause() else c.play()
     }
 
@@ -233,6 +270,7 @@ object NowPlaying {
         }
         val c = controller
         if (c != null) {
+            noteOwnCommand("pause")
             c.pause()
             return
         }
@@ -256,7 +294,10 @@ object NowPlaying {
         }
         val c = controller
         if (c != null) {
-            if (!c.isPlaying) c.play()
+            if (!c.isPlaying) {
+                noteOwnCommand("play")
+                c.play()
+            }
             return
         }
         resumeAskedAt = SystemClock.elapsedRealtime()
@@ -281,6 +322,7 @@ object NowPlaying {
         val c = controller ?: return
         if (!c.isPlaying && !c.playWhenReady) return
         EventLog.log("Now playing: the radio tunes in, ${c.connectedToken?.packageName} paused")
+        noteOwnCommand("pause for the radio")
         c.pause()
     }
 

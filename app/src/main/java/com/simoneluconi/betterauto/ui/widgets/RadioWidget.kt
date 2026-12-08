@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,6 +61,7 @@ import com.simoneluconi.betterauto.ui.launcher.carZone
 import com.simoneluconi.betterauto.ui.launcher.contentFocus
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.ui.theme.glass
+import com.simoneluconi.betterauto.ui.theme.glassKey
 import com.simoneluconi.betterauto.ui.vehicle.WarningAmber
 import com.simoneluconi.betterauto.media.NowPlaying
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -309,8 +309,8 @@ private fun RadioTransport(radio: RadioState, playSize: Dp, main: Boolean = fals
     val context = LocalContext.current
     val skip = playSize * 0.78f
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.carClickable(CircleShape, stringResource(R.string.radio_previous)) { Radio.previous(context) }.size(skip), contentAlignment = Alignment.Center) {
-            CarIcon(CarIcons.Previous, colors.text, Modifier.size(skip * 0.5f))
+        Box(Modifier.carClickable(CircleShape, stringResource(R.string.radio_previous)) { Radio.previous(context) }.glassKey(CircleShape).size(skip), contentAlignment = Alignment.Center) {
+            CarIcon(CarIcons.Previous, colors.text, Modifier.size(skip * 0.42f))
         }
         val corner by animateIntAsState(if (radio.on) 50 else 28, spring(dampingRatio = 0.5f, stiffness = 300f), label = "radioPlayCorner")
         val shape = RoundedCornerShape(corner)
@@ -319,7 +319,7 @@ private fun RadioTransport(radio: RadioState, playSize: Dp, main: Boolean = fals
                 // The radio page's main control for the knob (not on the home card: the music player has it there)
                 .contentFocus(main)
                 .carClickable(shape, stringResource(if (radio.on) R.string.music_pause else R.string.music_play)) { Radio.toggle(context) }
-                .background(colors.accent, shape)
+                .glassKey(shape, colors.accent)
                 .size(playSize),
             contentAlignment = Alignment.Center,
         ) {
@@ -329,34 +329,51 @@ private fun RadioTransport(radio: RadioState, playSize: Dp, main: Boolean = fals
                 else -> CarIcons.Play
             }
             Crossfade(icon, animationSpec = tween(180), label = "radioPlayIcon") {
-                if (it == null) LoadingSpinner(colors.onAccent, Modifier.size(playSize * 0.42f))
-                else CarIcon(it, colors.onAccent, Modifier.size(playSize * 0.4f))
+                if (it == null) LoadingSpinner(colors.text, Modifier.size(playSize * 0.42f))
+                else CarIcon(it, colors.text, Modifier.size(playSize * 0.4f))
             }
         }
-        Box(Modifier.carClickable(CircleShape, stringResource(R.string.radio_next)) { Radio.next(context) }.size(skip), contentAlignment = Alignment.Center) {
-            CarIcon(CarIcons.Next, colors.text, Modifier.size(skip * 0.5f))
+        Box(Modifier.carClickable(CircleShape, stringResource(R.string.radio_next)) { Radio.next(context) }.glassKey(CircleShape).size(skip), contentAlignment = Alignment.Center) {
+            CarIcon(CarIcons.Next, colors.text, Modifier.size(skip * 0.42f))
         }
     }
 }
 
-/** Every station, the one on highlighted and kept in view. */
+/**
+ * Every station, the one on highlighted and kept in view: the Quran group first under its own heading, then
+ * Egypt's other stations under theirs (no headings when there is no Quran group).
+ */
 @Composable
 private fun StationList(radio: RadioState) {
     val context = LocalContext.current
     val list = radio.stations.orEmpty()
+    val quran = list.count { it.quran }
+    val grouped = quran > 0
     val state = rememberLazyListState()
     val at = list.indexOfFirst { it.id == radio.current?.id }
-    LaunchedEffect(at) { if (at > 0) state.scrollToItem(at - 1) }
+    // Rows sit after their heading: one before the Quran stations, two before Egypt's
+    val row = if (at < 0 || !grouped) at else at + if (at < quran) 1 else 2
+    LaunchedEffect(row) { if (row > 0) state.scrollToItem(row - 1) }
     LazyColumnWithBar(state = state, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        items(list, key = { it.id }) { station ->
-            MusicRow(
-                art = null,
-                title = station.name,
-                subtitle = station.tags,
-                fallback = CarIcons.Radio,
-                playing = station.id == radio.current?.id && radio.on,
-            ) { Radio.play(context, station) }
+        if (grouped) item(key = "group_quran") { GroupHeading(stringResource(R.string.radio_group_quran)) }
+        list.forEachIndexed { i, station ->
+            if (grouped && i == quran && i < list.size) item(key = "group_egypt") { GroupHeading(stringResource(R.string.radio_group_egypt), top = 14.dp) }
+            item(key = station.id) {
+                MusicRow(
+                    art = null,
+                    title = station.name,
+                    subtitle = station.tags,
+                    fallback = CarIcons.Radio,
+                    playing = station.id == radio.current?.id && radio.on,
+                ) { Radio.play(context, station) }
+            }
         }
         item { Spacer(Modifier.height(LocalBarSpace.current)) }
     }
+}
+
+/** A group's name over its rows, as the music pages label theirs: grey, bold, a little apart. */
+@Composable
+private fun GroupHeading(text: String, top: Dp = 4.dp) {
+    CarLabel(text, 18.sp, LocalCarColors.current.text2, Modifier.padding(start = 10.dp, top = top, bottom = 4.dp), weight = FontWeight.Bold)
 }

@@ -7,7 +7,7 @@ import com.simoneluconi.betterauto.voice.VoiceCommand
 /**
  * Which way a voice command goes, decided per turn. Pure, so the choice is tested.
  *
- * Online needs the build's two keys, the internet, and Android 13 (we feed the phone's recognizer our own audio to
+ * Online needs the two keys ([AiKeys]: saved on the phone, else the build's), the internet, and Android 13 (we feed the phone's recognizer our own audio to
  * keep the fast local path alive while recording the command for the cloud). In Auto a clear command the phone's
  * parser understands runs at once ([fastPath]); only the rest goes to Gemini and Claude.
  */
@@ -17,7 +17,7 @@ object Brain {
 
     fun route(setting: VoiceBrain, hasKeys: Boolean, internet: Boolean, sdk: Int): Route = when {
         setting == VoiceBrain.OFFLINE -> Route(false, true, "offline by setting")
-        !hasKeys -> Route(false, true, "offline: this build has no Gemini/Anthropic keys")
+        !hasKeys -> Route(false, true, "offline: no Gemini/Anthropic keys")
         !internet -> Route(false, true, "offline: no internet")
         sdk < 33 -> Route(false, true, "offline: Android 13 or later needed")
         setting == VoiceBrain.ONLINE -> Route(true, false, "online by setting")
