@@ -130,3 +130,52 @@ private fun nearSegment(c: SpeedCamera, piece: DoubleArray, i: Int, nearM: Doubl
     val lon = lon0 + bx * t / k
     return distanceM(c.latitude, c.longitude, lat, lon) <= nearM
 }
+
+/**
+ * A U-turn's arrow as a clear "U" (latitude, longitude pairs): up the road to the turn, a half circle to the side the
+ * route turns to, and back the other way. Wider than the road really is (at least [U_MIN_RADIUS_M] each side of the
+ * middle): drawn along the road, both halves lay one over the other. [before]: the route up to the turn, [after]:
+ * from it (side and width from where it goes). Null without enough of either.
+ */
+internal fun uTurnArrow(before: DoubleArray, after: DoubleArray): DoubleArray? {
+    if (before.size < 4 || after.size < 4) return null
+    val oLat = before[before.size - 2]
+    val oLon = before[before.size - 1]
+    val mLat = 111_320.0
+    val mLon = 111_320.0 * kotlin.math.cos(Math.toRadians(oLat))
+    // Metres east and north of the turn
+    fun east(lon: Double) = (lon - oLon) * mLon
+    fun north(lat: Double) = (lat - oLat) * mLat
+    val fx = -east(before[1])
+    val fy = -north(before[0])
+    val len = kotlin.math.hypot(fx, fy).takeIf { it > 1.0 } ?: return null
+    val ux = fx / len
+    val uy = fy / len
+    // Left of the way in; the side the route goes to, and how far across
+    val lx = -uy
+    val ly = ux
+    val ax = east(after[after.size - 1])
+    val ay = north(after[after.size - 2])
+    val across = ax * lx + ay * ly
+    val side = if (across >= 0) 1.0 else -1.0
+    val r = (kotlin.math.abs(across) / 2).coerceIn(U_MIN_RADIUS_M, U_MAX_RADIUS_M)
+    val out = ArrayList<Double>()
+    fun add(along: Double, lateral: Double) {
+        val x = along * ux + lateral * side * lx
+        val y = along * uy + lateral * side * ly
+        out += oLat + y / mLat
+        out += oLon + x / mLon
+    }
+    add(-U_ARM_M, 0.0)
+    for (i in 0..U_STEPS) {
+        val t = Math.PI * i / U_STEPS
+        add(r * kotlin.math.sin(t), r * (1 - kotlin.math.cos(t)))
+    }
+    add(-U_ARM_M * 0.6, 2 * r)
+    return out.toDoubleArray()
+}
+
+private const val U_MIN_RADIUS_M = 9.0
+private const val U_MAX_RADIUS_M = 20.0
+private const val U_ARM_M = 30.0
+private const val U_STEPS = 12

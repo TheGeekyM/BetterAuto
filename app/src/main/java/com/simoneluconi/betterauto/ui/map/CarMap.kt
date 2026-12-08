@@ -93,6 +93,10 @@ import com.simoneluconi.betterauto.ui.theme.MapColors
 import com.simoneluconi.betterauto.ui.theme.CarColors
 import kotlinx.coroutines.flow.scan
 import org.maplibre.android.style.layers.CircleLayer
+import org.json.JSONObject
+import org.maplibre.android.style.layers.RasterLayer
+import org.maplibre.android.style.sources.TileSet
+import org.maplibre.android.style.sources.RasterSource
 import org.maplibre.android.style.layers.FillLayer
 import kotlin.math.pow
 import kotlinx.coroutines.awaitCancellation
@@ -620,6 +624,12 @@ fun CarMap(
         }
     }
 
+    // Rain on the map (RainViewer's radar, the last hour looped): only on the Map section, where the driver looks
+    LaunchedEffect(style, interactive) {
+        val loaded = style ?: return@LaunchedEffect
+        if (interactive) showRain(loaded)
+    }
+
     // The dropped pin (a long press)
     LaunchedEffect(style, DroppedPin.value) {
         showPin(context, style ?: return@LaunchedEffect, DroppedPin.value?.at)
@@ -963,6 +973,10 @@ private fun showManeuver(style: Style, route: NavRoute?, next: Maneuver?) {
 private fun arrowPiece(route: NavRoute, m: Maneuver): DoubleArray {
     if (m.kind == ManeuverKind.STRAIGHT || m.kind == ManeuverKind.ARRIVE) return DoubleArray(0)
     val at = route.cumulative[m.beginIndex]
+    // A U-turn along the road would run back over itself (the other carriageway is a few metres away): a drawn U
+    if (m.kind == ManeuverKind.U_TURN) {
+        return uTurnArrow(route.slice(at - U_TURN_LOOK_M, at), route.slice(at, at + U_TURN_LOOK_M)) ?: DoubleArray(0)
+    }
     val end = m.exitIndex?.let { route.cumulative[it] } ?: at
     return route.slice(at - ARROW_BEFORE_M, end + ARROW_AFTER_M)
 }
@@ -1025,6 +1039,12 @@ private const val PIN_SOURCE = "betterauto-pin"
 private const val PIN_LAYER = "betterauto-pin"
 private const val PIN_IMAGE = "betterauto-pin"
 private const val WAVES_LAYER = "betterauto-waves"
+private const val RAIN_INDEX = "https://api.rainviewer.com/public/weather-maps.json"
+private const val RAIN_PREFIX = "betterauto-rain-"
+private const val RAIN_FRAMES = 6
+private const val RAIN_FRAME_MS = 500L
+private const val RAIN_REFRESH_MS = 10 * 60_000L
+private const val RAIN_OPACITY = 0.6f
 private const val WAVES_IMAGE = "betterauto-waves"
 private const val WAVE_FRAME_MS = 66L
 private const val WAVE_PERIOD_MS = 4_000.0
@@ -1050,6 +1070,7 @@ private const val LOCATION_LAYERS = "mapbox-location-"
 
 /** The maneuver's arrow starts this far before the turn and ends this far after it (40 and 25 looked long). */
 private const val ARROW_BEFORE_M = 20.0
+private const val U_TURN_LOOK_M = 40.0
 private const val ARROW_AFTER_M = 20.0
 
 /** The maneuver after the next one this close after it: an arrow for it too. */
@@ -1397,6 +1418,50 @@ private fun showPin(context: Context, style: Style, pin: LatLng?) {
         if (under != null) style.addLayerBelow(layer, under) else style.addLayer(layer)
     }
     source.setGeoJson(pin?.let { featureCollection(listOf("""{"type":"Feature","geometry":{"type":"Point","coordinates":[${it.longitude},${it.latitude}]}}""")) } ?: EMPTY_FEATURES)
+}
+
+/**
+ * The rain radar, until cancelled: RainViewer's frames of the last hour (one every 10 minutes), each a raster layer
+ * under the names, shown one after the other with the newest held longer, so the rain is seen moving. Read again
+ * every [RAIN_REFRESH_MS]. Tiles only to zoom 7 (RainViewer's free limit), stretched closer in. No rain: clear tiles.
+ */
+private suspend fun showRain(style: Style) {
+    var ids = emptyList<String>()
+    try {
+        while (true) {
+            val paths = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = JSONObject(java.net.URL(RAIN_INDEX).readText())
+                    val past = json.getJSONObject("radar").getJSONArray("past")
+                    val host = json.getString("host")
+                    (maxOf(0, past.length() - RAIN_FRAMES) until past.length()).map { host + past.getJSONObject(it).getString("path") }
+                }.onFailure { EventLog.log("Map: rain radar unavailable ($it)") }.getOrNull()
+            }
+            if (paths != null) {
+                ids.forEach { style.removeLayer(it); style.removeSource(it) }
+                val under = style.layers.firstOrNull { it is SymbolLayer }?.id
+                ids = paths.mapIndexed { n, path ->
+                    val id = "$RAIN_PREFIX$n"
+                    val tiles = TileSet("2.2.0", "$path/256/{z}/{x}/{y}/2/1_1.png").apply { maxZoom = 7f }
+                    style.addSource(RasterSource(id, tiles, 256))
+                    val layer = RasterLayer(id, id).withProperties(PropertyFactory.rasterOpacity(0f), PropertyFactory.rasterFadeDuration(0f))
+                    if (under != null) style.addLayerBelow(layer, under) else style.addLayer(layer)
+                    id
+                }
+            }
+            // The loop: each frame in turn, the newest (now) held three times as long
+            val until = SystemClock.uptimeMillis() + RAIN_REFRESH_MS
+            while (ids.isNotEmpty() && SystemClock.uptimeMillis() < until) {
+                for ((n, id) in ids.withIndex()) {
+                    ids.forEach { other -> style.getLayer(other)?.setProperties(PropertyFactory.rasterOpacity(if (other == id) RAIN_OPACITY else 0f)) }
+                    delay(if (n == ids.lastIndex) RAIN_FRAME_MS * 3 else RAIN_FRAME_MS)
+                }
+            }
+            if (ids.isEmpty()) delay(RAIN_REFRESH_MS)
+        }
+    } finally {
+        runCatching { ids.forEach { style.removeLayer(it); style.removeSource(it) } }
+    }
 }
 
 /**

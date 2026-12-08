@@ -144,7 +144,7 @@ object CarIcons {
     val TurnSlightLeft = icon("M15 21v-7L7 6", "M14 6H7v7")
     val TurnSharpRight = icon("M7 21V6a3 3 0 0 1 5-2l7 9", "M19 7v6h-6")
     val TurnSharpLeft = icon("M17 21V6a3 3 0 0 0-5-2l-7 9", "M5 7v6h6")
-    val UTurn = icon("M8 21V9a5 5 0 0 1 10 0v6", "M14 12l4 4 4-4")
+    val UTurn = icon("M16 21V9a5 5 0 0 0-10 0v6", "M2 12l4 4 4-4")
     val Roundabout = icon(circle(12f, 9f, 4.5f), "M12 13.5V21", "M16.5 4.5L20 1", "M15 1h5v5")
     // Forks: the way to keep with its arrow, the other a short stub; a ramp leaves a road that goes on
     val KeepLeft = icon("M15 21v-7L7 6", "M14 6H7v7", "M15 14l4-5")
@@ -217,11 +217,48 @@ object CarIcons {
     /** The compass: a needle in a ring, north filled. */
     val Compass = icon(circle(12f, 12f, 9.5f), "M12 12l-3 5.5L12 16l3 1.5z", filled = listOf("M12 4.5L15 12H9z"))
 
+    /**
+     * A roundabout as driven where traffic keeps right (counter-clockwise; mirrored for the other side): the way in
+     * from below, the ring, the part driven around it bold, and the exit arrow at [turnDeg] from the way in
+     * (0 straight on, 90 right, -90 left, 180 back). One drawing per 15°, kept.
+     */
+    fun roundabout(turnDeg: Int): ImageVector {
+        val step = (Math.round(turnDeg / 15.0) * 15).toInt().let { if (it <= -180) 180 else it }
+        return roundabouts.getOrPut(step) {
+            val cx = 12f
+            val cy = 10f
+            val r = 4.6f
+            val a = Math.toRadians(step.toDouble())
+            val dx = kotlin.math.sin(a).toFloat()
+            val dy = -kotlin.math.cos(a).toFloat()
+            val ex = cx + r * dx
+            val ey = cy + r * dy
+            val tx = cx + (r + 5.6f) * dx
+            val ty = cy + (r + 5.6f) * dy
+            // Around from the bottom, counter-clockwise on screen: through the right side first
+            val sweep = ((step - 180) % 360 + 360) % 360
+            val driven = if (sweep == 0) 360 else 360 - sweep
+            val large = if (driven > 180) 1 else 0
+            val arc = if (driven >= 360) "M$cx ${cy + r}a$r $r 0 1 0 0.01 0" else "M$cx ${cy + r}A$r $r 0 $large 0 $ex $ey"
+            // The head: two strokes back from the tip, 40° either side of the way out
+            fun wing(side: Double): String {
+                val b = a + Math.PI + side
+                return "M$tx ${ty}l${(2.6 * kotlin.math.sin(b)).toFloat()} ${(-2.6 * kotlin.math.cos(b)).toFloat()}"
+            }
+            icon("M$cx 22V${cy + r}", arc, "M$ex ${ey}L$tx $ty", wing(0.7), wing(-0.7), thin = listOf(circle(cx, cy, r)))
+        }
+    }
+    private val roundabouts = HashMap<Int, ImageVector>()
+
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
 
-    private fun icon(vararg strokes: String, filled: List<String> = emptyList()): ImageVector {
+    private fun icon(vararg strokes: String, filled: List<String> = emptyList(), thin: List<String> = emptyList()): ImageVector {
         val builder = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+        // Faint, under the rest (the roundabout's ring)
+        for (d in thin) {
+            builder.addPath(pathData = PathParser().parsePathString(d).toNodes(), stroke = SolidColor(Color.Black), strokeAlpha = 0.45f, strokeLineWidth = 1.4f)
+        }
         for (d in strokes) {
             builder.addPath(
                 pathData = PathParser().parsePathString(d).toNodes(),

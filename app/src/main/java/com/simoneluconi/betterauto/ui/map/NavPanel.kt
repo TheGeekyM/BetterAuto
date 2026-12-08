@@ -61,6 +61,7 @@ import com.simoneluconi.betterauto.car.CarState
 import com.simoneluconi.betterauto.map.nav.BridgeGuide
 import com.simoneluconi.betterauto.map.nav.BridgeMove
 import com.simoneluconi.betterauto.map.nav.Destination
+import com.simoneluconi.betterauto.map.bearingDeg
 import com.simoneluconi.betterauto.map.nav.Maneuver
 import com.simoneluconi.betterauto.map.nav.ManeuverKind
 import com.simoneluconi.betterauto.map.nav.NavRoute
@@ -135,7 +136,8 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Uni
                     val kind = key?.first ?: ManeuverKind.ARRIVE
                     // Clockwise where traffic keeps left: the arrow drawn for the right, mirrored
                     val mirrored = kind == ManeuverKind.ROUNDABOUT && roundaboutsClockwise()
-                    CarIcon(iconOf(kind), SignWhite, Modifier.size(54.dp).graphicsLayer { scaleX = if (mirrored) -1f else 1f })
+                    val shown = key?.let { (k, at) -> nav.route.maneuvers.firstOrNull { it.kind == k && it.beginIndex == at } }
+                    CarIcon(iconOf(shown, nav.route, mirrored), SignWhite, Modifier.size(54.dp).graphicsLayer { scaleX = if (mirrored) -1f else 1f })
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -378,6 +380,31 @@ private fun kindLabel(kind: ManeuverKind): Int = when (kind) {
         ManeuverKind.RAMP_RIGHT -> R.string.nav_card_ramp_right
         ManeuverKind.MERGE -> R.string.nav_card_merge
 }
+
+/**
+ * [m]'s arrow on [route]: a roundabout drawn with its real exit (where the road out goes from the road in,
+ * [roundaboutTurn]), [mirrored] where traffic keeps left; any other maneuver as [iconOf] its kind.
+ */
+internal fun iconOf(m: Maneuver?, route: NavRoute?, mirrored: Boolean = false): ImageVector {
+    if (m == null) return iconOf(ManeuverKind.ARRIVE)
+    val turn = if (m.kind == ManeuverKind.ROUNDABOUT && route != null) roundaboutTurn(route, m) else null
+    return turn?.let { CarIcons.roundabout(if (mirrored) -it else it) } ?: iconOf(m.kind)
+}
+
+/** How far the road out of [m]'s roundabout turns from the road in, -180..180 (right positive); null unknown. */
+internal fun roundaboutTurn(route: NavRoute, m: Maneuver): Int? {
+    val exit = m.exitIndex ?: return null
+    val inAt = route.cumulative[m.beginIndex]
+    val outAt = route.cumulative[exit]
+    val before = route.slice(inAt - ROUNDABOUT_LOOK_M, inAt)
+    val after = route.slice(outAt, outAt + ROUNDABOUT_LOOK_M)
+    if (before.size < 4 || after.size < 4) return null
+    val bIn = bearingDeg(before[0], before[1], before[before.size - 2], before[before.size - 1])
+    val bOut = bearingDeg(after[0], after[1], after[after.size - 2], after[after.size - 1])
+    return (((bOut - bIn) % 360 + 540) % 360 - 180).toInt()
+}
+
+private const val ROUNDABOUT_LOOK_M = 25.0
 
 /** A maneuver's arrow: on the card, and drawn for the car's cluster. */
 internal fun iconOf(kind: ManeuverKind): ImageVector = when (kind) {

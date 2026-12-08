@@ -1,5 +1,12 @@
 package com.simoneluconi.betterauto.ui.map
 
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.remember
+import com.simoneluconi.betterauto.carcare.CareStore
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -203,6 +210,15 @@ fun ArrivalCard(state: ArrivalCardState, parkingOn: Boolean, modifier: Modifier 
             Column(Modifier.weight(1f)) {
                 CarLabel(stringResource(R.string.nav_arrival_title), 16.sp, colors.text2, weight = FontWeight.Bold, maxLines = 1)
                 CarLabel(destination.name, 22.sp, colors.text, weight = FontWeight.ExtraBold, maxLines = 1, shrinkToFit = true)
+                // A little fun: the fastest drive here this month, or how many times the car came
+                val stat = remember(destination) {
+                    ArrivalStat.of(CareStore.trips.value, destination.name, CareStore.openTrip()?.start, System.currentTimeMillis(), java.time.ZoneId.systemDefault())
+                }
+                when (stat) {
+                    is ArrivalStat.Stat.Fastest -> stringResource(R.string.nav_arrival_fastest, stat.minutes)
+                    is ArrivalStat.Stat.Nth -> stringResource(R.string.nav_arrival_nth, stat.n)
+                    null -> null
+                }?.let { CarLabel(it, 16.sp, colors.accent, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true) }
             }
         }
         if (searching) {
@@ -245,3 +261,63 @@ fun ArrivalCard(state: ArrivalCardState, parkingOn: Boolean, modifier: Modifier 
         }
     }
 }
+
+/** The arrival card's little stat, from the trip log: pure. */
+internal object ArrivalStat {
+    sealed interface Stat {
+        data class Fastest(val minutes: Int) : Stat
+        data class Nth(val n: Int) : Stat
+    }
+
+    /**
+     * Against this month's drives that ended at [to]: the fastest of them when this one ([startedAt] to [now], a
+     * real drive of 2 minutes or more) beat them all, else which drive here this is; null the first time.
+     */
+    fun of(trips: List<com.simoneluconi.betterauto.carcare.TripRecord>, to: String, startedAt: Long?, now: Long, zone: java.time.ZoneId): Stat? {
+        val monthStart = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val before = trips.filter { it.to == to && it.start >= monthStart && it.durationMs > 0 }
+        if (before.isEmpty()) return null
+        val took = startedAt?.let { now - it }
+        if (took != null && took >= MIN_DRIVE_MS && took < before.minOf { it.durationMs }) return Stat.Fastest(Math.round(took / 60_000.0).toInt())
+        return Stat.Nth(before.size + 1)
+    }
+
+    private const val MIN_DRIVE_MS = 2 * 60_000L
+}
+
+/**
+ * Confetti over the map as the car arrives: a burst from the top, the pieces fluttering down in the accent and a few
+ * bright colours, gone in [CONFETTI_MS]. Once per [key] (the destination). Drawn only while it falls.
+ */
+@Composable
+internal fun Confetti(key: Any?, modifier: Modifier = Modifier) {
+    val colors = LocalCarColors.current
+    val progress = remember(key) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(key) { progress.animateTo(1f, tween(CONFETTI_MS, easing = androidx.compose.animation.core.LinearEasing)) }
+    if (progress.value >= 1f) return
+    val palette = listOf(colors.accent, Color(0xFFFFC94A), Color(0xFFFF6B8A), Color(0xFF6BE3A8), Color.White)
+    val pieces = remember(key) {
+        val random = kotlin.random.Random(System.nanoTime())
+        List(80) { ConfettiPiece(random.nextFloat(), -random.nextFloat() * 0.3f, (random.nextFloat() - 0.5f) * 0.5f, 0.7f + random.nextFloat() * 0.8f, random.nextFloat() * 360f, (random.nextFloat() - 0.5f) * 900f, palette[random.nextInt(palette.size)], random.nextFloat()) }
+    }
+    androidx.compose.foundation.Canvas(modifier) {
+        val t = progress.value
+        val unit = minOf(size.width, size.height) / 100f
+        for (p in pieces) {
+            val x = (p.x + p.drift * t + 0.02f * kotlin.math.sin((t * 8 + p.wobble * 6) * Math.PI).toFloat()) * size.width
+            val y = (p.y + p.speed * t * 1.4f) * size.height
+            if (y < -unit * 4) continue
+            val fade = if (t > 0.75f) (1f - t) / 0.25f else 1f
+            rotate(p.spin + p.turn * t, Offset(x, y)) {
+                drawRect(p.color.copy(alpha = fade), Offset(x - unit * 0.9f, y - unit * 0.45f), Size(unit * 1.8f, unit * 0.9f))
+            }
+        }
+    }
+}
+
+private class ConfettiPiece(
+    val x: Float, val y: Float, val drift: Float, val speed: Float,
+    val spin: Float, val turn: Float, val color: Color, val wobble: Float,
+)
+
+private const val CONFETTI_MS = 3_500

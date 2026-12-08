@@ -1,5 +1,10 @@
 package com.simoneluconi.betterauto.ui.launcher
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearEasing
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.animation.Crossfade
@@ -82,6 +87,8 @@ fun Backdrop(modifier: Modifier = Modifier) {
                 }
             },
     ) {
+        // Night with nothing playing: a starry sky with tonight's moon
+        if (!light && blurred == null && !ramadan) NightSky(Modifier.fillMaxSize())
         Crossfade(blurred, animationSpec = tween(900), label = "backdrop") { image ->
             if (image != null) {
                 Image(
@@ -247,5 +254,72 @@ private fun boxBlur(from: IntArray, to: IntArray, n: Int, horizontal: Boolean) {
             g += (inn shr 8 and 0xFF) - (out shr 8 and 0xFF)
             b += (inn and 0xFF) - (out and 0xFF)
         }
+    }
+}
+
+/** Where the moon is in its month: 0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter. Pure. */
+internal object MoonPhase {
+    // A new moon (2000-01-06 18:14 UTC) and the mean synodic month: within about half a day of the real phase
+    private const val NEW_MOON_MS = 947_182_440_000L
+    private const val MONTH_DAYS = 29.530588853
+
+    fun of(epochMs: Long): Double {
+        val months = (epochMs - NEW_MOON_MS) / 86_400_000.0 / MONTH_DAYS
+        return months - kotlin.math.floor(months)
+    }
+}
+
+/**
+ * The night page: faint stars (the same ones every night, a third of them twinkling slowly) and the moon as it is
+ * tonight ([MoonPhase]: lit from the right while it waxes, as seen from Egypt), small, in the status bar's empty
+ * middle. Only the twinkle moves, in its own layer, a few percent of the light: the text over it keeps its contrast.
+ */
+@Composable
+private fun NightSky(modifier: Modifier = Modifier) {
+    val twinkle by rememberInfiniteTransition(label = "stars").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(6_000, easing = LinearEasing)), label = "twinkle",
+    )
+    val phase = remember { MoonPhase.of(System.currentTimeMillis()) }
+    Box(
+        modifier.graphicsLayer().drawWithCache {
+            val random = kotlin.random.Random(11)
+            val unit = minOf(size.width, size.height) / 100f
+            val stars = List(90) {
+                Star(Offset(random.nextFloat() * size.width, random.nextFloat() * size.height * 0.85f), unit * (0.12f + random.nextFloat() * 0.22f),
+                    0.18f + random.nextFloat() * 0.4f, if (random.nextInt(3) == 0) random.nextFloat() else -1f)
+            }
+            val r = unit * 3.2f
+            val c = Offset(size.width * 0.58f, unit * 8f)
+            val lit = moonLit(c, r, phase)
+            onDrawBehind {
+                for (s in stars) {
+                    val a = if (s.twinkle < 0f) s.alpha else s.alpha * (0.55f + 0.45f * kotlin.math.sin(2 * Math.PI * (twinkle + s.twinkle)).toFloat())
+                    drawCircle(Color.White.copy(alpha = a), s.radius, s.at)
+                }
+                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent), c, r * 4f), r * 4f, c)
+                drawCircle(Color.White.copy(alpha = 0.06f), r, c)
+                drawPath(lit, Color(0xFFF4F1E6).copy(alpha = 0.85f))
+            }
+        },
+    )
+}
+
+private class Star(val at: Offset, val radius: Float, val alpha: Float, val twinkle: Float)
+
+/** The moon's lit part for [phase]: the lit half, closed by the terminator (an ellipse as wide as the phase says). */
+internal fun moonLit(c: Offset, r: Float, phase: Double): Path {
+    val k = kotlin.math.cos(2 * Math.PI * phase).toFloat()
+    val disc = Rect(c.x - r, c.y - r, c.x + r, c.y + r)
+    val ellipse = Rect(c.x - r * kotlin.math.abs(k), c.y - r, c.x + r * kotlin.math.abs(k), c.y + r)
+    val waxing = phase < 0.5
+    val crescent = k > 0
+    return Path().apply {
+        moveTo(c.x, c.y - r)
+        // The lit half, top to bottom: the right one while waxing, the left one after the full moon
+        arcTo(disc, -90f, if (waxing) 180f else -180f, false)
+        // Back up the terminator: on the lit side for a crescent, across the disc for a gibbous moon
+        val viaRight = if (waxing) crescent else !crescent
+        arcTo(ellipse, 90f, if (viaRight) -180f else 180f, false)
+        close()
     }
 }

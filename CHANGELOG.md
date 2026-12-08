@@ -8,6 +8,14 @@ version and date.
 
 ### English
 
+- Rain radar on the car's map: the last hour of rain (RainViewer) loops softly over the map, refreshed every
+  10 minutes.
+- At night the home screen's background is a starry sky with the moon in tonight's real phase.
+- Arrival: a burst of confetti, and a line about the trip (your fastest drive to this place, or your Nth trip here).
+- Roundabouts: the turn arrow on the card and on the car's dashboard shows the real exit (way in, the part driven
+  around and where you leave), not one fixed picture for every exit.
+- U-turns: the map arrow draws a clear U instead of a line back over itself, and the card's U-turn icon turns to
+  the left side where traffic keeps right.
 - The sea, lakes and wide rivers on the map look like water: small light wavelets that sway slowly.
 - Long press on the map drops a pin, as in Google Maps: a card with the street or area, its address and how far,
   and Go (during a trip: a stop or the new destination). A tap on the map, Cancel or Back puts it away.

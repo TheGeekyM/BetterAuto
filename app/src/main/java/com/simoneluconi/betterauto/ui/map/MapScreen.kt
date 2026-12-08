@@ -301,6 +301,8 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
         ) {
             ArrivalCard(arrival, parkingOn, Modifier.widthIn(min = 360.dp))
         }
+        // Arrived: a burst of confetti over the map, once per arrival
+        if (arrivalShown) Confetti(arrival.destination, Modifier.matchParentSize())
         nav?.takeIf { stripShown }?.let {
             RouteStrip(it, places, vertical = stripVertical, modifier = Modifier.matchParentSize().padding(18.dp))
         }

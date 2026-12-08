@@ -220,8 +220,8 @@
     <string name="home_stack_next_short">› %1$s</string>
     <string name="voice_searching_place">Looking for “%1$s”…</string>
     <string name="voice_stop_already">%1$s is already in the trip</string>
-    <string name="map_attribution" translatable="false">© OpenFreeMap © OpenMapTiles © OpenStreetMap © Overture Maps</string>
-    <string name="map_attribution_route" translatable="false">© OpenFreeMap © OpenMapTiles © OpenStreetMap © Overture Maps · Valhalla</string>
+    <string name="map_attribution" translatable="false">© OpenFreeMap © OpenMapTiles © OpenStreetMap © Overture Maps · RainViewer</string>
+    <string name="map_attribution_route" translatable="false">© OpenFreeMap © OpenMapTiles © OpenStreetMap © Overture Maps · Valhalla · RainViewer</string>
     <string name="nav_search_attribution" translatable="false">Google · Photon · © OpenStreetMap</string>
     <string name="licences_title">Open source licences</string>
     <string name="licences_intro">BetterAuto is free software under the GNU GPL version 3, built with the open source parts below and showing open data. Tap one to read its licence or see its page.</string>
@@ -1527,7 +1527,9 @@
     <string name="nav_strip_camera">Speed camera</string>
     <string name="nav_strip_fuel">Fuel station</string>
     <string name="nav_strip_mosque">Mosque</string>
-    <string name="nav_arrival_title">Arriving at</string>
+    <string name="nav_arrival_title">You\'ve arrived 🎉</string>
+    <string name="nav_arrival_fastest">Your fastest drive here this month: %1$d min</string>
+    <string name="nav_arrival_nth">Drive number %1$d here this month</string>
     <string name="nav_arrival_parking">Parking nearby</string>
     <string name="nav_arrival_parking_searching">Looking for parking…</string>
     <string name="nav_arrival_parking_none">No car park found nearby</string>

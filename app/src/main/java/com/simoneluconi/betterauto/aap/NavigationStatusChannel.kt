@@ -110,7 +110,7 @@ class NavigationStatusChannel(
     private var latest: NavState? = null
 
     /** What makes a new maneuver for the cluster. */
-    private data class TurnKey(val kind: ManeuverKind, val road: String?, val exit: Int?, val at: Int, val clockwise: Boolean)
+    private data class TurnKey(val kind: ManeuverKind, val road: String?, val exit: Int?, val at: Int, val clockwise: Boolean, val turnDeg: Int? = null)
 
     override fun onOpened() {
         val image = if (service.hasImageOptions()) service.imageOptions.let { ", picture ${it.width}x${it.height} ${it.colourDepthBits}-bit" } else ""
@@ -171,7 +171,8 @@ class NavigationStatusChannel(
         if (state == null || state.rerouting) return
         val next = state.next ?: return
         // The road only: the server's whole sentence does not fit a cluster, read at a glance
-        val key = TurnKey(next.kind, next.street, next.roundaboutExit, next.beginIndex, clockwise())
+        val turnDeg = if (next.kind == ManeuverKind.ROUNDABOUT) com.simoneluconi.betterauto.ui.map.roundaboutTurn(state.route, next) else null
+        val key = TurnKey(next.kind, next.street, next.roundaboutExit, next.beginIndex, clockwise(), turnDeg)
         if (key != turn) {
             turn = key
             sendTurn(key)
@@ -216,7 +217,8 @@ class NavigationStatusChannel(
         if (service.type == NavigationStatusService.InstrumentClusterType.IMAGE && service.hasImageOptions()) {
             val options = service.imageOptions
             val mirrored = key.kind == ManeuverKind.ROUNDABOUT && key.clockwise
-            runCatching { event.setImage(ByteString.copyFrom(iconOf(key.kind).toPng(options.width, options.height, mirrored))) }
+            val picture = key.turnDeg?.let { com.simoneluconi.betterauto.ui.CarIcons.roundabout(if (mirrored) -it else it) } ?: iconOf(key.kind)
+            runCatching { event.setImage(ByteString.copyFrom(picture.toPng(options.width, options.height, mirrored))) }
                 .onFailure { EventLog.log("Navigation status: no arrow picture ($it)") }
         }
         @Suppress("DEPRECATION")
