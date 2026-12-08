@@ -280,6 +280,7 @@ private fun PhoneHome(
                 }
                 HomeSection.DRIVES -> {
                     TripsCard()
+                    com.simoneluconi.betterauto.carcare.FuelLogCard()
                     DrivingScoreCard()
                     HistoryCard()
                 }

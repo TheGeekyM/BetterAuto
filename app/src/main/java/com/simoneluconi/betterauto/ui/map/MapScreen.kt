@@ -318,8 +318,18 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             Modifier.align(Alignment.BottomStart).padding(start = 18.dp + startInset, top = 18.dp, end = 18.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SpeedAndLimit(road, showSpeed, showLimit)
-            AnimatedVisibility(browse, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            val pin = DroppedPin.value
+            // The pin's card takes the room (the car's own dashboard shows the speed meanwhile)
+            if (pin == null) SpeedAndLimit(road, showSpeed, showLimit)
+            if (pin != null) {
+                PinCard(
+                    pin, cardWidth,
+                    onGo = { DroppedPin.value = null; Trip.choose(it) },
+                    onSaved = { savedText = context.getString(it) },
+                    onClose = { DroppedPin.value = null },
+                )
+            }
+            AnimatedVisibility(browse && pin == null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 MapPlaceCard(road, cardWidth, cardRecents, onOpen = { openPanel(null) })
             }
         }

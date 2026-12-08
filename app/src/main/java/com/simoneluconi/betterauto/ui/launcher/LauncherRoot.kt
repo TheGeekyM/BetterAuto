@@ -83,6 +83,7 @@ import com.simoneluconi.betterauto.ui.LocalFormatLocale
 import com.simoneluconi.betterauto.ui.widgets.MusicScreen
 import com.simoneluconi.betterauto.ui.widgets.RadioScreen
 import com.simoneluconi.betterauto.ui.map.MapScreen
+import com.simoneluconi.betterauto.ui.map.DroppedPin
 import com.simoneluconi.betterauto.ui.map.NavOverlayShown
 import com.simoneluconi.betterauto.map.MapLocation
 import com.simoneluconi.betterauto.prayer.Azan
@@ -305,6 +306,11 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                         // took it back as the session started) first brings it to the panel
                         if (ArrivalPanelShown.value && !ArrivalPanelShown.hasFocus && event.key in KnobKeys) {
                             if (down) ArrivalPanelShown.first?.let { runCatching { it.requestFocus() } }
+                            return@onPreviewKeyEvent true
+                        }
+                        // A dropped pin on the map: Back puts it away
+                        if ((event.key == Key.Back || event.key == Key.Escape) && section == Section.MAP && DroppedPin.value != null && !NavOverlayShown.value) {
+                            if (!down) DroppedPin.value = null
                             return@onPreviewKeyEvent true
                         }
                         // The map's overlays the same way: Back goes one level back in them (a place put down, the trip

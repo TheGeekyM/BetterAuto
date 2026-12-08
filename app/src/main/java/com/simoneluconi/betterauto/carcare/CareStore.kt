@@ -32,6 +32,10 @@ object CareStore {
     private val _tankLitres = MutableStateFlow(DEFAULT_TANK_LITRES)
     val tankLitres: StateFlow<Double> = _tankLitres
 
+    private val _fills = MutableStateFlow<List<FillUp>>(emptyList())
+    /** The fuel log, oldest first. */
+    val fills: StateFlow<List<FillUp>> = _fills
+
     private val _lastOdometer = MutableStateFlow<Double?>(null)
     val lastOdometer: StateFlow<Double?> = _lastOdometer
 
@@ -46,6 +50,7 @@ object CareStore {
         _fuelPrice.value = p.getString(KEY_FUEL_PRICE, null)?.toDoubleOrNull() ?: DEFAULT_FUEL_PRICE
         _tankLitres.value = p.getString(KEY_TANK, null)?.toDoubleOrNull() ?: DEFAULT_TANK_LITRES
         _lastOdometer.value = p.getString(KEY_ODOMETER, null)?.toDoubleOrNull()
+        _fills.value = runCatching { decodeFills(p.getString(KEY_FILLS, null)) }.getOrDefault(emptyList())
         _trips.value = runCatching { file?.takeIf { it.exists() }?.readText()?.let(::decodeTrips) }
             .onFailure { EventLog.log("Car care: trip log unreadable ($it)") }.getOrNull().orEmpty()
     }
@@ -64,6 +69,27 @@ object CareStore {
     fun setTankLitres(value: Double) {
         _tankLitres.value = value
         prefs?.edit { putString(KEY_TANK, value.toString()) }
+    }
+
+    fun addFill(fill: FillUp) = setFills(_fills.value + fill)
+
+    fun removeFill(fill: FillUp) = setFills(_fills.value - fill)
+
+    private fun setFills(list: List<FillUp>) {
+        _fills.value = list
+        prefs?.edit { putString(KEY_FILLS, encodeFills(list)) }
+    }
+
+    internal fun encodeFills(list: List<FillUp>): String = JSONArray().apply {
+        list.forEach { f -> put(JSONObject().put("at", f.at).put("cost", f.cost).apply { f.litres?.let { put("litres", it) } }) }
+    }.toString()
+
+    internal fun decodeFills(json: String?): List<FillUp> {
+        val a = JSONArray(json ?: return emptyList())
+        return (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            FillUp(o.getLong("at"), o.getDouble("cost"), if (o.has("litres")) o.getDouble("litres") else null)
+        }
     }
 
     fun setLastOdometer(km: Double) {
@@ -180,6 +206,7 @@ object CareStore {
     private const val KEY_FUEL_PRICE = "fuel_price"
     private const val KEY_TANK = "tank_litres"
     private const val KEY_ODOMETER = "last_odometer"
+    private const val KEY_FILLS = "fill_ups"
     private const val KEY_SERVICE_DAY = "service_reminded_day"
     private const val KEY_OPEN_TRIP = "open_trip"
 }

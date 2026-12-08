@@ -122,6 +122,26 @@
     <string name="nav_destination_label">Destination</string>
     <string name="nav_card_stop">Stop: %1$s</string>
     <string name="nav_add_stop">Add as a stop</string>
+    <string name="map_pin_go">Go</string>
+    <string name="fuel_log_title">Fuel log</string>
+    <string name="fuel_log_per_km">Fuel per km</string>
+    <string name="fuel_log_per_km_wait">After two fill-ups</string>
+    <string name="fuel_log_paid_hint">Paid (EGP)</string>
+    <string name="fuel_log_litres_hint">Litres (optional)</string>
+    <string name="fuel_log_add">Add fill-up</string>
+    <plurals name="fuel_log_fills">
+        <item quantity="one">%d fill-up</item>
+        <item quantity="other">%d fill-ups</item>
+    </plurals>
+    <string name="assist_parked_photo">Where the car is parked</string>
+    <string name="assist_parked_photo_take">Add a photo of the spot</string>
+    <string name="assist_parked_photo_again">Take the photo again</string>
+    <string name="map_pin_set_home">Set as Home</string>
+    <string name="map_pin_set_work">Set as Work</string>
+    <string name="map_pin_saved_home">Saved as Home</string>
+    <string name="map_pin_saved_work">Saved as Work</string>
+    <string name="map_pin_share">Share</string>
+    <string name="map_pin_shown">Shown on the car\'s map</string>
     <string name="nav_new_destination">New destination</string>
     <string name="nav_choice_during">On the way to %1$s</string>
     <string name="nav_skip_stop">Skip the stop</string>

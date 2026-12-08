@@ -414,3 +414,30 @@ object TripTotalsRules {
 
 /** Prices are typed with a comma or a point; nonsense is null. */
 fun parseAmount(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+
+/** A fill-up the driver typed in: what was paid, and the litres when given. */
+data class FillUp(val at: Long, val cost: Double, val litres: Double?)
+
+/** The fuel log's figures: pure, tested without Android. */
+object FuelLogRules {
+    data class Summary(val monthCost: Double, val monthFills: Int, val perKm: Double?)
+
+    /**
+     * This calendar month's spend, and the fuel cost per km: what was paid at every fill-up but the last, over the km
+     * driven between the first and the last (each fill-up's fuel is what the next one replaces). Null before two
+     * fill-ups [MIN_KM] apart.
+     */
+    // ponytail: assumes each fill-up fills the tank; partial fills average out over several
+    fun summary(fills: List<FillUp>, trips: List<TripRecord>, now: Long, zone: java.time.ZoneId): Summary {
+        val monthStart = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val month = fills.filter { it.at in monthStart..now }
+        val sorted = fills.sortedBy { it.at }
+        val perKm = if (sorted.size < 2) null else {
+            val km = trips.filter { it.start >= sorted.first().at && it.end <= sorted.last().at }.sumOf { it.km }
+            if (km < MIN_KM) null else sorted.dropLast(1).sumOf { it.cost } / km
+        }
+        return Summary(month.sumOf { it.cost }, month.size, perKm)
+    }
+
+    const val MIN_KM = 50.0
+}

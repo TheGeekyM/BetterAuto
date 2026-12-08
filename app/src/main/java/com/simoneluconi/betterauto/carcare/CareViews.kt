@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.carcare
 
+import androidx.compose.ui.res.pluralStringResource
 import com.simoneluconi.betterauto.ui.theme.glassKey
 import android.content.Context
 import android.text.format.DateUtils
@@ -183,6 +184,76 @@ fun TripsCard() {
             TripRow(context, trip, locale)
         }
         CarLabel(stringResource(R.string.care_trips_price, String.format(locale, "%.2f", price)), 13.sp, colors.text2, maxLines = 2)
+    }
+}
+
+/**
+ * The fuel log (phone): a fill-up typed in as it is paid (the amount, the litres if known), this month's spend and
+ * the fuel cost per km, worked out from the fill-ups and the trips between them; the last ones, each removable.
+ */
+@Composable
+fun FuelLogCard() {
+    val context = LocalContext.current
+    val colors = LocalCarColors.current
+    LaunchedEffect(Unit) { CareStore.init(context) }
+    val fills by CareStore.fills.collectAsStateWithLifecycle()
+    val trips by CareStore.trips.collectAsStateWithLifecycle()
+    val locale = AppLocales.formats(context)
+    val s = FuelLogRules.summary(fills, trips, System.currentTimeMillis(), ZoneId.systemDefault())
+    var paid by remember { mutableStateOf("") }
+    var litres by remember { mutableStateOf("") }
+    fun money(v: Double, pattern: String = "%,.0f") = context.getString(R.string.care_money, String.format(locale, pattern, v))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glass(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(44.dp).glassKey(CircleShape), contentAlignment = Alignment.Center) {
+                CarIcon(CarIcons.FuelPump, colors.text, Modifier.size(22.dp))
+            }
+            CarLabel(stringResource(R.string.fuel_log_title), 18.sp, colors.text, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((label, value, detail) in listOf(
+                Triple(stringResource(R.string.care_period_month), money(s.monthCost), pluralStringResource(R.plurals.fuel_log_fills, s.monthFills, s.monthFills)),
+                Triple(stringResource(R.string.fuel_log_per_km), s.perKm?.let { money(it, "%.2f") } ?: "–", if (s.perKm == null) stringResource(R.string.fuel_log_per_km_wait) else ""),
+            )) {
+                Column(
+                    Modifier.weight(1f).glassKey(RoundedCornerShape(18.dp)).padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    CarLabel(label, 14.sp, colors.text2, weight = FontWeight.Bold, shrinkToFit = true)
+                    CarLabel(value, 19.sp, colors.text, weight = FontWeight.ExtraBold, tabularNumbers = true, shrinkToFit = true)
+                    if (detail.isNotEmpty()) CarLabel(detail, 13.sp, colors.text2, maxLines = 2)
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { PhoneTextField(paid, { paid = it }, stringResource(R.string.fuel_log_paid_hint), keyboard = KeyboardType.Decimal) }
+            Box(Modifier.weight(1f)) { PhoneTextField(litres, { litres = it }, stringResource(R.string.fuel_log_litres_hint), keyboard = KeyboardType.Decimal) }
+        }
+        PillButton(stringResource(R.string.fuel_log_add), primary = true, modifier = Modifier.fillMaxWidth()) {
+            val cost = parseAmount(paid)?.takeIf { it > 0 } ?: return@PillButton
+            CareStore.addFill(FillUp(System.currentTimeMillis(), cost, parseAmount(litres)?.takeIf { it > 0 }))
+            paid = ""
+            litres = ""
+            EventLog.log("Car care: fill-up added")
+        }
+        fills.takeLast(3).asReversed().forEach { f ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val time = DateUtils.formatDateTime(context, f.at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL)
+                val text = listOfNotNull(time, money(f.cost), f.litres?.let { stringResource(R.string.care_litres, String.format(locale, "%.1f", it)) }).joinToString(" · ")
+                CarLabel(text, 15.sp, colors.text, tabularNumbers = true, modifier = Modifier.weight(1f), maxLines = 1, shrinkToFit = true)
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).clickable { CareStore.removeFill(f) },
+                    contentAlignment = Alignment.Center,
+                ) { CarIcon(CarIcons.Close, colors.text2, Modifier.size(18.dp)) }
+            }
+        }
     }
 }
 

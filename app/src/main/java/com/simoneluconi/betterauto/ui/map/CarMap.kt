@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.ui.map
 
+import com.simoneluconi.betterauto.map.nav.Destination
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -75,6 +76,8 @@ import org.maplibre.android.maps.ImageContent
 import org.maplibre.android.maps.ImageStretches
 import org.maplibre.android.style.layers.TransitionOptions
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import com.simoneluconi.betterauto.map.roads.RoadInfo
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -90,6 +93,7 @@ import com.simoneluconi.betterauto.ui.theme.MapColors
 import com.simoneluconi.betterauto.ui.theme.CarColors
 import kotlinx.coroutines.flow.scan
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
 import kotlin.math.pow
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -119,6 +123,16 @@ import kotlin.math.roundToInt
  * the map leans back while a route is followed (heading up, the "tilted view" setting on); flat otherwise, and far
  * out (an overview), where a tilt would only waste the top of the screen on the horizon.
  */
+/**
+ * The pin on the map, until it is driven to or put away: dropped by a long press (as in Google Maps), or a place
+ * shared on the phone while the car shows BetterAuto ([place]: its name known, else looked up).
+ */
+object DroppedPin {
+    data class Pin(val at: LatLng, val place: Destination? = null)
+
+    var value by mutableStateOf<Pin?>(null)
+}
+
 @Stable
 class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
     var following by mutableStateOf(true)
@@ -586,6 +600,31 @@ fun CarMap(
         }
     }
 
+    // Water that moves: scattered light wavelets over the sea, lakes and rivers' areas, swaying in a slow circle
+    // (a moved pattern is redrawn each frame; a new pattern image is not, MapLibre keeps it per tile)
+    LaunchedEffect(style, night) {
+        val loaded = style ?: return@LaunchedEffect
+        loaded.addImage(WAVES_IMAGE, waveTile(context, night))
+        val layer = loaded.getLayerAs<FillLayer>(WAVES_LAYER) ?: FillLayer(WAVES_LAYER, "openmaptiles").also { l ->
+            l.sourceLayer = "water"
+            l.setFilter(Expression.neq(Expression.get("brunnel"), Expression.literal("tunnel")))
+            l.setProperties(PropertyFactory.fillPattern(WAVES_IMAGE))
+            if (loaded.getLayer("water") != null) loaded.addLayerAbove(l, "water") else loaded.addLayer(l)
+        }
+        val start = SystemClock.uptimeMillis()
+        while (true) {
+            val t = (SystemClock.uptimeMillis() - start) / WAVE_PERIOD_MS * 2 * Math.PI
+            // A circle, a little wider than tall: a swell, not a shake. Small, so the wavelets cross the shore by a hair
+            layer.setProperties(PropertyFactory.fillTranslate(arrayOf((WAVE_SWAY * cos(t)).toFloat(), (WAVE_SWAY * 0.6 * sin(t)).toFloat())))
+            delay(WAVE_FRAME_MS)
+        }
+    }
+
+    // The dropped pin (a long press)
+    LaunchedEffect(style, DroppedPin.value) {
+        showPin(context, style ?: return@LaunchedEffect, DroppedPin.value?.at)
+    }
+
     // The speed cameras near the route, when the cameras setting is on
     LaunchedEffect(style) {
         val loaded = style ?: return@LaunchedEffect
@@ -720,6 +759,11 @@ private fun setUp(
         CameraPosition.Builder().target(LatLng(start.latitude, start.longitude)).zoom(state.zoom).build()
     } else {
         CameraPosition.Builder().target(LatLng(NO_FIX_LAT, NO_FIX_LON)).zoom(NO_FIX_ZOOM).build()
+    }
+    if (interactive) {
+        // A long press drops a pin to drive to; a tap puts it away (and does nothing else while one is up)
+        map.addOnMapLongClickListener { DroppedPin.value = DroppedPin.Pin(it); true }
+        map.addOnMapClickListener { (DroppedPin.value != null).also { DroppedPin.value = null } }
     }
     var byHand = false
     map.addOnCameraMoveStartedListener { reason ->
@@ -977,6 +1021,14 @@ private const val CAMERA_RADIUS_M = 6_000.0
 private const val CAMERA_CELLS = 400.0
 private const val CAMERA_ALONG_STEP_M = 500.0
 private const val CAMERA_SOURCE = "betterauto-cameras"
+private const val PIN_SOURCE = "betterauto-pin"
+private const val PIN_LAYER = "betterauto-pin"
+private const val PIN_IMAGE = "betterauto-pin"
+private const val WAVES_LAYER = "betterauto-waves"
+private const val WAVES_IMAGE = "betterauto-waves"
+private const val WAVE_FRAME_MS = 66L
+private const val WAVE_PERIOD_MS = 4_000.0
+private const val WAVE_SWAY = 3.0
 private const val CAMERA_LAYER = "betterauto-cameras"
 private const val CAMERA_IMAGE = "betterauto-camera-image"
 /** The road-number shield, named in res/raw/map_style.json. */
@@ -1327,6 +1379,99 @@ private fun speedCameras(context: Context): Flow<String> =
                 }
             }
     }
+
+/** The dropped pin, a red map marker standing on the spot, over the route and the names, under the arrow and the car; none: [pin] null. */
+private fun showPin(context: Context, style: Style, pin: LatLng?) {
+    val source = style.getSourceAs<GeoJsonSource>(PIN_SOURCE) ?: GeoJsonSource(PIN_SOURCE).also { s ->
+        style.addSource(s)
+        style.addImage(PIN_IMAGE, pinBitmap(context))
+        val layer = SymbolLayer(PIN_LAYER, PIN_SOURCE).withProperties(
+            PropertyFactory.iconImage(PIN_IMAGE),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+        )
+        val under = style.getLayer(MANEUVER_LINE)?.id ?: style.layers.firstOrNull { it.id.startsWith(LOCATION_LAYERS) }?.id
+        if (under != null) style.addLayerBelow(layer, under) else style.addLayer(layer)
+    }
+    source.setGeoJson(pin?.let { featureCollection(listOf("""{"type":"Feature","geometry":{"type":"Point","coordinates":[${it.longitude},${it.latitude}]}}""")) } ?: EMPTY_FEATURES)
+}
+
+/**
+ * The water's texture: short light wavelets ("~") of different sizes scattered over one tile, drawn again
+ * across its edges so the tile repeats without a seam. The same scatter every time (a fixed seed).
+ */
+// ponytail: about 15 redraws a second while the map is up; a setting to turn it off if it shows on the battery
+private fun waveTile(context: Context, night: Boolean): Bitmap {
+    val d = context.resources.displayMetrics.density
+    val size = (160 * d).roundToInt()
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    val random = kotlin.random.Random(7)
+    repeat(40) {
+        val x = random.nextFloat() * size
+        val y = random.nextFloat() * size
+        // A "~": one and a half sine waves, a few dp long, flat (water seen from above)
+        val half = (4 + random.nextFloat() * 6) * d
+        val amp = (0.8f + random.nextFloat() * 0.8f) * d
+        paint.strokeWidth = (0.8f + random.nextFloat() * 0.6f) * d
+        paint.color = android.graphics.Color.argb(((if (night) 20 else 34) + random.nextInt(24)), 255, 255, 255)
+        for (ox in listOf(-size, 0, size)) for (oy in listOf(-size, 0, size)) {
+            val path = Path()
+            var i = 0
+            while (i <= 12) {
+                val f = i / 12f
+                val px = x + ox - half + 2 * half * f
+                val py = y + oy + amp * kotlin.math.sin(f * 3 * Math.PI).toFloat()
+                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                i++
+            }
+            canvas.drawPath(path, paint)
+        }
+    }
+    return bitmap
+}
+
+/** A modern map marker: a red drop with a white rim and a dark core, its tip on the spot over a soft shadow. */
+private fun pinBitmap(context: Context): Bitmap {
+    val metrics = context.resources.displayMetrics
+    val d = metrics.density
+    val w = 40f * d
+    val h = 54f * d
+    val bitmap = Bitmap.createBitmap(w.roundToInt(), h.roundToInt(), Bitmap.Config.ARGB_8888).apply { density = metrics.densityDpi }
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val cx = w / 2
+    val r = w * 0.36f
+    val cy = r + 3f * d
+    val tip = h - 4f * d
+    // The shadow the tip stands on
+    paint.color = android.graphics.Color.argb(90, 0, 0, 0)
+    canvas.drawOval(RectF(cx - 7f * d, tip - 2.5f * d, cx + 7f * d, tip + 2.5f * d), paint)
+    val drop = Path().apply {
+        moveTo(cx, tip)
+        cubicTo(cx - r * 0.3f, tip - r * 0.8f, cx - r, cy + r * 0.8f, cx - r, cy)
+        arcTo(RectF(cx - r, cy - r, cx + r, cy + r), 180f, 180f)
+        cubicTo(cx + r, cy + r * 0.8f, cx + r * 0.3f, tip - r * 0.8f, cx, tip)
+        close()
+    }
+    paint.color = 0xFFEA4335.toInt()
+    canvas.drawPath(drop, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 2.5f * d
+    paint.color = android.graphics.Color.WHITE
+    canvas.drawPath(drop, paint)
+    paint.style = Paint.Style.FILL
+    paint.color = 0xFFA50E0E.toInt()
+    canvas.drawCircle(cx, cy, r * 0.38f, paint)
+    return bitmap
+}
 
 /** The speed cameras as GeoJSON points (an empty collection with none, or with the cameras setting off). */
 private fun showCameras(context: Context, style: Style, geoJson: String) {

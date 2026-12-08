@@ -44,14 +44,14 @@ object PlaceSearch {
         .followRedirects(true)
         .build()
 
-    /** Places matching [query], best first, near the car when its position is known. */
-    suspend fun search(context: Context, query: String, limit: Int = 8): List<PlaceResult> = withContext(Dispatchers.IO) {
+    /** Places matching [query], best first, near [around] (a dropped pin), else near the car when its position is known. */
+    suspend fun search(context: Context, query: String, limit: Int = 8, around: Pair<Double, Double>? = null): List<PlaceResult> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.isEmpty()) return@withContext emptyList()
         savedPlace(context, q)?.let { return@withContext listOf(PlaceResult(it, distanceFromCar(it))) }
         // With no map on screen (the phone's search page) there is no fix: without a position the results would
         // come from anywhere in the world
-        val near = MapLocation.fix.value?.let { it.latitude to it.longitude } ?: lastKnown(context)
+        val near = around ?: MapLocation.fix.value?.let { it.latitude to it.longitude } ?: lastKnown(context)
         val (google, osm) = coroutineScope {
             val g = async {
                 if (BuildConfig.PLACES_KEY.isEmpty()) geocoder(context, q, limit, near)
@@ -195,6 +195,21 @@ object PlaceSearch {
             Destination(a.featureName?.takeIf { it.any(Char::isLetter) } ?: line ?: query, line, a.latitude, a.longitude)
         }
     }.getOrDefault(emptyList())
+
+    /**
+     * The place at a dropped pin, named from the phone's geocoder (the street, else the area, else the address), the
+     * coordinates when it knows nothing there or is offline.
+     */
+    @Suppress("DEPRECATION")
+    suspend fun at(context: Context, lat: Double, lon: Double): Destination = withContext(Dispatchers.IO) {
+        val a = runCatching { Geocoder(context, com.simoneluconi.betterauto.settings.AppLocales.voice(context)).getFromLocation(lat, lon, 1)?.firstOrNull() }.getOrNull()
+        val line = a?.getAddressLine(0)
+        Destination(pinName(a?.thoroughfare, a?.subLocality, a?.locality, line, lat = lat, lon = lon), line, lat, lon)
+    }
+
+    /** The first of these with a letter in it (a house number or a plus code is no name), else the coordinates. */
+    internal fun pinName(vararg names: String?, lat: Double, lon: Double): String =
+        names.firstOrNull { n -> n != null && n.any(Char::isLetter) && !n.contains('+') } ?: "%.5f, %.5f".format(java.util.Locale.ROOT, lat, lon)
 
     private fun distanceFromCar(d: Destination): Double? =
         MapLocation.fix.value?.let { distanceM(it.latitude, it.longitude, d.latitude, d.longitude) }

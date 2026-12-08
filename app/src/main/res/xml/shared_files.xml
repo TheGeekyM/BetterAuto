@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Files other apps may read when the user shares them: only the diagnostic log (DiagnosticLog) -->
+<!-- Files other apps may read when the user shares them: the diagnostic log (DiagnosticLog), the parked car's photo
+     (the camera app writes it, the gallery shows it; ParkedCarViews) -->
 <paths>
     <cache-path name="diagnostics" path="diagnostics/" />
+    <files-path name="parked" path="parked/" />
 </paths>

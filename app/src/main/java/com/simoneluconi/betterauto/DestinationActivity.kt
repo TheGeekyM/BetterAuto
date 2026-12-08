@@ -97,7 +97,15 @@ class DestinationActivity : ComponentActivity() {
             lifecycleScope.launch {
                 val found = PlaceSearch.resolve(this@DestinationActivity, shared.first, shared.second)
                 resolving = false
-                if (found != null && Trip.places.value.isEmpty()) {
+                if (found != null && com.simoneluconi.betterauto.projection.Projection.active != null) {
+                    // The car shows BetterAuto: a pin on its map to look at first (Go, a stop, Home...), as in Google Maps
+                    com.simoneluconi.betterauto.ui.map.DroppedPin.value = com.simoneluconi.betterauto.ui.map.DroppedPin.Pin(
+                        org.maplibre.android.geometry.LatLng(found.latitude, found.longitude), found,
+                    )
+                    com.simoneluconi.betterauto.settings.LauncherSettings.get(this@DestinationActivity).setSection(com.simoneluconi.betterauto.settings.Section.MAP)
+                    Toast.makeText(this@DestinationActivity, R.string.map_pin_shown, Toast.LENGTH_SHORT).show()
+                    finish()
+                } else if (found != null && Trip.places.value.isEmpty()) {
                     startTrip(this@DestinationActivity, found)
                     finish()
                 } else if (found != null) {

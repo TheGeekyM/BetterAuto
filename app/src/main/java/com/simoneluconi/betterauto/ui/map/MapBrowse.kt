@@ -1,6 +1,13 @@
 package com.simoneluconi.betterauto.ui.map
 
 import android.content.Context
+import com.simoneluconi.betterauto.EventLog
+import com.simoneluconi.betterauto.map.nav.PlaceResult
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import com.simoneluconi.betterauto.map.nav.PlaceSearch
+import org.maplibre.android.geometry.LatLng
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -176,7 +183,7 @@ private fun chipLook(chip: MapChip): Pair<ImageVector, Int> = when (chip) {
 
 /** One chip: glass, its icon and its name; the assistant's icon in the accent. */
 @Composable
-private fun Chip(icon: ImageVector, label: String, accent: Boolean, onClick: () -> Unit) {
+internal fun Chip(icon: ImageVector, label: String, accent: Boolean, onClick: () -> Unit) {
     val colors = LocalCarColors.current
     val shape = RoundedCornerShape(50)
     Row(
@@ -261,3 +268,95 @@ internal fun MapPlaceCard(road: RoadState?, width: Dp, recents: Int, onOpen: () 
 
 private val PILL_HEIGHT = 60.dp
 private val CHIP_HEIGHT = 48.dp
+
+/**
+ * The dropped pin's card, as in Google Maps: its name (the shared place's, else the street or area at it), its
+ * address and how far; Go ([Trip.choose]: during a trip, a stop or the new destination); save it as Home or Work,
+ * share it (the phone's share sheet), or the gas stations, parking and restaurants around it, each a tap to go.
+ * The address comes a moment after (the geocoder): Go does not wait for it.
+ */
+@Composable
+internal fun PinCard(
+    pin: DroppedPin.Pin,
+    width: Dp,
+    onGo: (Destination) -> Unit,
+    onSaved: (Int) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalCarColors.current
+    val context = LocalContext.current
+    val units = rememberUnits()
+    val lat = pin.at.latitude
+    val lon = pin.at.longitude
+    val place by produceState(pin.place ?: Destination(PlaceSearch.pinName(lat = lat, lon = lon), null, lat, lon), pin) {
+        if (pin.place == null) value = PlaceSearch.at(context, lat, lon)
+    }
+    var nearby by remember(pin) { mutableStateOf<MapChip?>(null) }
+    val around by produceState<List<PlaceResult>?>(null, pin, nearby) {
+        value = null
+        val q = nearby?.let { chipQuery(context, it) } ?: return@produceState
+        value = runCatching { PlaceSearch.search(context, q, around = lat to lon) }.getOrDefault(emptyList())
+            .sortedBy { distanceM(lat, lon, it.destination.latitude, it.destination.longitude) }.take(NEARBY_ROWS)
+    }
+    val distance = MapLocation.fix.value?.let { distanceM(it.latitude, it.longitude, lat, lon) }
+    Column(
+        modifier
+            .width(width)
+            .shadow(8.dp, RoundedCornerShape(28.dp), clip = false)
+            .glass(RoundedCornerShape(28.dp)) { it.glass }
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CarLabel(place.name, 24.sp, colors.text, weight = FontWeight.ExtraBold, maxLines = 2, shrinkToFit = true)
+        listOfNotNull(place.address?.takeIf { it != place.name }, distance?.let { distanceText(it, units) }).joinToString(" · ").takeIf { it.isNotEmpty() }
+            ?.let { CarLabel(it, 17.sp, colors.text2, maxLines = 2) }
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Chip(CarIcons.Home, stringResource(R.string.map_pin_set_home), accent = false) {
+                Destinations.save(SavedPlace.HOME, place)
+                onSaved(R.string.map_pin_saved_home)
+            }
+            Chip(CarIcons.Work, stringResource(R.string.map_pin_set_work), accent = false) {
+                Destinations.save(SavedPlace.WORK, place)
+                onSaved(R.string.map_pin_saved_work)
+            }
+            Chip(CarIcons.Share, stringResource(R.string.map_pin_share), accent = false) { sharePlace(context, place) }
+            for (chip in listOf(MapChip.GAS, MapChip.PARKING, MapChip.RESTAURANTS)) {
+                val (icon, label) = chipLook(chip)
+                Chip(icon, stringResource(label), accent = nearby == chip) { nearby = if (nearby == chip) null else chip }
+            }
+        }
+        if (nearby != null) {
+            val found = around
+            when {
+                found == null -> CarLabel(stringResource(R.string.nav_searching), 17.sp, colors.text2)
+                found.isEmpty() -> CarLabel(stringResource(R.string.nav_search_none), 17.sp, colors.text2)
+                else -> for (r in found) {
+                    val d = r.destination
+                    val fromPin = distanceM(lat, lon, d.latitude, d.longitude)
+                    PanelRow(chipLook(nearby!!).first, d.name, distanceText(fromPin, units), Modifier) { onGo(d) }
+                }
+            }
+        }
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ChoicePill(stringResource(R.string.map_pin_go), primary = true, knob = false, Modifier.weight(1f)) { onGo(place) }
+            ChoicePill(stringResource(R.string.voice_call_cancel), primary = false, knob = false, Modifier.weight(1f), onClose)
+        }
+    }
+}
+
+/** The phone's share sheet with the place's name and a map link anyone can open. */
+private fun sharePlace(context: Context, place: Destination) {
+    val link = "https://maps.google.com/?q=%.6f,%.6f".format(java.util.Locale.ROOT, place.latitude, place.longitude)
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_TEXT, "${place.name}\n$link")
+    runCatching {
+        context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure { EventLog.log("Map: sharing a pin failed: $it") }
+}
+
+// Two: with more the card no longer fits a car's short screen
+private const val NEARBY_ROWS = 2

@@ -55,6 +55,8 @@ object CameraWatch {
     private suspend fun follow(context: Context) {
         // The cameras already said, by id: once each, until the car is well past them
         val said = HashSet<Long>()
+        // The cameras chimed at (over their limit near them): once each, the same way
+        val chimed = HashSet<Long>()
         // A camera held while another voice speaks (a navigation prompt, a message): looked at often, said as it ends
         var holding: Long? = null
         var held = false
@@ -67,7 +69,9 @@ object CameraWatch {
                 _ahead.value = null
                 continue
             }
-            said.removeAll { id -> cameras.firstOrNull { it.id == id }?.let { distanceM(fix.latitude, fix.longitude, it.latitude, it.longitude) > FORGET_M } ?: true }
+            val gone = { id: Long -> cameras.firstOrNull { it.id == id }?.let { distanceM(fix.latitude, fix.longitude, it.latitude, it.longitude) > FORGET_M } ?: true }
+            said.removeAll(gone)
+            chimed.removeAll(gone)
             val nav = Navigation.state.value?.takeIf { !it.arrived && !it.rerouting }
             val moving = (fix.speedMs ?: 0f) > MOVING_MS
             val found = when {
@@ -88,6 +92,11 @@ object CameraWatch {
             val (camera, metres) = found
             val limit = camera.maxspeedKmh ?: RoadInfo.state.value?.limit?.kmh?.roundToInt()
             _ahead.value = CameraAhead(camera, metres, limit)
+            if (camera.id !in chimed && tooFast((fix.speedMs ?: 0f) * 3.6, limit, metres)) {
+                chimed += camera.id
+                EventLog.log("Cameras: over the camera's limit near it, chime")
+                AssistVoice.chime(loud = true)
+            }
             if (camera.id in said || !moving) continue
             // The distance when the voice starts, the fix being up to a second old; too close to be of use: kept quiet
             val spoken = WarningDistance.spoken(
@@ -131,6 +140,10 @@ object CameraWatch {
         return out.takeIf { it.size >= 4 }?.toDoubleArray()
     }
 
+    /** Over [limit] by more than [OVER_KMH] within [CHIME_M] of the camera: time to brake, said with a loud chime. */
+    internal fun tooFast(kmh: Double, limit: Int?, metres: Double): Boolean =
+        limit != null && metres <= CHIME_M && kmh > limit + OVER_KMH
+
     /** The distance as a driver hears it: 50 m steps near, 100 m farther. */
     internal fun rounded(metres: Double): Int {
         val step = if (metres < 300) 50 else 100
@@ -138,6 +151,8 @@ object CameraWatch {
     }
 
     private const val TICK_MS = 1_000L
+    private const val CHIME_M = 300.0
+    private const val OVER_KMH = 5
     /** While a camera waits for another voice to end. */
     private const val HOLD_TICK_MS = 150L
     private const val ROAD_STEP_M = 25.0

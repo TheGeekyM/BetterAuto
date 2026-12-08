@@ -8,6 +8,19 @@ version and date.
 
 ### English
 
+- The sea, lakes and wide rivers on the map look like water: small light wavelets that sway slowly.
+- Long press on the map drops a pin, as in Google Maps: a card with the street or area, its address and how far,
+  and Go (during a trip: a stop or the new destination). A tap on the map, Cancel or Back puts it away.
+- The pin's card also saves the place as Home or Work, shares it (name and map link, from the phone's share sheet),
+  and lists the 2 nearest gas stations, parking or restaurants around it, each a tap to go. The pin is a red map
+  marker.
+- A place shared to BetterAuto on the phone while the car shows it becomes a pin on the car's map, to look at
+  before going.
+- Speed cameras: over the camera's limit (by more than 5 km/h) within 300 m of it, a loud chime, once per camera.
+- Parked car (phone app): a photo of the spot (floor, pillar number), taken with the camera app; tap to see it full
+  size. It goes when the car is parked again or forgotten.
+- Fuel log (phone app, Drives): type each fill-up (amount, litres if known); this month's spend and the fuel cost
+  per km, worked out from the fill-ups and the trips between them.
 - Map search in the car remembers what was searched: before typing, the side beside the keyboard lists the recent
   searches (a tap searches again) and the recent places, instead of staying empty.
 - The phone section in clear glass: the tabs one glass bar with the open one tinted, recents, favorites and contacts
