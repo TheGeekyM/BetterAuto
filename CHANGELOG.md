@@ -8,6 +8,8 @@ version and date.
 
 ### English
 
+- The cast button asks first: a card over the dimmed screen, "Show the phone screen on the car?", with Cancel and
+  Show on the car (the knob starts there; Back or a tap outside cancels).
 - More of the assistant in its own recorded voice (Autonoe), with no Gemini request: the greeting (صباح الخير /
   مساء الخير), speed cameras (رادار + the distance + the limit), the rest, drowsiness and low-fuel reminders and their
   questions. They were spoken by the phone's voice once the free Gemini key's few daily voice requests were spent.

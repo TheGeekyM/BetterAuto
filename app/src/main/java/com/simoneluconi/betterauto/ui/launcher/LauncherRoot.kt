@@ -290,6 +290,10 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                                 return@onPreviewKeyEvent true
                             }
                         }
+                        if ((event.key == Key.Back || event.key == Key.Escape) && CastConfirm.open.value) {
+                            if (!down) CastConfirm.close()
+                            return@onPreviewKeyEvent true
+                        }
                         // Then the editors, one level at a time, wherever the focus is
                         if ((event.key == Key.Back || event.key == Key.Escape) && (BarEditor.open.value || HomeEdit.active.value)) {
                             if (!down) {
@@ -345,7 +349,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                             else -> null
                         }
                         val panelOpen = ArrivalPanelShown.value || NavOverlayShown.value || VoiceAssistant.onScreen || TriviaGame.active ||
-                            BarEditor.open.value || HomeEdit.active.value || SayGuide.open.value
+                            BarEditor.open.value || HomeEdit.active.value || SayGuide.open.value || CastConfirm.open.value
                         if (shownCall == null && hasFocus && !panelOpen && nudge != null) {
                             if (railHasFocus) {
                                 if (event.key == toScreen) {
@@ -481,6 +485,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                             .padding(top = 10.dp, start = 24.dp, end = 24.dp),
                     )
                 }
+                CastConfirmDialog(Modifier.fillMaxSize())
                 if (debug) DebugOverlay(Modifier.align(Alignment.TopEnd).padding(top = 88.dp, end = 28.dp))
             }
         }

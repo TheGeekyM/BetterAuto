@@ -58,7 +58,6 @@ import com.simoneluconi.betterauto.settings.Section
 import com.simoneluconi.betterauto.ui.CarIcon
 import com.simoneluconi.betterauto.ui.CarIcons
 import com.simoneluconi.betterauto.ui.carClickable
-import com.simoneluconi.betterauto.projection.Projection
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.ui.theme.glass
 
@@ -184,7 +183,7 @@ fun AppRail(
             if (phoneScreen) RailButton(
                 CarIcons.Cast, stringResource(R.string.rail_phone_screen), selected = false,
                 onLongClick = { BarEditor.open(null) },
-            ) { Projection.active?.showPhone(true) }
+            ) { CastConfirm.ask() }
             RailButton(
                 CarIcons.Settings, stringResource(R.string.nav_settings), section == Section.SETTINGS,
                 modifier = if (focused == null) Modifier.focusRequester(firstFocus) else Modifier,

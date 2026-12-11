@@ -276,6 +276,9 @@
     <string name="settings_video_on_car">Phone screen button</string>
     <string name="settings_video_on_car_desc">A button in the bar shows the phone\'s screen on the car, to watch YouTube or a film, until you tap \"Back to BetterAuto\". To use the phone\'s screen by touch from the car, turn on BetterAuto in the phone\'s Settings → Accessibility.</string>
     <string name="rail_phone_screen">Phone screen</string>
+    <string name="cast_confirm_title">Show the phone screen on the car?</string>
+    <string name="cast_confirm_text">Everything on your phone will appear on the car\'s display.</string>
+    <string name="cast_confirm_cancel">Cancel</string>
     <string name="mirror_back_to_launcher">Back to BetterAuto</string>
     <string name="mirror_touch_service_description">Lets the car\'s touch screen use the phone while it shows a video there, and puts a \"Back to BetterAuto\" button over it. It notes which app is open, to know when a video plays; BetterAuto reads nothing on the screen.</string>
     <string name="settings_unknown_audio">Audio of unknown type</string>

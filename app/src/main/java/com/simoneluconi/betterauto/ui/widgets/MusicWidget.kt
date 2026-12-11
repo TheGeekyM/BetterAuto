@@ -1,6 +1,5 @@
 package com.simoneluconi.betterauto.ui.widgets
 
-import com.simoneluconi.betterauto.projection.Projection
 import com.simoneluconi.betterauto.projection.PhoneMirror
 import com.simoneluconi.betterauto.projection.MirrorTouchService
 import com.simoneluconi.betterauto.media.MediaApps
@@ -315,7 +314,7 @@ private fun PhoneVideoPlaying(packageName: String) {
         Row(
             Modifier
                 .contentFocus()
-                .carClickable(RoundedCornerShape(50), stringResource(R.string.rail_phone_screen)) { Projection.active?.showPhone(true) }
+                .carClickable(RoundedCornerShape(50), stringResource(R.string.rail_phone_screen)) { com.simoneluconi.betterauto.ui.launcher.CastConfirm.ask() }
                 .glassKey(RoundedCornerShape(50), colors.accent)
                 .padding(horizontal = 28.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
