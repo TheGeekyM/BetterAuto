@@ -16,6 +16,7 @@ import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
+import android.os.SystemClock
 import android.os.Handler
 import android.os.IBinder
 import android.provider.Settings
@@ -376,16 +377,20 @@ class AapService : Service() {
         }
         thread(name = "aap-session") {
             var restart: AapSession.HeadUnitRestarted? = null
+            val began = SystemClock.elapsedRealtime()
+            var count = restarts
             try {
                 newSession.run()
             } catch (e: AapSession.HeadUnitRestarted) {
-                if (restarts < MAX_HEAD_UNIT_RESTARTS) {
-                    EventLog.log("Head unit started over on the same link, new session (${restarts + 1} of $MAX_HEAD_UNIT_RESTARTS)")
+                // Only quick restarts in a row count toward giving up: a session that ran a while starts the count again
+                if (SystemClock.elapsedRealtime() - began >= STABLE_RESTART_MS) count = 0
+                if (count < MAX_HEAD_UNIT_RESTARTS) {
+                    EventLog.log("Head unit started over on the same link, new session (${count + 1} of $MAX_HEAD_UNIT_RESTARTS)")
                     // Our channels stop sending before the new session answers, so the car's handshake sees only its own
                     newSession.closeForRestart()
                     restart = e
                 } else {
-                    EventLog.log("Session ended: the head unit started over $restarts times on this link")
+                    EventLog.log("Session ended: the head unit started over $count times on this link")
                 }
             } catch (e: Exception) {
                 EventLog.log("Session ended: $e")
@@ -396,7 +401,7 @@ class AapService : Service() {
                 newSession.close()
                 main.post {
                     if (restart != null && session === newSession) {
-                        startSession(transport, newLink, label, restart.versionRequest, restarts + 1)
+                        startSession(transport, newLink, label, restart.versionRequest, count + 1)
                     } else {
                         // Replaced or stopped meanwhile: the link kept open for the restart goes too
                         if (restart != null) runCatching { transport.close() }
@@ -432,10 +437,13 @@ class AapService : Service() {
             override fun onStop() {
                 EventLog.log("Audio capture consent ended")
                 CarAudio.setProjection(null)
+                // Its mirror is gone with it: the launcher back on the car rather than the phone's last picture, frozen
+                Projection.active?.let { if (it.showingPhone) it.showPhone(false) }
             }
         }, main)
         EventLog.log("Audio capture consent granted")
         CarAudio.setProjection(projection)
+        Projection.active?.prepareMirror()
     }
 
     private fun onSessionEnded(ended: AapSession) {
@@ -532,6 +540,7 @@ class AapService : Service() {
 
         /** New sessions on one link for a head unit that keeps starting over, before we let the link go. */
         private const val MAX_HEAD_UNIT_RESTARTS = 5
+        private const val STABLE_RESTART_MS = 20_000L
         /** Stops a wireless connection on its way, or ends the wireless session. */
         const val ACTION_CANCEL_WIRELESS = "com.simoneluconi.betterauto.CANCEL_WIRELESS"
         /** Tries after the first, and the pause between them. */

@@ -73,6 +73,9 @@ class Projection(val context: Context) {
             // "hi batata", while the setting is on
             com.simoneluconi.betterauto.voice.wake.WakeListener.start(context)
             EventLog.log("Projection started: ${width}x$height @ $densityDpi dpi")
+            prepareMirror()
+            // The head unit started over while the car showed the phone's screen: it comes back, not the launcher
+            if (SystemClock.uptimeMillis() - phoneLeftAt < PHONE_BACK_WITHIN_MS && CarAudio.mediaProjection != null) showPhone(true)
         } catch (e: Exception) {
             EventLog.log("Projection failed: $e")
         }
@@ -92,7 +95,10 @@ class Projection(val context: Context) {
 
     fun stop() = main.post {
         if (active === this) active = null
-        if (showingPhone) leavePhone()
+        if (showingPhone) {
+            leavePhone()
+            phoneLeftAt = SystemClock.uptimeMillis()
+        }
         surface = null
         if (presentation != null) {
             NowPlaying.release()
@@ -281,6 +287,15 @@ class Projection(val context: Context) {
         }, 1000)
     }
 
+    /**
+     * The mirror made as soon as there is a consent, idle (no surface) until the phone's screen is asked for:
+     * Android stops a capture that made no display within 5 minutes of its consent ("a token that has timed out"),
+     * which took the car's sound with it when the phone's screen was asked for later.
+     */
+    fun prepareMirror() = main.post {
+        if (width > 0) CarAudio.mediaProjection?.let { mirrorFor(it) }
+    }
+
     /** One mirror of the phone's screen per consent: Android lets a capture make a single display. */
     private fun mirrorFor(capture: MediaProjection): VirtualDisplay? {
         if (mirrorOwner === capture) mirrorDisplay?.let {
@@ -366,6 +381,10 @@ class Projection(val context: Context) {
         // The mirror lives as long as the consent it came from, across sessions (a head unit starting over)
         private var mirrorDisplay: VirtualDisplay? = null
         private var mirrorOwner: MediaProjection? = null
+
+        /** When a session ended while the car showed the phone's screen, for the next one (a head unit starting over). */
+        private var phoneLeftAt = Long.MIN_VALUE / 2
+        private const val PHONE_BACK_WITHIN_MS = 10_000L
 
         private const val SCREEN_ON_MAX_MS = 4 * 60 * 60 * 1000L
         private const val MAX_STROKE_POINTS = 200

@@ -240,6 +240,7 @@ object NowPlaying {
         if (users > 0) return
         sessionManager?.removeOnActiveSessionsChangedListener(sessionsListener)
         sessionManager = null
+        watch(emptyList())
         attach(null)
     }
 
@@ -461,11 +462,36 @@ object NowPlaying {
     // The call sessions skipped last time, so each is logged once
     private var skippedCalls = emptySet<String>()
 
+    // Every music app's playback, not only the followed one's (the list of sessions does not change when one of them
+    // starts playing): the app that starts playing takes the music player over, as on a car's Bluetooth
+    private val watched = HashMap<MediaSession.Token, Pair<PlatformController, PlatformController.Callback>>()
+
+    private fun watch(sessions: List<PlatformController>) {
+        val tokens = sessions.map { it.sessionToken }.toSet()
+        watched.keys.filter { it !in tokens }.forEach { token -> watched.remove(token)?.let { (c, cb) -> c.unregisterCallback(cb) } }
+        for (session in sessions) {
+            if (session.sessionToken in watched || session.packageName == appContext.packageName || session.packageName in CALL_SESSIONS) continue
+            val callback = object : PlatformController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) {
+                    if (state?.state != PlaybackState.STATE_PLAYING || session.sessionToken == attachedToken) return
+                    EventLog.log("Now playing: ${session.packageName} started playing, the music player follows it")
+                    attach(session)
+                }
+            }
+            session.registerCallback(callback, main)
+            watched[session.sessionToken] = session to callback
+        }
+    }
+
     private fun onSessionsChanged(sessions: List<PlatformController>?) {
+        watch(sessions.orEmpty())
         val calls = sessions.orEmpty().map { it.packageName }.filter { it in CALL_SESSIONS }.toSet()
         (calls - skippedCalls).forEach { EventLog.log("Now playing: $it is a call, not followed") }
         skippedCalls = calls
-        val best = pickSession(sessions.orEmpty(), appContext.packageName, { it.packageName }) {
+        // The followed app while it still plays: another one playing too does not take it away (the last to start does)
+        val current = sessions.orEmpty().firstOrNull { it.sessionToken == attachedToken }
+            ?.takeIf { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        val best = current ?: pickSession(sessions.orEmpty(), appContext.packageName, { it.packageName }) {
             it.playbackState?.state == PlaybackState.STATE_PLAYING
         }
         if (best?.sessionToken == attachedToken) {

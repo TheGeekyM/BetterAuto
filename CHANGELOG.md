@@ -8,6 +8,17 @@ version and date.
 
 ### English
 
+- More of the assistant in its own recorded voice (Autonoe), with no Gemini request: the greeting (صباح الخير /
+  مساء الخير), speed cameras (رادار + the distance + the limit), the rest, drowsiness and low-fuel reminders and their
+  questions. They were spoken by the phone's voice once the free Gemini key's few daily voice requests were spent.
+- The music player follows whichever app starts playing (Square, YouTube Music, YouTube...), as a car's Bluetooth
+  does: switching apps on the phone no longer leaves the player on the old one.
+- The phone's screen on the car comes back by itself after the head unit starts the link over, and the car goes
+  back to the launcher (not a frozen picture) when the screen sharing is stopped on the phone.
+- Fixed: asking for the phone's screen on the car more than 5 minutes after the car audio consent stopped the
+  capture, and the car's sound with it (Android's limit on a consent that made no display yet).
+- A head unit that starts the link over about once a minute no longer drops the car after 5 times: only quick
+  restarts in a row count.
 - Rain radar on the car's map: the last hour of rain (RainViewer) loops softly over the map, refreshed every
   10 minutes.
 - At night the home screen's background is a starry sky with the moon in tonight's real phase.

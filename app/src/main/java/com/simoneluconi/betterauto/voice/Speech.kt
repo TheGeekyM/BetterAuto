@@ -90,6 +90,18 @@ object Speech {
         R.string.voice_call_hint to "call_hint", R.string.voice_call_unknown to "call_unknown",
         R.string.hazard_removed to "hazard_removed", R.string.hazard_saved to "hazard_saved",
         R.string.hazard_no_position to "hazard_no_position", R.string.hazard_reports_off to "hazard_reports_off",
+        // The assistant's own fixed lines (Autonoe only): spoken at no cost, the live Gemini voice's daily free quota
+        // being spent within a few lines
+        R.string.assist_brief_morning to "brief_morning", R.string.assist_brief_morning_named to "brief_morning",
+        R.string.assist_brief_evening to "brief_evening", R.string.assist_brief_evening_named to "brief_evening",
+        R.string.assist_brief_night to "brief_night", R.string.assist_brief_night_named to "brief_night",
+        R.string.assist_climate_declined to "climate_declined", R.string.assist_climate_hint to "climate_hint",
+        R.string.assist_drowsy_again to "drowsy_again", R.string.assist_drowsy_again_named to "drowsy_again",
+        R.string.assist_drowsy_hint to "drowsy_hint", R.string.assist_drowsy_rest to "drowsy_rest",
+        R.string.assist_drowsy_rest_hint to "drowsy_rest_hint", R.string.assist_fuel_low to "fuel_low",
+        R.string.assist_fuel_declined to "fuel_declined", R.string.assist_fuel_hint to "fuel_hint",
+        R.string.assist_rest_first to "rest_first", R.string.assist_rest_again to "rest_again",
+        R.string.nav_ask_faster_hint to "faster_hint",
     )
 
     /** Recorded as the hazard's words then the distance clip ("حفرة قدام" + "بعد ميتين متر"). */
@@ -102,6 +114,16 @@ object Speech {
     private fun clipsFor(context: Context, text: String): List<String>? {
         val res = AppLocales.voiceContext(context).resources
         VoiceClips.recordedFor(text, Recorded.entries.associate { (id, clip) -> res.getString(id) to clip })?.let { return listOf(it) }
+        res.getStringArray(R.array.assist_drowsy_ok).indexOf(text).takeIf { it >= 0 }?.let { return listOf("drowsy_ok${it + 1}") }
+        // A speed camera: "رادار" + "بعد ميتين متر" (+ "السرعة ستين")
+        val numbers = Regex("\\p{Nd}+").findAll(text).map { m -> m.value.map(Character::getNumericValue).joinToString("").toInt() }.toList()
+        val camera = when {
+            numbers.size == 2 && VoiceClips.recordedFor(text, mapOf(res.getString(R.string.assist_camera_ahead) to "")) != null ->
+                listOf("limit_${numbers[1]}")
+            numbers.size == 1 && VoiceClips.recordedFor(text, mapOf(res.getString(R.string.assist_camera_ahead_no_limit) to "")) != null -> emptyList()
+            else -> null
+        }
+        if (camera != null) return VoiceClips.distance(numbers[0].toDouble())?.let { listOf("camera", it) + camera }
         val clip = VoiceClips.recordedFor(text, Ahead.entries.associate { (id, clip) -> res.getString(id) to clip }) ?: return null
         // The metres in it, in whichever digits the language writes
         val metres = text.filter(Char::isDigit).map(Character::getNumericValue).joinToString("").toIntOrNull() ?: return null

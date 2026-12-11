@@ -153,7 +153,7 @@ class Gemini(private val base: String = BASE, sttTimeoutMs: Long = 12_000, ttsTi
             }
         }
 
-        const val NO_CREDITS = "Gemini has no credits left: add billing in AI Studio"
+        const val NO_CREDITS = "Gemini limit reached (the free daily quota, or the paid credits, are used up)"
 
         /** Out of credits said plainly; else the status and Google's message (which never quotes the key). */
         fun failure(what: String, code: Int, body: String): IOException {
