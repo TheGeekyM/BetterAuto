@@ -163,10 +163,10 @@
     <string name="nav_spoken_stop_soon">your stop, %1$s</string>
     <string name="nav_spoken_destination_now">You are arriving at your destination, %1$s</string>
     <string name="nav_spoken_destination_soon">your destination, %1$s</string>
-    <string name="nav_other_routes">Other routes</string>
     <string name="nav_route_slower">+%1$d min</string>
-    <string name="nav_route_same">About the same time</string>
-    <string name="nav_route_keep">Keep: %1$s</string>
+    <string name="nav_route_faster">−%1$d min</string>
+    <string name="nav_route_same_short">Same time</string>
+    <string name="nav_route_keep">Keep</string>
     <string name="nav_spoken_faster">A faster route with less traffic: %1$d minutes saved</string>
     <string name="nav_spoken_with_lanes">%1$s, %2$s</string>
     <plurals name="nav_spoken_lanes_left">
@@ -817,6 +817,12 @@
     <string name="settings_map_orientation_desc">Direction of travel: the map turns with the car and looks ahead. North up: north always stays at the top.</string>
     <string name="option_map_heading">Direction of travel</string>
     <string name="option_map_north">North up</string>
+    <string name="settings_car_icon">Your car on the map</string>
+    <string name="settings_car_icon_desc">How your car is drawn on the map: the navigation arrow, or a car seen from above. Or one of three 3D cars. A long press on it on the map also lets you choose.</string>
+    <string name="option_car_icon_arrow">Arrow</string>
+    <string name="option_car_icon_car">Red sedan</string>
+    <string name="option_car_icon_suv">Black SUV</string>
+    <string name="option_car_icon_sport">White sports car</string>
     <string name="settings_map_zoom">Default zoom</string>
     <string name="settings_map_zoom_desc">How close the map is when it opens and when it comes back to the car. The knob still zooms in and out.</string>
     <string name="option_map_close">Close</string>

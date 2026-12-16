@@ -67,4 +67,14 @@ class JunctionRulesTest {
         assertEquals(1, runs.size)
         assertEquals(6, runs[0].size)
     }
+
+    @Test
+    fun pointBeforeWalksBackAlongTheWayIn() {
+        // Straight up the y axis to the junction: 100 m long
+        val approach = doubleArrayOf(0.0, -100.0, 0.0, -40.0, 0.0, 0.0)
+        assertEquals(0.0 to -30.0, JunctionRules.pointBefore(approach, 30.0))
+        assertEquals(0.0 to -70.0, JunctionRules.pointBefore(approach, 70.0))
+        // Farther back than drawn: its start
+        assertEquals(0.0 to -100.0, JunctionRules.pointBefore(approach, 400.0))
+    }
 }

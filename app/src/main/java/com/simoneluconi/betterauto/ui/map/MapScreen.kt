@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,7 +48,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -260,11 +263,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                     PlanningCard(waiting, places, onRetry = { Navigation.retry() }, onEnd = { Navigation.end() })
                 } else {
                     // On a short frame with the cards stacked, the arrival card takes the maneuver card's place
-                    if (!(arrivalShown && !sideBySide && short)) nav?.let { ManeuverCard(it, onEnd = { Navigation.end() }, junctionShown = junctionOn) }
-                    // Other routes, offered for a while as the trip starts
-                    nav?.takeIf { alternatives.isNotEmpty() }?.let {
-                        RouteChoiceCard(it.route, alternatives, onChoose = { r -> Navigation.chooseRoute(r) }, onKeep = { Navigation.dismissRoutes() })
-                    }
+                    if (!(arrivalShown && !sideBySide && short)) nav?.let { ManeuverCard(it, junctionShown = junctionOn) }
                     if (!sideBySide) sideCard()
                 }
                 MapStatus()
@@ -307,17 +306,35 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             RouteStrip(it, places, vertical = stripVertical, modifier = Modifier.matchParentSize().padding(18.dp))
         }
 
+        // The trip along the bottom as in Google Maps, with the other routes while they are offered (the arrival card
+        // takes its place); the speed, the road's name and the rest at the bottom go up above it, whatever its height
+        val tripSheet = nav != null && planning == null && !arrivalShown
+        val density = LocalDensity.current
+        var sheetHeight by remember { mutableStateOf(0.dp) }
+        val lift = if (tripSheet) sheetHeight + 12.dp else 0.dp
+        nav?.takeIf { tripSheet }?.let {
+            TripSheet(
+                it, alternatives,
+                onChoose = { r -> Navigation.chooseRoute(r) },
+                onKeep = { Navigation.dismissRoutes() },
+                onEnd = { Navigation.end() },
+                // As wide as what it shows, at the bottom left: the map keeps the rest of the bottom
+                modifier = Modifier.align(Alignment.BottomStart)
+                    .padding(start = 18.dp + startInset, end = 18.dp + BUTTON_SIZE + 14.dp, bottom = 18.dp)
+                    .onSizeChanged { size -> sheetHeight = with(density) { size.height.toDp() } },
+            )
+        }
         // The road under the car: its limit at the bottom left, as on a factory display, its name in the middle
         // (browsing, the name is in the place card)
         road?.takeIf { !browse }?.let { current ->
-            RoadNamePill(current, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
+            RoadNamePill(current, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp + lift))
         }
         // The car's speed beside the road's limit (or a camera's ahead), as on a factory navigation screen; browsing,
         // the place card under it, folded away as the car moves or a trip starts
         val cardWidth = minOf(CARD_WIDTH, maxWidth - 54.dp - BUTTON_SIZE - startInset)
         val cardRecents = if (maxHeight < TALL_FRAME) 1 else 2
         Column(
-            Modifier.align(Alignment.BottomStart).padding(start = 18.dp + startInset, top = 18.dp, end = 18.dp, bottom = 18.dp),
+            Modifier.align(Alignment.BottomStart).padding(start = 18.dp + startInset, top = 18.dp, end = 18.dp, bottom = 18.dp + lift),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val pin = DroppedPin.value
@@ -336,10 +353,12 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             }
         }
 
+        if (CarIconChooser.open) CarIconSheet(onClose = { CarIconChooser.open = false })
+
         // What the knob does on the map, above the road's name
         AnimatedVisibility(
             visible = hint && focused,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp + lift),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
@@ -360,6 +379,8 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
         ) {
             AnimatedVisibility(
                 visible = !state.following,
+                // Over the trip bar, not on it
+                modifier = Modifier.padding(bottom = lift),
                 enter = fadeIn() + scaleIn(initialScale = 0.8f),
                 exit = fadeOut() + scaleOut(targetScale = 0.8f),
             ) {
@@ -405,7 +426,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             Box(Modifier.matchParentSize().border(3.dp, colors.focus, shape))
         }
 
-        savedText?.let { HazardSaved(true, it, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp)) }
+        savedText?.let { HazardSaved(true, it, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp + lift)) }
         reportAt?.let { at ->
             fun close() {
                 reportAt = null

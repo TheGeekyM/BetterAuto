@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.car.CarState
+import com.simoneluconi.betterauto.map.MapLocation
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.map.nav.LaneDirection
 import com.simoneluconi.betterauto.map.nav.Maneuver
@@ -121,7 +122,7 @@ internal object JunctionRules {
 
     /** How much of the route before and after the point is drawn. */
     private const val BEFORE_M = 110.0
-    private const val AFTER_M = 100.0
+    private const val AFTER_M = 150.0
 
     /** Past a roundabout's exit, a little of the road it leads onto. */
     private const val AFTER_EXIT_M = 50.0
@@ -130,7 +131,7 @@ internal object JunctionRules {
     private const val TOUCH_M = 6.0
 
     /** The other roads cut to this distance from the point. */
-    private const val CLIP_M = 120.0
+    private const val CLIP_M = 160.0
 
     /** Classes a car takes (Overture's), the only ones drawn: footways and car park aisles would clutter the sign. */
     private val Drivable = setOf("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street")
@@ -207,7 +208,8 @@ internal object JunctionRules {
         val at = route.cumulative[index]
         val lat0 = route.lat(index)
         val lon0 = route.lon(index)
-        val approachLl = route.slice(at - BEFORE_M, at)
+        // The whole way in from where the close-up comes, so the car on it is always where it really is
+        val approachLl = route.slice(at - SHOW_M, at)
         val aheadLl = route.slice(at, at + afterM(route, m, at))
         val approach = local(approachLl, lat0, lon0)
         // The way the car comes in: from a point some way back (the last few metres may already bend)
@@ -280,10 +282,31 @@ internal object JunctionRules {
     }
 
     /** The bounds of [shape]'s route lines with the branches inside them: what the sign must show. */
+    /** The point [backM] metres before the junction along [approach] (x, y pairs ending at the junction, 0, 0). */
+    fun pointBefore(approach: DoubleArray, backM: Double): Pair<Double, Double> {
+        val n = approach.size / 2
+        if (n == 0) return 0.0 to 0.0
+        var left = backM
+        for (i in n - 1 downTo 1) {
+            val x1 = approach[2 * i]
+            val y1 = approach[2 * i + 1]
+            val x0 = approach[2 * i - 2]
+            val y0 = approach[2 * i - 1]
+            val len = kotlin.math.hypot(x1 - x0, y1 - y0)
+            if (left <= len && len > 0) return (x1 + (x0 - x1) * left / len) to (y1 + (y0 - y1) * left / len)
+            left -= len
+        }
+        return approach[0] to approach[1]
+    }
+
     fun extent(shape: JunctionShape): Double {
         var r = MIN_EXTENT_M
+        // The way out, and the way in only near the junction: the long way in scrolls by under the car
         for (line in listOf(shape.approach, shape.ahead)) for (i in 0 until line.size / 2) {
-            r = max(r, max(kotlin.math.abs(line[2 * i]), kotlin.math.abs(line[2 * i + 1])))
+            val x = line[2 * i]
+            val y = line[2 * i + 1]
+            if (line === shape.approach && x * x + y * y > FRAME_BEFORE_M * FRAME_BEFORE_M) continue
+            r = max(r, max(kotlin.math.abs(x), kotlin.math.abs(y)))
         }
         return min(r, CLIP_M)
     }
@@ -303,7 +326,9 @@ internal object JunctionRules {
 
     private const val M_PER_DEG = 111_320.0
     private const val APPROACH_DIR_M = 30.0
-    private const val MIN_EXTENT_M = 50.0
+    private const val MIN_EXTENT_M = 40.0
+    /** How much of the way in the sign frames still (metres): what is farther scrolls by as the car drives it. */
+    private const val FRAME_BEFORE_M = 60.0
 }
 
 /**
@@ -354,18 +379,20 @@ private class JunctionShown(val shape: JunctionShape, val next: Maneuver, val to
 @Composable
 private fun JunctionCard(shape: JunctionShape, next: Maneuver, toNextM: Double, lanes: List<JunctionLane>, signHeight: Dp, modifier: Modifier) {
     val colors = LocalCarColors.current
-    val units = rememberUnits()
     val cardShape = RoundedCornerShape(26.dp)
-    // Close: the card says "now" in the accent, the arrow breathes
+    // Close: the countdown in the accent
     val now = toNextM < NOW_M
     val loop = rememberInfiniteTransition(label = "junction")
     // The dashes on the way to take flow toward it, always: the eye finds the moving line first
     val flow by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "flow")
-    val beat by loop.animateFloat(1f, 1.1f, infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "beat")
-    val tile by animateColorAsState(if (now) colors.accent else colors.map.route, tween(400), label = "tile")
-    // The car glides along the way in as the distance counts down, not in jumps
-    val along by animateFloatAsState((1.0 - toNextM / BEFORE_M_SHOWN).coerceIn(0.0, 1.0).toFloat(), tween(900), label = "along")
-    val left by animateFloatAsState((toNextM / JunctionRules.SHOW_M).coerceIn(0.0, 1.0).toFloat(), tween(900), label = "left")
+    // The car glides along the way in as the distance counts down, not in jumps: toward where it will be when the next
+    // position comes ([GLIDE_MS] at its speed), at an even pace, so it moves as fast as the car and is on the spot at
+    // each position (aimed at where it was, with an easing, it was always a little behind)
+    val speed = MapLocation.fix.collectAsStateWithLifecycle().value?.speedMs ?: 0f
+    val ahead = (toNextM - speed * GLIDE_MS / 1000.0).coerceAtLeast(0.0)
+    val glide = tween<Float>(GLIDE_MS, easing = LinearEasing)
+    val toShownM by animateFloatAsState(ahead.toFloat(), glide, label = "toShown")
+    val left by animateFloatAsState((ahead / JunctionRules.SHOW_M).coerceIn(0.0, 1.0).toFloat(), glide, label = "left")
     Column(
         modifier
             .widthIn(max = 420.dp)
@@ -375,27 +402,6 @@ private fun JunctionCard(shape: JunctionShape, next: Maneuver, toNextM: Double, 
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // What to do, read first: the arrow, how far, onto which street
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            val mirrored = next.kind == ManeuverKind.ROUNDABOUT && roundaboutsClockwiseHere()
-            Box(
-                Modifier
-                    .size(60.dp)
-                    .graphicsLayer { if (now) { scaleX = beat; scaleY = beat } }
-                    .shadow(if (now) 10.dp else 3.dp, RoundedCornerShape(16.dp))
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.verticalGradient(listOf(tile.copy(alpha = 0.85f), tile))),
-                contentAlignment = Alignment.Center,
-            ) {
-                CarIcon(iconOf(next.kind), SignWhite, Modifier.size(42.dp).graphicsLayer { scaleX = if (mirrored) -1f else 1f })
-            }
-            Column(Modifier.weight(1f)) {
-                CarLabel(distanceText(toNextM, units), 32.sp, if (now) colors.accent else colors.text, weight = FontWeight.ExtraBold, tabularNumbers = true)
-                next.street?.substringBefore('/')?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                    CarLabel(it, 18.sp, colors.text2, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true)
-                }
-            }
-        }
         // The sign: on the map's own ground, so the roads read as roads
         val signShape = RoundedCornerShape(20.dp)
         Box(
@@ -409,18 +415,25 @@ private fun JunctionCard(shape: JunctionShape, next: Maneuver, toNextM: Double, 
             val road = colors.map.roadMajor
             val casing = colors.map.roadMajorCasing
             val route = colors.map.route
-            val puck = colors.map.puck
+            val car = colors.accent
             Canvas(Modifier.fillMaxWidth().fillMaxHeight()) {
                 val extent = JunctionRules.extent(shape)
                 // The junction a little above the middle: more of the way out than of the way in
-                val scale = min(size.width, size.height) / 2f * 0.9f / extent.toFloat()
                 val origin = Offset(size.width / 2f, size.height * 0.55f)
-                fun path(xy: DoubleArray): Path = Path().apply {
-                    for (i in 0 until xy.size / 2) {
-                        val p = Offset(origin.x + xy[2 * i].toFloat() * scale, origin.y - xy[2 * i + 1].toFloat() * scale)
-                        if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
-                    }
-                }
+                val margin = 30.dp.toPx()
+                // The car where it really is on the way in ([toShownM] before the junction), and the junction with the
+                // way to take always in view with it: far back the sign is zoomed out to hold both, and closes in on
+                // the junction as the car nears (followed instead, the way to take was out of the picture)
+                val carAt = JunctionRules.pointBefore(shape.approach, toShownM.toDouble())
+                val fit = min(size.width, size.height) / 2f * 0.9f / extent.toFloat()
+                val scale = min(
+                    fit,
+                    min(
+                        if (carAt.second < 0) (size.height - margin - origin.y) / (-carAt.second).toFloat() else fit,
+                        if (kotlin.math.abs(carAt.first) > 0) (size.width / 2f - margin) / kotlin.math.abs(carAt.first).toFloat() else fit,
+                    ),
+                )
+                fun path(xy: DoubleArray): Path = junctionPath(xy, origin, scale)
                 val width = 20.dp.toPx()
                 for (b in shape.branches) line(path(b), casing, width + 4.dp.toPx())
                 for (b in shape.branches) line(path(b), road, width)
@@ -457,7 +470,7 @@ private fun JunctionCard(shape: JunctionShape, next: Maneuver, toNextM: Double, 
                 // The car on the way in, where it is: it reaches the junction as the distance reaches 0
                 measure.setPath(approach, false)
                 val (base, dir) = if (measure.length > 0f) {
-                    val d = measure.length * along
+                    val d = (measure.length - toShownM * scale).coerceIn(0f, measure.length)
                     measure.getPosition(d) to measure.getTangent(d)
                 } else {
                     Offset(size.width / 2f, size.height - 14.dp.toPx()) to Offset(0f, -1f)
@@ -474,7 +487,7 @@ private fun JunctionCard(shape: JunctionShape, next: Maneuver, toNextM: Double, 
                         lineTo(base.x - dir.x * r * 0.8f - sx * r * 0.9f, base.y - dir.y * r * 0.8f - sy * r * 0.9f)
                         close()
                     },
-                    puck,
+                    car,
                 )
             }
         }
@@ -486,10 +499,17 @@ private fun JunctionCard(shape: JunctionShape, next: Maneuver, toNextM: Double, 
     }
 }
 
+/** About the time between two positions: the close-up's car glides this long toward where the next one will put it. */
+private const val GLIDE_MS = 1_000
 /** Closer than this the turn is "now". */
 private const val NOW_M = 80.0
-/** The way in drawn on the sign is about this long ([JunctionRules]' BEFORE_M): the car crosses it as it nears. */
-private const val BEFORE_M_SHOWN = 110.0
+/** [xy] (metres, y up, the junction at 0, 0) as a path on the sign, the junction at [origin], [scale] pixels a metre. */
+private fun junctionPath(xy: DoubleArray, origin: Offset, scale: Float): Path = Path().apply {
+    for (i in 0 until xy.size / 2) {
+        val p = Offset(origin.x + xy[2 * i].toFloat() * scale, origin.y - xy[2 * i + 1].toFloat() * scale)
+        if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+    }
+}
 
 /**
  * The lanes as on the overhead sign: every lane's arrows, the ones to be in bright on the accent. [compact]: the small
@@ -528,12 +548,3 @@ internal fun LaneRow(lanes: List<JunctionLane>, compact: Boolean = false) {
 
 private fun DrawScope.line(path: Path, color: Color, width: Float) =
     drawPath(path, color, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
-
-/** Where traffic keeps left roundabouts turn clockwise: as the maneuver card tells it (the steering wheel's side). */
-@Composable
-private fun roundaboutsClockwiseHere(): Boolean {
-    val settings = LauncherSettings.get(LocalContext.current)
-    val side by settings.driverSide.collectAsStateWithLifecycle()
-    val carSays by CarState.driverOnRight.collectAsStateWithLifecycle()
-    return side.onRight(carSays)
-}

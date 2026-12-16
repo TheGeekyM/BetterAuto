@@ -1,5 +1,32 @@
 package com.simoneluconi.betterauto.ui.map
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.simoneluconi.betterauto.settings.CarIcon
+import com.simoneluconi.betterauto.settings.carIconLabel
+import com.simoneluconi.betterauto.ui.CarLabel
+import com.simoneluconi.betterauto.ui.carClickable
+import com.simoneluconi.betterauto.ui.launcher.contentFocus
+import com.simoneluconi.betterauto.ui.theme.glass
+import kotlin.math.hypot
+import com.simoneluconi.betterauto.R
 import com.simoneluconi.betterauto.map.nav.Destination
 import android.annotation.SuppressLint
 import android.content.Context
@@ -12,6 +39,9 @@ import android.graphics.DashPathEffect
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.ColorMatrix
+import android.graphics.BitmapFactory
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -131,6 +161,11 @@ import kotlin.math.roundToInt
  * The pin on the map, until it is driven to or put away: dropped by a long press (as in Google Maps), or a place
  * shared on the phone while the car shows BetterAuto ([place]: its name known, else looked up).
  */
+/** The choice of the car's look on the map, opened by a long press on the car. */
+object CarIconChooser {
+    var open by mutableStateOf(false)
+}
+
 object DroppedPin {
     data class Pin(val at: LatLng, val place: Destination? = null)
 
@@ -140,6 +175,10 @@ object DroppedPin {
 @Stable
 class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
     var following by mutableStateOf(true)
+        private set
+
+    /** The camera leans back (a route followed heading up): a 3D car is shown from behind, standing. */
+    var tilted by mutableStateOf(false)
         private set
 
     /** When the driver last moved the map by hand ([SystemClock.uptimeMillis]). */
@@ -165,7 +204,10 @@ class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
     /** A route started or ended, or the tilt setting changed: the camera leans back or goes flat. */
     internal fun setNavigating(on: Boolean, tiltSetting: Boolean) {
         if (on == navigating && tiltSetting == tiltWhileNavigating) return
+        val changed = on != navigating
         navigating = on
+        // A trip: a step farther out for all of it, to see more of the way (never in closer as it starts)
+        if (changed && !zoomChosen && following) zoom = speedZoom()
         tiltWhileNavigating = tiltSetting
         map?.let { camera(it, animate = true) }
     }
@@ -238,7 +280,7 @@ class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
         if (!transitioning() && component.isLocationComponentActivated && component.cameraMode in Tracking) component.zoomWhileTracking(zoom, SPEED_ZOOM_MS)
     }
 
-    private fun speedZoom() = (defaultZoom - speedBand).coerceIn(MIN_ZOOM, MAX_ZOOM)
+    private fun speedZoom() = (defaultZoom - speedBand - if (navigating) TRIP_ZOOM_OUT else 0.0).coerceIn(MIN_ZOOM, MAX_ZOOM)
 
     internal fun dismissed() {
         following = false
@@ -289,6 +331,7 @@ class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
         val heading = orientation == MapOrientation.HEADING
         val duration = if (animate) CAMERA_MS else 0L
         val pitch = pitch()
+        tilted = pitch > 0
         val mode = if (heading) CameraMode.TRACKING_GPS else CameraMode.TRACKING_GPS_NORTH
         // Looking ahead: the car sits back on the screen, the road in front gets the room (heading up always; north up
         // while a route is followed, away from where the car goes)
@@ -369,6 +412,8 @@ class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
         private const val NORTH_AHEAD_SHARE = 0.25
         /** Farther out than this the map is an overview: flat. */
         private const val OVERVIEW_ZOOM = 13.0
+        /** How much farther out the map is along a trip (zoom levels). */
+        private const val TRIP_ZOOM_OUT = 1.0
         /** A zoom change for speed is slow, the eye barely notices it. */
         private const val SPEED_ZOOM_MS = 2_500L
 
@@ -635,6 +680,16 @@ fun CarMap(
         showPin(context, style ?: return@LaunchedEffect, DroppedPin.value?.at)
     }
 
+    // The trip's destination at the end of the route: the red marker drops in when the destination changes (not on a
+    // reroute or a traffic check, the same end), then a ring pulses under it, only while the map is on screen
+    LaunchedEffect(style) {
+        val loaded = style ?: return@LaunchedEffect
+        val end = Navigation.state.map { s -> s?.route?.points?.takeIf { it.size >= 2 }?.let { it[it.size - 2] to it[it.size - 1] } }.distinctUntilChanged()
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            end.collectLatest { showDestination(context, loaded, it) }
+        }
+    }
+
     // The speed cameras near the route, when the cameras setting is on
     LaunchedEffect(style) {
         val loaded = style ?: return@LaunchedEffect
@@ -649,10 +704,31 @@ fun CarMap(
         }
     }
 
-    // The other routes offered when a trip starts, in grey under the one taken
-    LaunchedEffect(style, palette.map.puck) {
+    // The other routes offered when a trip starts, dimmed grey under the one taken, each with a bubble saying the time it
+    // adds or saves ("+5 min", "−9 min"), as in Google Maps
+    LaunchedEffect(style, palette.map.puck, palette.glass, palette.glassEdge, palette.text) {
         val loaded = style ?: return@LaunchedEffect
-        Navigation.alternatives.collect { showAlternatives(loaded, it, palette.map.puck) }
+        val bubble = shieldBitmap(context, palette.glass, palette.glassEdge)
+        loaded.addImage(ALT_BUBBLE, bubble.bitmap, bubble.stretchX, bubble.stretchY, bubble.content)
+        val taken = Navigation.state.map { it?.route }.distinctUntilChanged()
+        combine(Navigation.alternatives, taken) { others, route -> others to route }.collectLatest { (others, route) ->
+            val labels = withContext(Dispatchers.Default) {
+                if (route == null) emptyList() else others.mapNotNull { alt ->
+                    val at = divergencePoint(alt.points, route.points) ?: return@mapNotNull null
+                    val minutes = ((alt.durationS - route.durationS) / 60).roundToInt()
+                    Triple(at, minutes, minutes < 0)
+                }
+            }
+            val features = labels.map { (at, minutes, faster) ->
+                val text = when {
+                    minutes > 0 -> context.getString(R.string.nav_route_slower, minutes)
+                    minutes < 0 -> context.getString(R.string.nav_route_faster, -minutes)
+                    else -> context.getString(R.string.nav_route_same_short)
+                }
+                """{"type":"Feature","properties":{"label":${JSONObject.quote(text)},"faster":$faster},"geometry":{"type":"Point","coordinates":[${at.second},${at.first}]}}"""
+            }
+            showAlternatives(loaded, others, palette.map.puck, featureCollection(features), palette.text)
+        }
     }
 
     // The next maneuver drawn on the road, as a factory navigation does: redrawn only when it changes
@@ -678,7 +754,12 @@ fun CarMap(
     // changes. An estimate breathes, its glow between two pictures about once a second, only while the map is on screen
     // In the ambient accent as it is settled (not mid-glide): a new picture every few minutes at most
     val ambient = LocalAmbient.current
-    val puckPictures = remember(context, arrow, night, ambient.accent) { PuckPictures(context, arrow.value, ambient.settled(night)) }
+    val carIcon by LauncherSettings.get(context).carIcon.collectAsStateWithLifecycle()
+    // A 3D car: seen from behind while the map leans back, from above while it is flat
+    val tilted = carIcon != CarIcon.ARROW && state.tilted
+    val puckPictures = remember(context, arrow, night, ambient.accent, carIcon, tilted) {
+        PuckPictures(context, arrow.value, ambient.settled(night), carIcon, tilted)
+    }
     LaunchedEffect(style, puckPictures, puckLook) {
         val loaded = style ?: return@LaunchedEffect
         if (puckLook != PuckLook.ESTIMATED) {
@@ -721,8 +802,8 @@ fun CarMap(
         state.map?.takeIf { style != null }?.let { state.camera(it, animate = true) }
     }
 
-    LaunchedEffect(style, orientation, state.following) {
-        style?.let { alignArrow(it, state.following && orientation == MapOrientation.HEADING) }
+    LaunchedEffect(style, orientation, state.following, tilted) {
+        style?.let { alignArrow(it, state.following && orientation == MapOrientation.HEADING, standing = tilted) }
     }
 
     // A map moved by hand comes back to the car once the driver leaves it alone
@@ -772,7 +853,14 @@ private fun setUp(
     }
     if (interactive) {
         // A long press drops a pin to drive to; a tap puts it away (and does nothing else while one is up)
-        map.addOnMapLongClickListener { DroppedPin.value = DroppedPin.Pin(it); true }
+        // On the car itself: the choice of its look, as Google Maps does
+        map.addOnMapLongClickListener { at ->
+            val car = map.locationComponent.takeIf { it.isLocationComponentActivated }?.lastKnownLocation
+            val near = car != null && map.projection.toScreenLocation(LatLng(car.latitude, car.longitude))
+                .let { p -> val q = map.projection.toScreenLocation(at); hypot(p.x - q.x, p.y - q.y) } < CAR_TOUCH_DP * context.resources.displayMetrics.density
+            if (near) CarIconChooser.open = true else DroppedPin.value = DroppedPin.Pin(at)
+            true
+        }
         map.addOnMapClickListener { (DroppedPin.value != null).also { DroppedPin.value = null } }
     }
     var byHand = false
@@ -836,22 +924,27 @@ private fun addRouteLayers(style: Style) {
     style.addSource(GeoJsonSource(ROUTE_SOURCE))
     style.addSource(GeoJsonSource(AHEAD_SOURCE))
     style.addSource(GeoJsonSource(TRAFFIC_SOURCE))
-    val width = { near: Float, far: Float ->
-        Expression.interpolate(Expression.exponential(1.5f), Expression.zoom(), Expression.stop(10, far), Expression.stop(18, near))
+    // As wide as the road at every zoom, as in Google Maps: [share] of a main road's width (ROUTE_ROAD_WIDTH)
+    val width = { share: Float ->
+        Expression.interpolate(
+            Expression.exponential(1.5f), Expression.zoom(),
+            *ROUTE_ROAD_WIDTH.map { (zoom, px) -> Expression.stop(zoom, px * share) }.toTypedArray(),
+        )
     }
-    fun line(id: String, source: String, near: Float, far: Float) = LineLayer(id, source).withProperties(
-        PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineWidth(width(near, far)),
+    fun line(id: String, source: String, share: Float) = LineLayer(id, source).withProperties(
+        PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineWidth(width(share)),
     )
-    val done = line(ROUTE_DONE, ROUTE_SOURCE, 22f, 4f)
+    val done = line(ROUTE_DONE, ROUTE_SOURCE, 1f)
     // The glow: blurred over most of its width, faint, so it reads as light around the line rather than a band
-    val glow = line(ROUTE_GLOW, AHEAD_SOURCE, 64f, 14f).withProperties(
-        PropertyFactory.lineBlur(width(26f, 6f)), PropertyFactory.lineOpacity(GLOW_OPACITY),
+    val glow = line(ROUTE_GLOW, AHEAD_SOURCE, 2.2f).withProperties(
+        PropertyFactory.lineBlur(width(0.9f)), PropertyFactory.lineOpacity(GLOW_OPACITY),
     )
-    val casing = line(ROUTE_CASING, AHEAD_SOURCE, 30f, 7f)
-    val core = line(ROUTE_LINE, AHEAD_SOURCE, 22f, 4f)
+    // The edge just outside the road's own edge, the core over the road itself
+    val casing = line(ROUTE_CASING, AHEAD_SOURCE, 1.25f)
+    val core = line(ROUTE_LINE, AHEAD_SOURCE, 1f)
     // The traffic on the route, as Google Maps shows it: amber where slow, red where jammed, green where the data says
     // it flows freely (without data the route keeps its blue)
-    val traffic = line(TRAFFIC_LINE, TRAFFIC_SOURCE, 16f, 3f).withProperties(
+    val traffic = line(TRAFFIC_LINE, TRAFFIC_SOURCE, 0.72f).withProperties(
         PropertyFactory.lineColor(
             Expression.match(
                 Expression.get("level"),
@@ -864,7 +957,7 @@ private fun addRouteLayers(style: Style) {
     // Light dashes along the middle that move forward: butt ends, a round one would draw the empty dashes as dots
     val flow = LineLayer(ROUTE_FLOW, AHEAD_SOURCE).withProperties(
         PropertyFactory.lineCap(Property.LINE_CAP_BUTT), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-        PropertyFactory.lineWidth(width(7f, 1.5f)), PropertyFactory.lineColor(SignWhite.toArgb()),
+        PropertyFactory.lineWidth(width(0.3f)), PropertyFactory.lineColor(SignWhite.toArgb()),
         PropertyFactory.lineOpacity(FLOW_OPACITY), PropertyFactory.lineDasharray(FlowDashes[0]),
         PropertyFactory.visibility(Property.NONE),
     )
@@ -886,10 +979,15 @@ private fun showRoute(style: Style, route: NavRoute?) {
 }
 
 /** The other routes offered, thinner and grey, under the route taken (or under the names before there is one). */
-private fun showAlternatives(style: Style, routes: List<NavRoute>, color: Color) {
+private fun showAlternatives(style: Style, routes: List<NavRoute>, color: Color, labels: String, text: Color) {
     val source = style.getSourceAs<GeoJsonSource>(ALT_SOURCE) ?: GeoJsonSource(ALT_SOURCE).also { s ->
         style.addSource(s)
-        val width = Expression.interpolate(Expression.exponential(1.5f), Expression.zoom(), Expression.stop(10, 3f), Expression.stop(18, 16f))
+        style.addSource(GeoJsonSource(ALT_LABEL_SOURCE))
+        // As wide as the road, a little narrower than the route taken
+        val width = Expression.interpolate(
+            Expression.exponential(1.5f), Expression.zoom(),
+            *ROUTE_ROAD_WIDTH.map { (zoom, px) -> Expression.stop(zoom, px * 0.8f) }.toTypedArray(),
+        )
         val line = LineLayer(ALT_LINE, ALT_SOURCE).withProperties(
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineWidth(width),
         )
@@ -898,9 +996,32 @@ private fun showAlternatives(style: Style, routes: List<NavRoute>, color: Color)
             style.getLayer(FIRST_LABEL) != null -> style.addLayerBelow(line, FIRST_LABEL)
             else -> style.addLayer(line)
         }
+        // The time each one adds or saves, in a bubble over everything but the car; a faster one in green
+        val bubble = SymbolLayer(ALT_LABEL_LAYER, ALT_LABEL_SOURCE).withProperties(
+            PropertyFactory.textField(Expression.get("label")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+            PropertyFactory.textSize(17f),
+            PropertyFactory.iconImage(ALT_BUBBLE),
+            PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
+            PropertyFactory.iconTextFitPadding(arrayOf(5f, 12f, 5f, 12f)),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.textAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.textIgnorePlacement(true),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+            PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
+            PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
+        )
+        val car = style.layers.firstOrNull { it.id.startsWith(LOCATION_LAYERS) }?.id
+        if (car != null) style.addLayerBelow(bubble, car) else style.addLayer(bubble)
     }
-    style.getLayer(ALT_LINE)?.setProperties(PropertyFactory.lineColor(color.toArgb()), PropertyFactory.lineOpacity(0.7f))
+    // Dimmed: there to be seen, not followed
+    style.getLayer(ALT_LINE)?.setProperties(PropertyFactory.lineColor(color.toArgb()), PropertyFactory.lineOpacity(ALT_OPACITY))
+    style.getLayer(ALT_LABEL_LAYER)?.setProperties(
+        PropertyFactory.textColor(Expression.switchCase(Expression.get("faster"), Expression.color(CallGreen.toArgb()), Expression.color(text.toArgb()))),
+    )
     source.setGeoJson(if (routes.isEmpty()) EMPTY_FEATURES else featureCollection(routes.map { lineGeoJson(it.points) }))
+    style.getSourceAs<GeoJsonSource>(ALT_LABEL_SOURCE)?.setGeoJson(if (routes.isEmpty()) EMPTY_FEATURES else labels)
 }
 
 private fun colorRoute(style: Style, colors: MapColors) {
@@ -920,8 +1041,13 @@ private fun showManeuver(style: Style, route: NavRoute?, next: Maneuver?) {
     val line = style.getSourceAs<GeoJsonSource>(MANEUVER_SOURCE) ?: GeoJsonSource(MANEUVER_SOURCE).also { s ->
         style.addSource(s)
         style.addSource(GeoJsonSource(MANEUVER_HEAD_SOURCE))
-        val width = Expression.interpolate(Expression.exponential(1.5f), Expression.zoom(), Expression.stop(12, 3f), Expression.stop(18, 18f))
-        val iconSize = Expression.interpolate(Expression.exponential(1.5f), Expression.zoom(), Expression.stop(12, 0.35f), Expression.stop(18, 1.8f))
+        // As the road grows, so does the arrow: as wide as the road, the head in proportion to the shaft
+        fun byRoad(share: Float) = Expression.interpolate(
+            Expression.exponential(1.5f), Expression.zoom(),
+            *ROUTE_ROAD_WIDTH.map { (zoom, px) -> Expression.stop(zoom, px * share) }.toTypedArray(),
+        )
+        val width = byRoad(ARROW_SHARE)
+        val iconSize = byRoad(ARROW_SHARE / ARROW_HEAD_PER_SHAFT)
         val shaft = LineLayer(MANEUVER_LINE, MANEUVER_SOURCE).withProperties(
             PropertyFactory.lineCap(Property.LINE_CAP_BUTT), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             PropertyFactory.lineWidth(width), PropertyFactory.lineColor(SignWhite.toArgb()),
@@ -1025,6 +1151,11 @@ private const val ROUTE_LINE = "betterauto-route-line"
 private const val ROUTE_CASING = "betterauto-route-casing"
 private const val ROUTE_FLOW = "betterauto-route-flow"
 private const val GLOW_OPACITY = 0.45f
+/**
+ * A main road's width by zoom (px), a little over road_major in res/raw/map_style.json so the route covers it to its
+ * edge; the route's layers are shares of it. Change both together.
+ */
+private val ROUTE_ROAD_WIDTH = listOf(10 to 3.5f, 12 to 4.5f, 15 to 10f, 18 to 40f, 20 to 105f)
 private const val FLOW_OPACITY = 0.55f
 /** Slower than this (m/s, about 4 km/h) the car stands: no flow. */
 private const val FLOW_MIN_SPEED_MS = 1.2f
@@ -1038,6 +1169,12 @@ private const val CAMERA_SOURCE = "betterauto-cameras"
 private const val PIN_SOURCE = "betterauto-pin"
 private const val PIN_LAYER = "betterauto-pin"
 private const val PIN_IMAGE = "betterauto-pin"
+/** The marker's red, Google's own (a fixed fill, the same by day and night). */
+private const val PIN_RED = 0xFFEA4335.toInt()
+private const val DEST_SOURCE = "betterauto-destination"
+private const val DEST_LAYER = "betterauto-destination"
+private const val DEST_RING = "betterauto-destination-ring"
+private const val DEST_IMAGE = "betterauto-destination-image"
 private const val WAVES_LAYER = "betterauto-waves"
 private const val RAIN_INDEX = "https://api.rainviewer.com/public/weather-maps.json"
 private const val RAIN_PREFIX = "betterauto-rain-"
@@ -1057,6 +1194,10 @@ private const val TRAFFIC_SOURCE = "betterauto-traffic"
 private const val TRAFFIC_LINE = "betterauto-traffic-line"
 private const val ALT_SOURCE = "betterauto-alternatives"
 private const val ALT_LINE = "betterauto-alternatives-line"
+private const val ALT_LABEL_SOURCE = "betterauto-alternatives-labels"
+private const val ALT_LABEL_LAYER = "betterauto-alternatives-labels"
+private const val ALT_BUBBLE = "betterauto-alternatives-bubble"
+private const val ALT_OPACITY = 0.45f
 private const val MANEUVER_SOURCE = "betterauto-maneuver"
 private const val MANEUVER_LINE = "betterauto-maneuver-line"
 private const val MANEUVER_HEAD_SOURCE = "betterauto-maneuver-head"
@@ -1076,6 +1217,10 @@ private const val ARROW_AFTER_M = 20.0
 /** The maneuver after the next one this close after it: an arrow for it too. */
 private const val FOLLOWING_M = 200.0
 private const val ARROW_HEAD_DP = 40f
+/** The turn arrow's shaft as a share of the road's width ([ROUTE_ROAD_WIDTH]): the whole road, as the driver asked. */
+private const val ARROW_SHARE = 1f
+/** Pixels of shaft per unit of the head's icon size: the head about twice as wide as the shaft. */
+private const val ARROW_HEAD_PER_SHAFT = 20f
 
 /** The style's lowest label layer (res/raw/map_style.json): the route goes under it. */
 private const val FIRST_LABEL = "label_road"
@@ -1087,10 +1232,11 @@ private const val FIRST_LABEL = "label_road"
  * by hand) it turns with the car's heading. On the location component's own layers (LocationComponentConstants),
  * once it made them.
  */
-private fun alignArrow(style: Style, locked: Boolean) {
+private fun alignArrow(style: Style, locked: Boolean, standing: Boolean = false) {
     for (layer in listOf("mapbox-location-foreground-layer", "mapbox-location-background-layer")) {
         style.getLayer(layer)?.setProperties(
-            PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+            // A 3D car seen from behind stands up, facing the camera (it was drawn at the map's tilt); else flat on the road
+            PropertyFactory.iconPitchAlignment(if (standing && locked) Property.ICON_PITCH_ALIGNMENT_VIEWPORT else Property.ICON_PITCH_ALIGNMENT_MAP),
             PropertyFactory.iconRotationAlignment(if (locked) Property.ICON_ROTATION_ALIGNMENT_VIEWPORT else Property.ICON_ROTATION_ALIGNMENT_MAP),
             if (locked) PropertyFactory.iconRotate(0f) else PropertyFactory.iconRotate(Expression.get("mapbox-property-gps-bearing")),
         )
@@ -1169,14 +1315,16 @@ private fun puckLooks(): Flow<PuckLook> =
         .distinctUntilChanged()
 
 /** The arrow's pictures for one theme and size, each drawn the first time it is shown (an estimate has two frames). */
-private class PuckPictures(private val context: Context, private val sizeDp: Float, colors: CarColors) {
+private class PuckPictures(private val context: Context, private val sizeDp: Float, colors: CarColors, private val icon: CarIcon = CarIcon.ARROW, private val tilted: Boolean = false) {
     private val accent = colors.accent.toArgb()
     private val ink = colors.onAccent.toArgb()
     private val grey = colors.map.puck.toArgb()
     private val drawn = HashMap<Int, Bitmap>()
 
     operator fun get(look: PuckLook, frame: Int): Bitmap =
-        drawn.getOrPut(look.ordinal * 2 + frame) { puckBitmap(context, sizeDp, look, frame == 0, accent, ink, grey) }
+        drawn.getOrPut(look.ordinal * 2 + frame) {
+            puckBitmap(context, sizeDp, look, frame == 0, accent, ink, grey, icon, tilted)
+        }
 }
 
 /**
@@ -1187,7 +1335,7 @@ private class PuckPictures(private val context: Context, private val sizeDp: Flo
  * small notch toward the heading. [PuckLook.ESTIMATED]: dimmed, a dashed edge, its glow bright or faint ([glowHigh],
  * the two frames of the pulse). [PuckLook.LAST_KNOWN]: hollow, in [grey], no glow.
  */
-private fun puckBitmap(context: Context, sizeDp: Float, look: PuckLook, glowHigh: Boolean, accent: Int, ink: Int, grey: Int): Bitmap {
+private fun puckBitmap(context: Context, sizeDp: Float, look: PuckLook, glowHigh: Boolean, accent: Int, ink: Int, grey: Int, icon: CarIcon = CarIcon.ARROW, tilted: Boolean = false): Bitmap {
     val metrics = context.resources.displayMetrics
     val size = (sizeDp * metrics.density).roundToInt().coerceAtLeast(16)
     // The car screen's density, not the phone's: MapLibre sizes the image by it
@@ -1212,6 +1360,21 @@ private fun puckBitmap(context: Context, sizeDp: Float, look: PuckLook, glowHigh
         )
         canvas.drawCircle(c, c, radius, paint)
         paint.shader = null
+    }
+
+    val car = carPicture(context, icon, tilted)
+    if (car != null) {
+        // Dimmed for an estimate, grey and faint for the last known place
+        val shown = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            alpha = when (look) {
+                PuckLook.ESTIMATED -> 160
+                PuckLook.LAST_KNOWN -> 190
+                else -> 255
+            }
+            if (look == PuckLook.LAST_KNOWN) colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+        }
+        canvas.drawBitmap(car, null, RectF(0f, 0f, s, s), shown)
+        return bitmap
     }
 
     val corners = CornerPathEffect(s * 0.03f)
@@ -1268,6 +1431,20 @@ private fun puckBitmap(context: Context, sizeDp: Float, look: PuckLook, glowHigh
     return bitmap
 }
 
+/**
+ * The 3D car's picture (rendered by scripts/render_cars.py): from straight above for a flat map, from behind at the
+ * map's tilt for a tilted one; null for the arrow.
+ */
+private fun carPicture(context: Context, icon: CarIcon, tilted: Boolean): Bitmap? {
+    val id = when (icon) {
+        CarIcon.ARROW -> return null
+        CarIcon.CAR -> if (tilted) R.drawable.car_sedan_tilt else R.drawable.car_sedan_top
+        CarIcon.SUV -> if (tilted) R.drawable.car_suv_tilt else R.drawable.car_suv_top
+        CarIcon.SPORT -> if (tilted) R.drawable.car_sport_tilt else R.drawable.car_sport_top
+    }
+    return BitmapFactory.decodeResource(context.resources, id, BitmapFactory.Options().apply { inScaled = false })
+}
+
 /** The arrowhead: tip, back corners and the notch between them, centred on the picture. */
 private fun arrowPath(s: Float) = Path().apply {
     moveTo(s * 0.5f, s * ARROW_TIP)
@@ -1307,6 +1484,8 @@ private const val ARROW_TIP = 0.20f
 private const val ARROW_BACK = 0.78f
 private const val ARROW_NOTCH = 0.64f
 private const val ARROW_HALF = 0.27f
+/** How near the car a long press opens the choice of its look rather than dropping a pin. */
+private const val CAR_TOUCH_DP = 48f
 /** The standing car's dot: its radius in the picture. */
 private const val DOT_R = 0.15f
 
@@ -1421,6 +1600,53 @@ private fun showPin(context: Context, style: Style, pin: LatLng?) {
 }
 
 /**
+ * The trip's destination ([at]: latitude, longitude; null: none), the pin's red marker standing on it, under the arrow
+ * and the car: dropped in with a small hop, then a ring pulsing on the ground under it until cancelled.
+ */
+private suspend fun showDestination(context: Context, style: Style, at: Pair<Double, Double>?) {
+    val source = style.getSourceAs<GeoJsonSource>(DEST_SOURCE) ?: GeoJsonSource(DEST_SOURCE).also { s ->
+        style.addSource(s)
+        style.addImage(DEST_IMAGE, pinBitmap(context))
+        val ring = CircleLayer(DEST_RING, DEST_SOURCE).withProperties(
+            PropertyFactory.circleColor(PIN_RED),
+            PropertyFactory.circleRadius(0f),
+            PropertyFactory.circleOpacity(0f),
+            // Lying on the ground when the map tilts
+            PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
+        )
+        val marker = SymbolLayer(DEST_LAYER, DEST_SOURCE).withProperties(
+            PropertyFactory.iconImage(DEST_IMAGE),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+        )
+        val under = style.getLayer(MANEUVER_LINE)?.id ?: style.layers.firstOrNull { it.id.startsWith(LOCATION_LAYERS) }?.id
+        if (under != null) {
+            style.addLayerBelow(ring, under)
+            style.addLayerBelow(marker, under)
+        } else {
+            style.addLayer(ring)
+            style.addLayer(marker)
+        }
+    }
+    source.setGeoJson(at?.let { pointGeoJson(it.first, it.second) } ?: EMPTY_FEATURES)
+    if (at == null) return
+    val ring = style.getLayer(DEST_RING) ?: return
+    val marker = style.getLayer(DEST_LAYER) ?: return
+    val start = SystemClock.uptimeMillis()
+    while (true) {
+        val t = SystemClock.uptimeMillis() - start
+        // Landed, the marker stays put: only the ring is painted again
+        if (t <= MARKER_DROP_MS + MARKER_FRAME_MS) marker.setProperties(PropertyFactory.iconTranslate(arrayOf(0f, -markerDrop(t))))
+        val (radius, opacity) = markerPulse(t)
+        ring.setProperties(PropertyFactory.circleRadius(radius), PropertyFactory.circleOpacity(opacity))
+        delay(MARKER_FRAME_MS)
+    }
+}
+
+/**
  * The rain radar, until cancelled: RainViewer's frames of the last hour (one every 10 minutes), each a raster layer
  * under the names, shown one after the other with the newest held longer, so the rain is seen moving. Read again
  * every [RAIN_REFRESH_MS]. Tiles only to zoom 7 (RainViewer's free limit), stretched closer in. No rain: clear tiles.
@@ -1526,7 +1752,7 @@ private fun pinBitmap(context: Context): Bitmap {
         cubicTo(cx + r, cy + r * 0.8f, cx + r * 0.3f, tip - r * 0.8f, cx, tip)
         close()
     }
-    paint.color = 0xFFEA4335.toInt()
+    paint.color = PIN_RED
     canvas.drawPath(drop, paint)
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = 2.5f * d
@@ -1586,3 +1812,45 @@ private const val RECENTER_AFTER_MS = 15_000L
 private const val NO_FIX_LAT = 45.0
 private const val NO_FIX_LON = 10.0
 private const val NO_FIX_ZOOM = 4.0
+
+/**
+ * The choice of the car's look on the map: the arrow or a car, each drawn as it will be, the one in use edged in the
+ * accent. Over the map in the middle; a tap outside, or a choice, closes it.
+ */
+@Composable
+fun CarIconSheet(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val colors = LocalCarColors.current
+    val settings = LauncherSettings.get(context)
+    val chosen by settings.carIcon.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } }, contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.shadow(8.dp, RoundedCornerShape(28.dp), clip = false).glass(RoundedCornerShape(28.dp)) { it.glass }
+                .pointerInput(Unit) { detectTapGestures { } }.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CarLabel(stringResource(R.string.settings_car_icon), 21.sp, colors.text, weight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                CarIcon.entries.forEachIndexed { i, icon ->
+                    val label = stringResource(carIconLabel(icon))
+                    val picture = remember(icon, colors.accent) {
+                        puckBitmap(context, 96f, PuckLook.MOVING, false, colors.accent.toArgb(), colors.onAccent.toArgb(), colors.map.puck.toArgb(), icon, tilted = true).asImageBitmap()
+                    }
+                    val shape = RoundedCornerShape(24.dp)
+                    Column(
+                        Modifier.then(if (i == 0) Modifier.contentFocus() else Modifier)
+                            .carClickable(shape, label) { settings.setCarIcon(icon); onClose() }
+                            .background(colors.surface2, shape)
+                            .border(2.dp, if (icon == chosen) colors.accent else Color.Transparent, shape)
+                            .padding(horizontal = 22.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(picture, null, Modifier.size(96.dp))
+                        CarLabel(label, 19.sp, colors.text, weight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}

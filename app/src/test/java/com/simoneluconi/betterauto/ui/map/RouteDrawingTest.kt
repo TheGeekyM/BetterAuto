@@ -107,4 +107,28 @@ class RouteDrawingTest {
         // Without a route, every camera near the car
         assertEquals(3, camerasToShow(listOf(onRoute, beside, behind), null, 0.0).size)
     }
+
+    @Test
+    fun destinationMarkerDropsThenRingPulses() {
+        val point = JSONObject(pointGeoJson(30.0, 31.0)).getJSONArray("features").getJSONObject(0)
+        assertEquals(31.0, point.getJSONObject("geometry").getJSONArray("coordinates").getDouble(0), 0.0)
+        // Falls from above, lands, hops once, then stays on the spot
+        assertTrue(markerDrop(0) > markerDrop(MARKER_DROP_MS / 2))
+        assertTrue(markerDrop(MARKER_DROP_MS * 85 / 100) > 0f)
+        assertEquals(0f, markerDrop(MARKER_DROP_MS), 0f)
+        assertEquals(0f, markerDrop(60_000), 0f)
+        // The ring grows and fades, then starts again
+        val (r0, a0) = markerPulse(0)
+        val (r1, a1) = markerPulse(MARKER_PULSE_MS - 1)
+        assertTrue(r1 > r0 && a1 < a0)
+        assertEquals(markerPulse(0), markerPulse(MARKER_PULSE_MS))
+    }
+
+    @Test
+    fun alternativeLabelSitsWhereItLeavesTheRoute() {
+        // Both start and end together; the other one bulges east in the middle
+        val main = doubleArrayOf(30.0, 31.0, 30.01, 31.0, 30.02, 31.0)
+        val alt = doubleArrayOf(30.0, 31.0, 30.01, 31.02, 30.02, 31.0)
+        assertEquals(30.01 to 31.02, divergencePoint(alt, main, step = 1))
+    }
 }

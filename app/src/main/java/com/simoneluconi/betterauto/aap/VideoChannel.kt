@@ -63,6 +63,8 @@ class VideoChannel(
     private var closed = false
     private var watchdog: Thread? = null
     private var restarts = 0
+    /** When the car's repeated focus last made us rebuild, so its 2 s repeats don't rebuild every time. */
+    private var carAskedRestartAt = 0L
     /** When the watchdog asked a silent screen to redraw, 0 if it has not. */
     private var redrawAskedAt = 0L
     /** When the frame now going out started waiting (window or socket), 0 when none is. */
@@ -146,7 +148,21 @@ class VideoChannel(
         // The car still shows our video while one of its own popups has the input (mode 4)
         focused = notification.focus == VideoFocusMode.VIDEO_FOCUS_PROJECTED ||
             notification.focus == VideoFocusMode.VIDEO_FOCUS_PROJECTED_NO_INPUT_FOCUS
-        if (focused == wasFocused) return
+        if (focused == wasFocused) {
+            // PROJECTED again while we have the screen: the car (Open Headunit) is saying it has no picture,
+            // every 2 s. Ignored, the car screen stayed frozen while the audio went on, also with the phone's
+            // own screen mirrored, where our watchdog stands aside. A silent encoder is rebuilt, at most every 10 s.
+            val running = encoder
+            if (focused && running != null && notification.unsolicited &&
+                (System.nanoTime() - running.lastOutputNanos) / 1_000_000 >= STALL_MS &&
+                android.os.SystemClock.elapsedRealtime() - carAskedRestartAt >= CAR_ASKED_RESTART_MS
+            ) {
+                carAskedRestartAt = android.os.SystemClock.elapsedRealtime()
+                EventLog.log("Video: the car has no picture and asks again, rebuilding the car screen")
+                restartStreaming()
+            }
+            return
+        }
         val running = encoder
         when {
             !focused -> {
@@ -357,6 +373,7 @@ class VideoChannel(
         private const val WINDOW_TIMEOUT_MS = 500L
         private const val WATCHDOG_PERIOD_MS = 1000L
         private const val STALL_MS = 3000L
+        private const val CAR_ASKED_RESTART_MS = 10_000L
         /** After a redraw a live pipeline answers within a frame or two. */
         private const val REDRAW_WAIT_MS = 1500L
         private const val MAX_RESTARTS = 3

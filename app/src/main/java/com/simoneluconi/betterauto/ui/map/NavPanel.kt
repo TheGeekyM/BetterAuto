@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -69,6 +70,7 @@ import com.simoneluconi.betterauto.map.nav.NavState
 import com.simoneluconi.betterauto.map.nav.RoutePlanning
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.ui.vehicle.WarningAmber
+import com.simoneluconi.betterauto.ui.phone.CallGreen
 import com.simoneluconi.betterauto.ui.CarIcon
 import com.simoneluconi.betterauto.ui.CarIcons
 import com.simoneluconi.betterauto.ui.CarLabel
@@ -83,15 +85,14 @@ import kotlin.math.roundToInt
 
 /**
  * The next maneuver, as a factory navigation shows it: its arrow, how far it is, the street it leads onto, the lanes
- * to be in when the route has them and it is near ([LANES_M]), and under it the arrival time with what is left, and
- * the way to end the navigation ([onEnd]). [junctionShown]: the junction close-up is on, and draws lanes that split
- * itself once it comes up.
+ * to be in when the route has them and it is near ([LANES_M]), and the next stop. What is left of the trip is at the
+ * bottom of the map, as in Google Maps ([TripBar]). [junctionShown]: the junction close-up is on, and draws lanes that
+ * split itself once it comes up.
  */
 @Composable
-fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Unit)? = null, junctionShown: Boolean = false) {
+fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, junctionShown: Boolean = false) {
     val colors = LocalCarColors.current
     val units = rememberUnits()
-    val locale = LocalFormatLocale.current
     val next = nav.next
     Column(
         modifier
@@ -187,26 +188,7 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Uni
                 }
             }
         }
-        Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(colors.line))
-        Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            val arrival = LocalTime.now().plusSeconds(nav.remainingS.toLong())
-            // The arrival time as the clocks of the launcher show time: 24 h or 12 h by the formats setting
-            val clock = if (AppLocales.is24Hours(LocalContext.current, locale)) Clock24 else Clock12
-            CarLabel(arrival.format(clock), 20.sp, colors.text, weight = FontWeight.Bold, tabularNumbers = true)
-            Box(Modifier.width(1.dp).height(18.dp).background(colors.line))
-            CarLabel(distanceText(nav.remainingM, units), 18.sp, colors.text2, weight = FontWeight.Bold, tabularNumbers = true)
-            Box(Modifier.width(1.dp).height(18.dp).background(colors.line))
-            CarLabel(durationText(nav.remainingS), 18.sp, colors.text2, weight = FontWeight.Bold, tabularNumbers = true)
-            onEnd?.let {
-                Box(Modifier.weight(1f))
-                EndButton(it)
-            }
-        }
-        // The next stop on the way, with how far it is; the line above is for the whole trip
+        // The next stop on the way, with how far it is; the bar at the bottom is for the whole trip
         nav.stop?.let { stop ->
             Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(colors.line))
             Row(
@@ -224,6 +206,114 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Uni
         }
     }
 }
+
+/**
+ * The trip at the bottom of the map, as Google Maps' bottom sheet: the end button, then the time left big in green
+ * with the distance and the arrival time. While the other routes found as the trip starts are offered ([others]),
+ * each one is a chip with the time it adds or saves and its roads (a tap or the knob takes it, [onChoose]), and
+ * "Keep" closes the offer ([onKeep]): beside the time on a wide frame, under it on a narrow one. As wide as what it
+ * shows, never the whole bottom.
+ */
+@Composable
+fun TripSheet(
+    nav: NavState,
+    others: List<NavRoute>,
+    onChoose: (NavRoute) -> Unit,
+    onKeep: () -> Unit,
+    onEnd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalCarColors.current
+    val units = rememberUnits()
+    val locale = LocalFormatLocale.current
+    val shape = RoundedCornerShape(28.dp)
+    BoxWithConstraints(
+        modifier
+            .shadow(8.dp, shape)
+            .glass(shape) { it.glass }
+            .clip(shape)
+            .animateContentSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        val wide = maxWidth >= SHEET_ONE_ROW
+        val summary: @Composable () -> Unit = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                EndButton(onEnd)
+                Column {
+                    CarLabel(durationText(nav.remainingS), 30.sp, CallGreen, weight = FontWeight.ExtraBold, tabularNumbers = true, maxLines = 1)
+                    val arrival = LocalTime.now().plusSeconds(nav.remainingS.toLong())
+                    // The arrival time as the clocks of the launcher show time: 24 h or 12 h by the formats setting
+                    val clock = if (AppLocales.is24Hours(LocalContext.current, locale)) Clock24 else Clock12
+                    // While routes are offered, the roads of the one taken too, to compare
+                    val line = listOfNotNull(
+                        distanceText(nav.remainingM, units), arrival.format(clock), nav.route.description?.takeIf { others.isNotEmpty() }?.let(::isolated),
+                    ).joinToString(" · ")
+                    CarLabel(line, 18.sp, colors.text2, weight = FontWeight.Bold, tabularNumbers = true, maxLines = 1, shrinkToFit = true)
+                }
+            }
+        }
+        val choices: @Composable (Modifier) -> Unit = { m ->
+            Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (route in others) RouteChip(route, nav.route, units, Modifier.weight(1f, fill = false)) { onChoose(route) }
+                val keep = stringResource(R.string.nav_route_keep)
+                Box(
+                    Modifier
+                        .carClickable(RoundedCornerShape(50), keep, onClick = onKeep)
+                        .background(colors.accent, RoundedCornerShape(50))
+                        .height(52.dp)
+                        .padding(horizontal = 22.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CarLabel(keep, 19.sp, colors.onAccent, weight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+        }
+        if (others.isEmpty()) {
+            summary()
+        } else if (wide) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                summary()
+                Box(Modifier.width(1.dp).height(44.dp).background(colors.line))
+                choices(Modifier)
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                summary()
+                choices(Modifier)
+            }
+        }
+    }
+}
+
+/** One of the other routes: "+5 min" (or "−9 min" in green), its roads and length; a tap or the knob takes it. */
+@Composable
+private fun RouteChip(route: NavRoute, taken: NavRoute, units: Units, modifier: Modifier, onClick: () -> Unit) {
+    val colors = LocalCarColors.current
+    val extra = ((route.durationS - taken.durationS) / 60).roundToInt()
+    val time = when {
+        extra > 0 -> stringResource(R.string.nav_route_slower, extra)
+        extra < 0 -> stringResource(R.string.nav_route_faster, -extra)
+        else -> stringResource(R.string.nav_route_same_short)
+    }
+    val roads = listOfNotNull(distanceText(route.lengthM, units), route.description?.let(::isolated)).joinToString(" · ")
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier
+            .widthIn(max = 260.dp)
+            .carClickable(shape, "$time, $roads", onClick = onClick)
+            .background(colors.surface2, shape)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        CarLabel(time, 20.sp, if (extra < 0) CallGreen else colors.text, weight = FontWeight.ExtraBold, tabularNumbers = true, maxLines = 1)
+        CarLabel(roads, 15.sp, colors.text2, maxLines = 1, shrinkToFit = true)
+    }
+}
+
+/** [text] in its own direction: an Arabic road name beside "14 km" no longer pulls the number apart from its unit. */
+private fun isolated(text: String) = "\u2068$text\u2069"
+
+/** Wider than this the sheet keeps the route choices beside the time, on one row. */
+private val SHEET_ONE_ROW = 860.dp
 
 /** Where traffic keeps left roundabouts turn clockwise: told by the steering wheel's side (the setting, else the car). */
 @Composable
@@ -447,52 +537,4 @@ private fun durationText(seconds: Double): String {
     val minutes = (seconds / 60).roundToInt().coerceAtLeast(1)
     return if (minutes < 60) stringResource(R.string.nav_duration_min, minutes)
     else stringResource(R.string.nav_duration_hours, minutes / 60, minutes % 60)
-}
-
-/**
- * The other routes found when a trip starts, under the maneuver card for a while: each with the time it adds and
- * the roads it takes; a tap (or the knob) takes it, "Keep" closes the card. Google's pick is already followed.
- */
-@Composable
-fun RouteChoiceCard(current: NavRoute, others: List<NavRoute>, onChoose: (NavRoute) -> Unit, onKeep: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = LocalCarColors.current
-    val units = rememberUnits()
-    Column(
-        modifier
-            .widthIn(max = 460.dp)
-            .shadow(8.dp, RoundedCornerShape(24.dp))
-            .glass(RoundedCornerShape(24.dp)) { it.glass }
-            .clip(RoundedCornerShape(24.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        CarLabel(stringResource(R.string.nav_other_routes), 18.sp, colors.text2, weight = FontWeight.Bold)
-        for (route in others) {
-            val extra = ((route.durationS - current.durationS) / 60).roundToInt()
-            val time = if (extra > 0) stringResource(R.string.nav_route_slower, extra) else stringResource(R.string.nav_route_same)
-            val roads = listOfNotNull(route.description, distanceText(route.lengthM, units)).joinToString(" · ")
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .carClickable(RoundedCornerShape(18.dp), "$time, $roads") { onChoose(route) }
-                    .background(colors.surface2, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-            ) {
-                CarLabel(time, 22.sp, colors.text, weight = FontWeight.ExtraBold, tabularNumbers = true)
-                CarLabel(roads, 17.sp, colors.text2, maxLines = 1, shrinkToFit = true)
-            }
-        }
-        val keep = stringResource(R.string.nav_route_keep, current.description ?: durationText(current.durationS))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .carClickable(RoundedCornerShape(50), keep, onClick = onKeep)
-                .background(colors.accent, RoundedCornerShape(50))
-                .height(52.dp)
-                .padding(horizontal = 20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            CarLabel(keep, 19.sp, colors.onAccent, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true)
-        }
-    }
 }

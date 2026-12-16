@@ -63,6 +63,65 @@ internal fun lineGeoJson(points: DoubleArray, properties: String = "{}"): String
 
 internal const val EMPTY_FEATURES = """{"type":"FeatureCollection","features":[]}"""
 
+/** One point as a GeoJSON collection, longitude first. */
+internal fun pointGeoJson(lat: Double, lon: Double): String =
+    featureCollection(listOf("""{"type":"Feature","geometry":{"type":"Point","coordinates":[$lon,$lat]}}"""))
+
+/**
+ * The destination marker dropping in, [t] ms after it appears: its height above the spot (px), a fall that speeds
+ * up, then one small hop; 0 from [MARKER_DROP_MS] on.
+ */
+internal fun markerDrop(t: Long): Float {
+    if (t >= MARKER_DROP_MS) return 0f
+    val f = t.coerceAtLeast(0) / MARKER_DROP_MS.toFloat()
+    if (f < 0.7f) {
+        val k = f / 0.7f
+        return MARKER_DROP_PX * (1 - k * k)
+    }
+    val k = (f - 0.7f) / 0.3f
+    return MARKER_HOP_PX * 4 * k * (1 - k)
+}
+
+/** The ring on the ground under the marker, [t] ms in: its radius (px) and opacity, grown and faded once a period. */
+internal fun markerPulse(t: Long): Pair<Float, Float> {
+    val f = (t.coerceAtLeast(0) % MARKER_PULSE_MS) / MARKER_PULSE_MS.toFloat()
+    return MARKER_RING_PX * (0.2f + 0.8f * f) to MARKER_RING_OPACITY * (1 - f)
+}
+
+/**
+ * Where an other route's label goes ([alt], latitude and longitude pairs): its point farthest from the route taken
+ * ([main]), where it clearly goes its own way, not on the road both share. Every [step]th point of either line.
+ */
+// ponytail: sampled O(n·m), a few hundred thousand steps for long routes, once per offer; a grid if it ever shows
+internal fun divergencePoint(alt: DoubleArray, main: DoubleArray, step: Int = 8): Pair<Double, Double>? {
+    if (alt.size < 2) return null
+    val k = cos(Math.toRadians(alt[0]))
+    var best = -1.0
+    var at = 0
+    for (i in 0 until alt.size / 2 step step) {
+        var near = Double.MAX_VALUE
+        for (j in 0 until main.size / 2 step step) {
+            val dy = alt[2 * i] - main[2 * j]
+            val dx = (alt[2 * i + 1] - main[2 * j + 1]) * k
+            near = minOf(near, dx * dx + dy * dy)
+        }
+        if (near > best) {
+            best = near
+            at = i
+        }
+    }
+    return alt[2 * at] to alt[2 * at + 1]
+}
+
+internal const val MARKER_DROP_MS = 650L
+internal const val MARKER_PULSE_MS = 1_600L
+/** About 20 steps a second: a smooth ring, paint properties only (no symbol placed again). */
+internal const val MARKER_FRAME_MS = 50L
+private const val MARKER_DROP_PX = 60f
+private const val MARKER_HOP_PX = 8f
+private const val MARKER_RING_PX = 30f
+private const val MARKER_RING_OPACITY = 0.5f
+
 /**
  * The flow along the route: light dashes that move forward, one step of this cycle every [FLOW_FRAME_MS] (the line's
  * dash pattern, a cheap paint property; the same few patterns over and over, each made once by MapLibre). Lengths in

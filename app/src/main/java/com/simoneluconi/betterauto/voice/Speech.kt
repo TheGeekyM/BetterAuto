@@ -104,6 +104,7 @@ object Speech {
         R.string.nav_ask_faster_hint to "faster_hint",
     )
 
+
     /** Recorded as the hazard's words then the distance clip ("حفرة قدام" + "بعد ميتين متر"). */
     private val Ahead = mapOf(
         R.string.hazard_ahead_bump to "hazard_bump", R.string.hazard_ahead_pothole to "hazard_pothole",

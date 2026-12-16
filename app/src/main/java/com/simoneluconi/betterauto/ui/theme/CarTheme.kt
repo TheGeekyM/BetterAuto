@@ -81,8 +81,9 @@ val NightColors = CarColors(
     map = MapColors(
         land = Color(0xFF111821),
         landuse = Color(0xFF141C26),
-        park = Color(0xFF122120),
-        water = Color(0xFF0C2236),
+        // A little color by night too: the parks green, the water blue, still dark
+        park = Color(0xFF14301F),
+        water = Color(0xFF0B2C4A),
         building = Color(0xFF1B2430),
         buildingExtrusion = Color(0xFF253241),
         rail = Color(0xFF2E3946),
@@ -129,19 +130,21 @@ val DayColors = CarColors(
     // Clean and light, like the white glass over it: white roads on a pale grey, soft water and parks, the motorways
     // a pale warm tone (a blue one would be taken for the route)
     map = MapColors(
-        land = Color(0xFFF2F4F7),
-        landuse = Color(0xFFEBEEF2),
-        park = Color(0xFFDDEEDF),
-        water = Color(0xFFC4DCF0),
-        building = Color(0xFFE2E6EC),
-        buildingExtrusion = Color(0xFFE9ECF1),
-        rail = Color(0xFFCBD1DA),
+        // In full color, as Google Maps by day: warm land, green parks, clear blue water, cream buildings, white
+        // streets and yellow highways
+        land = Color(0xFFF5F3EE),
+        landuse = Color(0xFFEEEDE6),
+        park = Color(0xFFC2E5B4),
+        water = Color(0xFF9CCDF5),
+        building = Color(0xFFE9E4DC),
+        buildingExtrusion = Color(0xFFF0EBE3),
+        rail = Color(0xFFC9CDD2),
         roadMinor = Color(0xFFFFFFFF),
-        roadMinorCasing = Color(0xFFD9DEE5),
+        roadMinorCasing = Color(0xFFDCDAD4),
         roadMajor = Color(0xFFFFFFFF),
-        roadMajorCasing = Color(0xFFC6CFDA),
-        motorway = Color(0xFFFCE6B6),
-        motorwayCasing = Color(0xFFE3C07C),
+        roadMajorCasing = Color(0xFFCFCBC2),
+        motorway = Color(0xFFFFE08A),
+        motorwayCasing = Color(0xFFE9B949),
         boundary = Color(0xFF9AA3AF),
         labelRoad = Color(0xFF3E4957),
         labelPlace = Color(0xFF0F1318),

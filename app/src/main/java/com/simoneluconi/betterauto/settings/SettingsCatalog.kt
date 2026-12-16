@@ -602,6 +602,11 @@ object SettingsCatalog {
             { it.mapOrientation }, LauncherSettings::setMapOrientation,
         ),
         ChoiceSetting(
+            "car_icon", SettingsCategory.MAP, R.string.settings_car_icon, R.string.settings_car_icon_desc,
+            CarIcon.entries.map { SettingOption(it, carIconLabel(it)) },
+            { it.carIcon }, LauncherSettings::setCarIcon,
+        ),
+        ChoiceSetting(
             "map_zoom", SettingsCategory.MAP, R.string.settings_map_zoom, R.string.settings_map_zoom_desc,
             listOf(
                 SettingOption(MapZoom.CLOSE, R.string.option_map_close),
@@ -844,4 +849,12 @@ private fun fixedLimitLabel(limit: FixedLimit): Int = when (limit) {
     FixedLimit.KMH_90 -> R.string.option_limit_90
     FixedLimit.KMH_100 -> R.string.option_limit_100
     FixedLimit.KMH_120 -> R.string.option_limit_120
+}
+
+/** The name of each look of the car on the map, in the settings and in the map's own choice. */
+fun carIconLabel(icon: CarIcon): Int = when (icon) {
+    CarIcon.ARROW -> R.string.option_car_icon_arrow
+    CarIcon.CAR -> R.string.option_car_icon_car
+    CarIcon.SUV -> R.string.option_car_icon_suv
+    CarIcon.SPORT -> R.string.option_car_icon_sport
 }

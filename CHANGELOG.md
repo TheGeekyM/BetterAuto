@@ -21,6 +21,29 @@ version and date.
   capture, and the car's sound with it (Android's limit on a consent that made no display yet).
 - A head unit that starts the link over about once a minute no longer drops the car after 5 times: only quick
   restarts in a row count.
+- Trip start, as in Google Maps: the route card shows the route taken first, its time big in green with the
+  distance ("32 min (21 km)") and why it is the best one, then the other routes. The destination has a red marker
+  on the map that drops in and pulses.
+- The route line and the turn arrows on the map are as wide as the road they follow at every zoom, as in Google
+  Maps.
+- Along a trip the map stays a step farther out, to see more of the way: it no longer zooms in as the trip starts.
+- Places on the map (cafés, shops, mosques…) show their icon alone, without the circle around it; restaurants and
+  shops in colour (orange fork and knife, purple cart).
+- The junction close-up shows the whole way in: the car on it is where the real one is from the moment it appears,
+  the view follows it up the road and stops at the junction, framed closer; the turn and distance stay on the turn
+  card instead of being shown twice.
+- Your car on the map can be a 3D car instead of the arrow: a red sedan, a black SUV or a white sports car, rendered
+  from 3D models with light, reflections and a shadow; from above on a flat map, from behind and standing up while the
+  map leans back along a route: hold a finger on it on the map to choose
+  (also in Settings > Map).
+- The junction close-up keeps the junction and the way to take in view from far back, the car on its way in, and
+  shows more of the road after the turn.
+- The map in full color by day, as Google Maps: green parks, blue water, warm land and buildings, yellow highways;
+  a touch more color by night.
+- The trip at the bottom is one compact sheet: time, distance and arrival, and while other routes are offered,
+  each as a chip ("+4 min", "−9 min") with a Keep button.
+- The other routes offered at the start of a trip are dimmed on the map, each with a bubble saying the minutes it
+  adds or saves ("+5 min", "−9 min").
 - Rain radar on the car's map: the last hour of rain (RainViewer) loops softly over the map, refreshed every
   10 minutes.
 - At night the home screen's background is a starry sky with the moon in tonight's real phase.
