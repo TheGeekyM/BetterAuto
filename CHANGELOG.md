@@ -8,6 +8,14 @@ version and date.
 
 ### English
 
+- Calls through the car with Open Headunit: when the head unit leaves its Bluetooth channel out (it does when it
+  cannot read its own Bluetooth address), a wireless session keeps the phone connected to the car for calls all the
+  same, through the Bluetooth link the session came by (connected by the phone itself with Shizuku; without it a
+  notification, "Calls won't reach the car", opens Bluetooth to connect the car with one tap).
+- Music > Car audio: Auto, Bluetooth or Through BetterAuto. By Bluetooth (Auto's choice whenever the phone has a
+  Bluetooth audio link) the music is left on the phone's Bluetooth to the car, nothing copied and the phone not
+  muted: the car plays it as its own Bluetooth music, shows the song in front of the driver and its wheel keys skip
+  songs; no more sound on the phone and the car together.
 - The home screen as the latest Android Auto: the map fills the whole screen and the app bar, the status bar and the
   widgets float over it (the top bar only its icons, no box); the map widget is a borderless window onto it, with
   the car framed inside. A swipe right tucks a widget away to the right edge, a strip of it left to swipe it back. The

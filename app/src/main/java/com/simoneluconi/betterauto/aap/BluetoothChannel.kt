@@ -11,9 +11,7 @@ import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothHeadset
 import android.bluetooth.BluetoothManager
-import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -24,7 +22,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.content.edit
 import com.simoneluconi.betterauto.EventLog
-import com.simoneluconi.betterauto.audio.CarAudio
 import com.simoneluconi.betterauto.audio.ShizukuAudio
 
 /**
@@ -51,6 +48,8 @@ class BluetoothChannel(
     override val name = "bluetooth"
 
     private val carAddress = service.carAddress.uppercase()
+    /** Kept connected for calls once paired on both sides. */
+    private val calls = CarCallsLink(context, carAddress)
     @Volatile
     private var receiver: BroadcastReceiver? = null
     /** The code the car shows, once it sent it. */
@@ -77,7 +76,7 @@ class BluetoothChannel(
         // The phone's address comes from the shell service when there is one: a binder call, off this thread
         channelThread("aap-bluetooth") {
             val pairedHere = isPaired()
-            EventLog.log("Bluetooth: car at ${masked(carAddress)}, ${if (pairedHere) "already paired" else "not paired yet"}")
+            EventLog.log("Bluetooth: car at ${CarCallsLink.masked(carAddress)}, ${if (pairedHere) "already paired" else "not paired yet"}")
             val method = service.supportedPairingMethodsList.let { offered ->
                 PREFERRED.firstOrNull { it in offered } ?: offered.firstOrNull() ?: BluetoothPairingMethod.BLUETOOTH_PAIRING_PIN
             }
@@ -102,10 +101,7 @@ class BluetoothChannel(
                 EventLog.log("Bluetooth: pairing response ${response.status}, car says ${if (response.alreadyPaired) "already paired" else "not paired"}")
                 // Paired on both sides, the car connects the phone for calls by itself; after a drop it sometimes
                 // does not, and the phone then stays off the car's calls: connected from here if still not
-                if (response.status == MessageStatus.STATUS_SUCCESS && response.alreadyPaired && isPaired()) {
-                    watchCalls()
-                    connectIfIdle()
-                }
+                if (response.status == MessageStatus.STATUS_SUCCESS && response.alreadyPaired && isPaired()) calls.start()
                 if (response.status == MessageStatus.STATUS_SUCCESS && !response.alreadyPaired && !isPaired()) {
                     if (failedRecently()) {
                         EventLog.log("Bluetooth: pairing with this car failed or was declined lately, not asking again yet")
@@ -123,108 +119,6 @@ class BluetoothChannel(
             else -> EventLog.log("Bluetooth: unhandled message ${msg.id} (${msg.payload.size} bytes)")
         }
     }
-
-    /**
-     * After a moment for the car to do it, connects the phone for calls if it is still not (through Shizuku).
-     * An Audi MMX2 does not answer for the first minute or two after starting (each try times out after ~6 s,
-     * a manual one 90 s in worked): tried again until it does, for a few minutes.
-     */
-    private fun connectIfIdle() {
-        // One run at a time: a drop while the first one still tries only keeps it going
-        if (!connecting.compareAndSet(false, true)) return
-        channelThread("aap-bluetooth-connect") {
-            try {
-                connectLoop()
-            } finally {
-                connecting.set(false)
-            }
-        }
-    }
-
-    private val connecting = java.util.concurrent.atomic.AtomicBoolean(false)
-
-    private fun connectLoop() {
-        var wait = CONNECT_WAIT_MS
-        for (attempt in 1..CONNECT_TRIES) {
-            try {
-                Thread.sleep(wait)
-            } catch (_: InterruptedException) {
-                return
-            }
-            wait = CONNECT_RETRY_MS
-            if (closed) return
-            val state = headsetState()
-            if (state == null) {
-                EventLog.log("Bluetooth: Android does not say whether the car is connected for calls, leaving it")
-                return
-            }
-            // Only a done connection counts: one the car started may still fail, and is looked at again next time
-            if (state == BluetoothProfile.STATE_CONNECTED) return
-            if (state == BluetoothProfile.STATE_CONNECTING) continue
-            if (attempt == 1) EventLog.log("Bluetooth: the car did not connect the phone for calls, connecting it")
-            if (!ShizukuAudio.connectBluetooth(context, carAddress)) {
-                EventLog.log("Bluetooth: the phone cannot connect the car by itself without Shizuku")
-                return
-            }
-            EventLog.log("Bluetooth: connection to the car asked (try $attempt)")
-        }
-        EventLog.log("Bluetooth: the car never answered, the phone stays off its calls")
-    }
-
-    /**
-     * Follows the car's calls connection for the whole session: a car switched off and on again quickly keeps the
-     * wireless session but drops the phone's calls, and does not always bring them back by itself.
-     */
-    private fun watchCalls() {
-        if (callsWatcher != null) return
-        val watcher = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                val about = deviceOf(intent) ?: return
-                if (!about.address.equals(carAddress, ignoreCase = true) || closed) return
-                val state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
-                val previous = intent.getIntExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, -1)
-                when {
-                    state == BluetoothProfile.STATE_CONNECTED -> {
-                        EventLog.log("Bluetooth: connected to the car for calls")
-                        CarAudio.onCarCallsBack()
-                    }
-                    state == BluetoothProfile.STATE_DISCONNECTED && previous != BluetoothProfile.STATE_CONNECTING -> {
-                        EventLog.log("Bluetooth: the car dropped the phone's calls connection")
-                        CarAudio.onCarCallsDropped()
-                        connectIfIdle()
-                    }
-                }
-            }
-        }
-        // A system broadcast, protected: exporting the receiver lets nobody else in
-        ContextCompat.registerReceiver(context, watcher, IntentFilter(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
-        callsWatcher = watcher
-    }
-
-    @Volatile
-    private var callsWatcher: BroadcastReceiver? = null
-
-    /** The car's calls connection (hands-free profile), a BluetoothProfile.STATE_*; null when Android does not say. */
-    private fun headsetState(): Int? {
-        val adapter = adapter ?: return null
-        val device = runCatching { adapter.getRemoteDevice(carAddress) }.getOrNull() ?: return null
-        val ready = java.util.concurrent.CountDownLatch(1)
-        var state: Int? = null
-        val asked = adapter.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                state = runCatching { proxy.getConnectionState(device) }.getOrNull()
-                adapter.closeProfileProxy(profile, proxy)
-                ready.countDown()
-            }
-
-            override fun onServiceDisconnected(profile: Int) = Unit
-        }, BluetoothProfile.HEADSET)
-        if (!asked || !ready.await(3, java.util.concurrent.TimeUnit.SECONDS)) return null
-        return state
-    }
-
-    @Volatile
-    private var closed = false
 
     /** A failed or declined pairing is not asked again at every reconnection, only after a while. */
     private fun failedRecently(): Boolean {
@@ -334,10 +228,8 @@ class BluetoothChannel(
     }
 
     override fun close() {
-        closed = true
         stopListening()
-        callsWatcher?.let { runCatching { context.unregisterReceiver(it) } }
-        callsWatcher = null
+        calls.close()
     }
 
     private fun deviceOf(intent: Intent): BluetoothDevice? =
@@ -356,17 +248,9 @@ class BluetoothChannel(
         const val KEY_PHONE_ADDRESS = "phone_address"
         const val KEY_FAILED_AT = "failed_at"
         const val RETRY_AFTER_MS = 60 * 60 * 1000L
-        /** How long the car gets to connect the phone for calls by itself. */
-        const val CONNECT_WAIT_MS = 10_000L
-        /** Between tries while the car does not answer: longer than a try's own timeout (~6 s). */
-        const val CONNECT_RETRY_MS = 20_000L
-        /** About four minutes of tries in all. */
-        const val CONNECT_TRIES = 12
 
         /** What Android gives apps instead of the real address. */
         const val PLACEHOLDER_ADDRESS = "02:00:00:00:00:00"
 
-        /** Only the last two bytes in the log: it is shared when debugging. */
-        fun masked(address: String) = "XX:XX:XX:XX:" + address.takeLast(5)
     }
 }

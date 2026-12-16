@@ -36,7 +36,7 @@ val CarOnly: Set<SettingsSurface> = setOf(SettingsSurface.CAR)
 enum class SettingsCategory(@param:StringRes val title: Int, val summaryKeys: List<String>) {
     HOME_SCREEN(R.string.settings_cat_home, listOf("home_widgets")),
     DISPLAY(R.string.settings_cat_display, listOf("theme", "app_bar")),
-    MUSIC(R.string.settings_cat_music, listOf("auto_play")),
+    MUSIC(R.string.settings_cat_music, listOf("auto_play", "car_audio_mode")),
     NOTIFICATIONS(R.string.settings_cat_notifications, listOf("quiet_mode", "notification_privacy")),
     VOICE(R.string.settings_cat_voice, listOf("voice_enabled", "voice_microphone")),
     AI(R.string.settings_cat_ai, listOf("voice_brain")),
@@ -422,6 +422,15 @@ object SettingsCatalog {
 
         // Music
         ChoiceSetting("auto_play", music, R.string.settings_auto_play, R.string.settings_auto_play_desc, onOff, { it.autoPlay }, LauncherSettings::setAutoPlay),
+        ChoiceSetting(
+            "car_audio_mode", music, R.string.settings_car_audio, R.string.settings_car_audio_desc,
+            listOf(
+                SettingOption(CarAudioMode.AUTO, R.string.option_auto),
+                SettingOption(CarAudioMode.BLUETOOTH, R.string.option_car_audio_bluetooth),
+                SettingOption(CarAudioMode.PROJECTION, R.string.option_car_audio_projection),
+            ),
+            { it.carAudioMode }, LauncherSettings::setCarAudioMode,
+        ),
         ChoiceSetting(
             "video_on_car", music, R.string.settings_video_on_car, R.string.settings_video_on_car_desc, onOff,
             { it.videoOnCar }, LauncherSettings::setVideoOnCar,

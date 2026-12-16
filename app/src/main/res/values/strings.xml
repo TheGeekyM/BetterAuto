@@ -36,6 +36,8 @@
     <string name="problem_audio_phone_shizuku_text">Shizuku isn\'t running, so the sound can\'t be moved to the car. Start Shizuku, or let BetterAuto send a copy of the sound to the car.</string>
     <string name="problem_audio_phone_text">BetterAuto isn\'t allowed to send the sound to the car. Allow it here.</string>
     <string name="problem_copy_silent_title">The music isn\'t reaching the car</string>
+    <string name="problem_calls_title">Calls won\'t reach the car</string>
+    <string name="problem_calls_text">The phone isn\'t connected to the car\'s Bluetooth, so calls stay on the phone. Tap to open Bluetooth and tap your car to connect it.</string>
     <string name="problem_copy_silent_text">%1$s doesn\'t let its sound be copied, so it plays on the phone. With Shizuku BetterAuto moves it to the car instead; other players can be copied.</string>
     <string name="problem_copy_silent_text_unknown">The player doesn\'t let its sound be copied, so it plays on the phone. With Shizuku BetterAuto moves it to the car instead; other players can be copied.</string>
     <string name="self_signed_title">Development certificate</string>
@@ -282,6 +284,10 @@
     <string name="mirror_back_to_launcher">Back to BetterAuto</string>
     <string name="mirror_touch_service_description">Lets the car\'s touch screen use the phone while it shows a video there, and puts a \"Back to BetterAuto\" button over it. It notes which app is open, to know when a video plays; BetterAuto reads nothing on the screen.</string>
     <string name="settings_unknown_audio">Audio of unknown type</string>
+    <string name="settings_car_audio">Car audio</string>
+    <string name="settings_car_audio_desc">How the music reaches the car. Bluetooth leaves it on the phone\'s Bluetooth to the car: the car plays it as its own Bluetooth music, shows the song in front of the driver and its wheel keys skip songs (choose Bluetooth as the car\'s source). Through BetterAuto sends it in the projection\'s own audio. Auto uses Bluetooth whenever the phone is connected to the car by Bluetooth.</string>
+    <string name="option_car_audio_bluetooth">Bluetooth</string>
+    <string name="option_car_audio_projection">Through BetterAuto</string>
     <string name="music_tab_queue">Up next</string>
     <string name="music_tab_library">Library</string>
     <string name="music_tab_apps">Sources</string>

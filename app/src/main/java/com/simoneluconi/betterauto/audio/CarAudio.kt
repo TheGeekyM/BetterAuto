@@ -2,6 +2,9 @@ package com.simoneluconi.betterauto.audio
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +17,7 @@ import com.simoneluconi.betterauto.car.CarMotionState
 import com.simoneluconi.betterauto.media.MediaApps
 import com.simoneluconi.betterauto.media.NowPlaying
 import com.simoneluconi.betterauto.radio.Radio
+import com.simoneluconi.betterauto.settings.CarAudioMode
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +84,7 @@ object CarAudio {
      */
     fun init(context: Context) {
         appContext = context.applicationContext
+        watchBluetooth()
         if (capture == null && PhoneSpeakerMute.isMuted(appContext)) {
             NowPlaying.acquire(appContext)
             NowPlaying.pause()
@@ -281,6 +286,34 @@ object CarAudio {
         startGuidance()
     }
 
+    /** The music is left on the phone's Bluetooth to the car ([CarAudioMode]): nothing moved, copied or muted. */
+    private var onBluetooth = false
+    private var watchingBluetooth = false
+
+    private fun bluetoothChosen(): Boolean = when (LauncherSettings.get(appContext).carAudioMode.value) {
+        CarAudioMode.BLUETOOTH -> true
+        CarAudioMode.PROJECTION -> false
+        // ponytail: any Bluetooth audio link counts as the car's; earphones paired in the car would too
+        CarAudioMode.AUTO -> appContext.getSystemService(AudioManager::class.java)
+            .getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+    }
+
+    /** The choice made again when the Bluetooth audio link comes or goes, or the setting changes, during a session. */
+    private fun watchBluetooth() {
+        if (watchingBluetooth) return
+        watchingBluetooth = true
+        appContext.getSystemService(AudioManager::class.java).registerAudioDeviceCallback(object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = recheckBluetooth()
+            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = recheckBluetooth()
+        }, main)
+        scope.launch { LauncherSettings.get(appContext).carAudioMode.collect { recheckBluetooth() } }
+    }
+
+    @Synchronized
+    private fun recheckBluetooth() {
+        if (sink != null && bluetoothChosen() != onBluetooth) restart()
+    }
+
     private fun restart() {
         val wasMoving = shizuku != null
         CarVoice.attach(null)
@@ -293,6 +326,16 @@ object CarAudio {
         shizukuGuidance = null
         stopPrompts()
         val s = sink
+        onBluetooth = s != null && bluetoothChosen()
+        if (onBluetooth) {
+            // The car plays it as its own Bluetooth music: the song in front of the driver, its wheel keys, its calls
+            PhoneSpeakerMute.release(appContext)
+            EventLog.log("Car audio: the music goes to the car by Bluetooth, nothing copied and the phone not muted")
+            if (wasMoving) onProjectionChanged?.invoke()
+            onAudioOnPhone?.invoke(false)
+            autoPlayOnce()
+            return
+        }
         val shizukuState = if (s != null) ShizukuAudio.state(appContext) else null
         if (s != null) EventLog.log("Car audio: Shizuku ${if (shizukuFailed) "failed earlier" else shizukuState.toString()}")
         // With Shizuku the audio is moved like the system Android Auto does; otherwise it is copied

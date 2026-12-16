@@ -23,6 +23,13 @@ import kotlin.math.abs
 
 enum class ThemeMode { AUTO, DAY, NIGHT }
 
+/**
+ * How the music reaches the car. BLUETOOTH: left on the phone's Bluetooth to the car (the car plays it as its own
+ * Bluetooth music, shows the song in front of the driver, its wheel keys work); PROJECTION: moved or copied into
+ * the session's audio stream; AUTO: Bluetooth whenever the phone has a Bluetooth audio link.
+ */
+enum class CarAudioMode { AUTO, BLUETOOTH, PROJECTION }
+
 /** LEFT: beside the screen, on the driver's side (the name stays from before right-hand drive was handled). */
 enum class BarPosition { AUTO, LEFT, BOTTOM }
 
@@ -405,6 +412,11 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     val unknownAudio: StateFlow<Boolean> = _unknownAudio
 
     fun setUnknownAudio(value: Boolean) = saveBool(KEY_UNKNOWN_AUDIO, value, _unknownAudio)
+
+    private val _carAudioMode = MutableStateFlow(enumOf(KEY_CAR_AUDIO_MODE, CarAudioMode.AUTO))
+    val carAudioMode: StateFlow<CarAudioMode> = _carAudioMode
+
+    fun setCarAudioMode(value: CarAudioMode) = saveEnum(KEY_CAR_AUDIO_MODE, value, _carAudioMode)
 
     private val _debugOverlay = MutableStateFlow(prefs.getBoolean(KEY_DEBUG, false))
     val debugOverlay: StateFlow<Boolean> = _debugOverlay
@@ -864,6 +876,7 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
         private const val KEY_DEBUG = "debug_overlay"
         private const val KEY_AUTO_PLAY = "auto_play"
         private const val KEY_UNKNOWN_AUDIO = "unknown_audio"
+        private const val KEY_CAR_AUDIO_MODE = "car_audio_mode"
         private const val KEY_VOICE = "voice_enabled"
         private const val KEY_VOICE_MIC = "voice_microphone"
         private const val KEY_VOICE_REPLIES = "voice_replies"

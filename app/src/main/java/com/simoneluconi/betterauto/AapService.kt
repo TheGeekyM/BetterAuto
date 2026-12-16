@@ -563,6 +563,8 @@ class AapService : Service() {
         /** Apart from the connection problems: the session runs, only its sound does not reach the car. */
         private const val AUDIO_PROBLEM_NOTIFICATION_ID = 3
         private const val SHIZUKU_STOPPED_NOTIFICATION_ID = 4
+        /** The phone is not connected to the car for calls and cannot connect itself (no Shizuku). */
+        private const val CALLS_NOTIFICATION_ID = 6
         /** The blue of the app icon: the notification's car is drawn on it, as in the launcher. */
         private const val NOTIFICATION_COLOR = 0xFF0B63CE.toInt()
 
@@ -652,6 +654,22 @@ class AapService : Service() {
         }
 
         /** The audio reaches the car again, or the car is gone. */
+        /**
+         * Calls would stay on the phone: the car did not connect the phone for calls and the phone cannot do it by
+         * itself. A tap opens Android's Bluetooth settings, where one tap on the car connects it.
+         */
+        fun showCallsNotConnected(context: Context) {
+            val settings = PendingIntent.getActivity(
+                context, 6, Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+            showAudioProblem(context, CALLS_NOTIFICATION_ID, R.string.problem_calls_title, R.string.problem_calls_text, consent = false, tap = settings)
+        }
+
+        fun cancelCallsNotConnected(context: Context) {
+            context.getSystemService(NotificationManager::class.java).cancel(CALLS_NOTIFICATION_ID)
+        }
+
         fun cancelAudioProblem(context: Context) {
             context.getSystemService(NotificationManager::class.java).cancel(AUDIO_PROBLEM_NOTIFICATION_ID)
         }
@@ -670,6 +688,8 @@ class AapService : Service() {
 
         private fun showAudioProblem(
             context: Context, id: Int, title: Int, text: Int, consent: Boolean, tapOpensShizuku: Boolean = false, body: String? = null,
+            /** What a tap opens, instead of the app (or Shizuku). */
+            tap: PendingIntent? = null,
         ) {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
@@ -688,7 +708,7 @@ class AapService : Service() {
                 .setStyle(Notification.BigTextStyle().bigText(body))
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
-                .setContentIntent(if (tapOpensShizuku && shizuku != null) shizuku else app)
+                .setContentIntent(tap ?: if (tapOpensShizuku && shizuku != null) shizuku else app)
             shizuku?.let { open ->
                 builder.addAction(Notification.Action.Builder(null, context.getString(R.string.action_open_shizuku), open).build())
             }

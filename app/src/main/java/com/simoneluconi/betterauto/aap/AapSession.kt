@@ -61,6 +61,9 @@ class AapSession(
 ) : Closeable {
     private val codec = FrameCodec(transport, tls)
     private val channels = ConcurrentHashMap<Int, ServiceChannel>()
+    /** The car's calls kept connected without a Bluetooth channel ([CarCallsLink]). */
+    @Volatile
+    private var callsLink: CarCallsLink? = null
     private var audioSink: AudioSinkChannel? = null
     private var guidanceSink: AudioSinkChannel? = null
     private val audioFocus = CarAudioFocus(::requestAudioFocus)
@@ -242,6 +245,17 @@ class AapSession(
             }
             channel.open()
         }
+        // No Bluetooth channel (Open Headunit leaves it out when it cannot read its own address): a wireless session
+        // came through the car's Bluetooth, so that address is the car's, kept connected for calls all the same
+        val car = WirelessCar.address
+        if (car != null && services.none { it.hasBluetoothService() }) {
+            EventLog.log("Bluetooth: no Bluetooth channel from the car, its calls followed at ${CarCallsLink.masked(car)} (the wireless link)")
+            synchronized(this) {
+                if (closed) return
+                callsLink = CarCallsLink(projection.context, car)
+            }
+            callsLink?.start()
+        }
     }
 
     private fun createChannel(service: Service): ServiceChannel? = when {
@@ -369,6 +383,8 @@ class AapSession(
         running = false
         channels.values.forEach { runCatching { it.close() } }
         channels.clear()
+        callsLink?.close()
+        callsLink = null
         audioSink = null
         guidanceSink = null
         if (!keepTransport) runCatching { transport.close() }

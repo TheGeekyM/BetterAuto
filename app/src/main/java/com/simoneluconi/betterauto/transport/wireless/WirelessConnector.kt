@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.transport.wireless
 
+import com.simoneluconi.betterauto.aap.WirelessCar
 import aap_protobuf.aaw.StatusOuterClass.Status
 import android.Manifest
 import android.annotation.SuppressLint
@@ -85,6 +86,8 @@ class WirelessConnector(private val context: Context) : Closeable {
 
         val socket = connectBluetooth(device, name)
         check()
+        // The car's own Bluetooth: kept for its calls when the head unit leaves its Bluetooth channel out
+        WirelessCar.address = address.uppercase()
 
         enter(WirelessStep.WIFI_DETAILS)
         val bootstrap = WirelessBootstrap(socket.inputStream, socket.outputStream)
@@ -178,6 +181,7 @@ class WirelessConnector(private val context: Context) : Closeable {
     }
 
     override fun close() {
+        WirelessCar.address = null
         runCatching { wifiLock?.release() }
         wifiLock = null
         wifi?.release()
