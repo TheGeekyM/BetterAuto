@@ -1,5 +1,9 @@
 package com.simoneluconi.betterauto.ui.launcher
 
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -215,11 +219,11 @@ private fun GroupButton(items: List<RailItem>, selected: Boolean, modifier: Modi
     Box(
         modifier
             .carClickable(shape, stringResource(R.string.rail_group, names), onLongClick = onLongClick, onClick = onClick)
-            .then(if (selected) Modifier.glass(shape) { it.surface2 } else Modifier)
+            .then(if (selected) Modifier.railSelected(shape) else Modifier)
             .size(72.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val tint = if (selected) colors.accent else colors.text2
+        val tint = if (selected) colors.text else colors.text2
         if (items.size == 1) {
             CarIcon(items[0].icon, tint, Modifier.size(34.dp))
         } else {
@@ -310,13 +314,20 @@ private fun RailButton(
     Box(
         modifier
             .carClickable(shape, label, onLongClick = onLongClick, onClick = onClick)
-            // The current section in an inner pill of lighter glass, its icon in gold; the others bare on the bar
-            .then(if (selected) Modifier.glass(shape) { it.surface2 } else Modifier)
+            // As Square's tab bar: the current section bright on a lit blob of glass, the others quieter
+            .then(if (selected) Modifier.railSelected(shape) else Modifier)
             .size(72.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CarIcon(icon, if (selected) colors.accent else colors.text2, Modifier.size(34.dp))
+        CarIcon(icon, if (selected) colors.text else colors.text2, Modifier.size(34.dp))
     }
+}
+
+/** The current section's place on the bar: lighter glass with a soft glow of the accent in it, as Square's. */
+private fun Modifier.railSelected(shape: Shape): Modifier = composed {
+    val colors = LocalCarColors.current
+    glass(shape) { it.surface2 }
+        .background(Brush.radialGradient(listOf(colors.accent.copy(alpha = 0.16f), Color.Transparent)), shape)
 }
 
 @Composable

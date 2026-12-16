@@ -73,15 +73,16 @@ screen's patterns.
   translucent), `surface2` (chips, buttons and cards on a `surface`), `glass` (nearly opaque glass for what floats
   over content that moves or is busy: the app bar, the mini player and sections bar, map panels and buttons,
   banners, editors, the voice panel), `glassEdge` (the 1 dp edge of every pane), `line` (hairlines), `text`,
-  `text2` (labels, secondary), `focus` (the knob's ring), `accent` (baby blue, the driver's main colour: what is selected or plays,
-  progress, the play button) with `onAccent` (dark ink on it), `map` (the map's palette, with `route` and `puck`
-  drawn by code; the route stays blue; the car's arrow is `accent`, its last known grey `puck`). Night (`NightColors`): near-black page, white-tinted glass, light text,
-  baby blue #89CFF0, dark map. Day (`DayColors`): light page #EEF0F4, white glass (72%, floating 92%) with a grey edge,
-  dark text, a deeper baby blue #3A9AD9 to read on white, light map. The whole palette, map included, fades with one
+  `text2` (labels, secondary), `focus` (the knob's ring), `accent` (black and white, the driver's main colour after the "Square" player: what is selected or plays,
+  progress, the play button; white by night, black by day) with `onAccent` (the opposite ink on it), `map` (the map's palette, with `route` and `puck`
+  drawn by code; the route is a glowing cyan, one lane wide; the car's arrow is `accent`, its last known grey `puck`). Night is the default (`ThemeMode.NIGHT`). Night (`NightColors`): dark grey page and glass (#1E1E22, #3A3A40), white-tinted cards, light text,
+  a white accent. Day (`DayColors`): light page #EEF0F4, white glass (72%, floating 92%) with a grey edge,
+  dark text, a black accent. The map by night is `DuskMap` (after Android Auto's immersive view: dusk indigo, lavender 3D
+  buildings, lane lines), by day light and in full color, the route a deeper cyan. Every pane has Square's rim lit from above and a faint sheen (`glass`). The whole palette, map included, fades with one
   progress (the car's night signal or the setting); text and map labels flip mid-fade. The "Ambient theme" setting
   (off by default) swaps the accent/focus for one following the sun or Ramadan (`ui/theme/Ambient.kt`, pure: anchors
   with day and night variants contrast-checked in `AmbientTest`, OKLCH mix at matched luminance, a 5-min step faded
-  over 2 s; `LocalAmbient` / `settled()` for what is drawn as a picture); the route stays blue. Never assume dark or light:
+  over 2 s; `LocalAmbient` / `settled()` for what is drawn as a picture); the route stays cyan. Never assume dark or light:
   no `Color.White`/`Black` except on fixed-color fills (call buttons, avatars) and scrims. Warnings use
   `WarningAmber` (orange, apart from the accent); call buttons `CallGreen`/`CallRed`. No hard-coded colors elsewhere. The surface tokens are translucent: never use them as an
   opaque cover or with `.copy(alpha = …)` (that replaces their alpha), and never over the map or a list (use `glass`).
@@ -92,7 +93,12 @@ screen's patterns.
   page's color (darkened by night, washed white by day; blurred once on a small copy off the main thread, its
   brightness capped by night and floored by day so `text2` stays near 4.5:1 or better, plus `Modifier.blur`
   on Android 12+ over a layer that doesn't change: meant to cost nothing per frame of the video, not measured yet),
-  else a faint glow. Screens have no background of their own: they sit on it. Never blur large animated content.
+  else a faint glow. Screens have no background of their own: they sit on it. Home and Map are the exceptions, as the latest
+  Android Auto: one map under the whole screen, the status bar its buttons and icons only, no time or date (`floating`). Home's
+  (`HomeMapBackground`, no gestures): the map widget a window onto it (`HomeMap.window` frames the car through
+  `CarMapState.setInset`), the home cards on `glass`. Map's (`MapSectionBackground`, moved by touch): the camera lent by
+  `MapScreen` (`MapSection.state`), the car framed in the area beside the rail and under the status bar (`MapSection.window`,
+  taken in `MainArea`), `MapScreen` only drawing what floats over it, no border. Never blur large animated content.
 - **Text**: always `CarLabel` (`ui/CarText.kt`): size in sp, `FontWeight.Bold/ExtraBold` for values and
   titles, `tabularNumbers` for anything that changes (times, speeds), `shrinkToFit` where a value may be
   long. Typical sizes: screen title 26 ExtraBold, card title 21 Bold, label 18 `text2`, value 19 Bold,
@@ -130,7 +136,7 @@ Every screen must work fully with **touch** and with the **rotary knob / d-pad /
   center press makes it the main one (swapped into the biggest place, gliding there, saved); a double tap, double
   press or held center key opens its page (`HomeWidgetKind.section`); a held finger (or held center key on a widget
   without a page, or on one of its buttons) edits the home. Widgets take no gestures of their own on their surface
-  (the home map has its gestures off, under a shield).
+  (the home map, under the whole home, has its gestures off, under a shield).
   Things that must react to touch but not take the knob (e.g. the notification banner) use a private
   tap-only modifier, like `carTapOnly` in `NotificationsWidget`.
 - The knob turns = Tab / Shift+Tab through controls in order; the first knob move only *reveals* the

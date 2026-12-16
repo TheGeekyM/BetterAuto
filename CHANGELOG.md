@@ -8,6 +8,21 @@ version and date.
 
 ### English
 
+- The home screen as the latest Android Auto: the map fills the whole screen and the app bar, the status bar and the
+  widgets float over it (the top bar only its icons, no box); the map widget is a borderless window onto it, with
+  the car framed inside. A swipe right tucks a widget away to the right edge, a strip of it left to swipe it back. The
+  theme is night unless you choose day or Auto, its glass grey instead of black (the top buttons too). A trip zooms
+  out a little less (0.6 of a zoom level instead of 1).
+- The Map screen the same way: the map fills the whole screen, edge to edge with no border or rounded card, the app
+  bar and the top bar's icons floating over it (no time or date there), and the car framed beside the app bar.
+- The route choices' "Keep" button is grey like the choices beside it, no longer black by day.
+- The map looks like Android Auto's new immersive view by night (by day it stays light, in full color): dusk indigo land, lavender 3D buildings lit
+  from above, slate-blue roads with dashed lane lines on main roads and motorways, teal parks, and the route as a
+  glowing cyan line one lane wide; the camera leans further back along a trip (55°).
+- A new look after the "Square" player: black and white in place of the baby blue (white by night, black by day:
+  progress, the play button, what is selected), every glass pane with a rim lit from above and a faint sheen, darker
+  glass by night, and the app bar like Square's tab bar (the current section bright on a lit blob of glass). The map's
+  route stays blue; the Ambient theme keeps its colours.
 - The cast button asks first: a card over the dimmed screen, "Show the phone screen on the car?", with Cancel and
   Show on the car (the knob starts there; Back or a tap outside cancels).
 - More of the assistant in its own recorded voice (Autonoe), with no Gemini request: the greeting (صباح الخير /
@@ -38,8 +53,6 @@ version and date.
   (also in Settings > Map).
 - The junction close-up keeps the junction and the way to take in view from far back, the car on its way in, and
   shows more of the road after the turn.
-- The map in full color by day, as Google Maps: green parks, blue water, warm land and buildings, yellow highways;
-  a touch more color by night.
 - The trip at the bottom is one compact sheet: time, distance and arrival, and while other routes are offered,
   each as a chip ("+4 min", "−9 min") with a Keep button.
 - The other routes offered at the start of a trip are dimmed on the map, each with a bubble saying the minutes it

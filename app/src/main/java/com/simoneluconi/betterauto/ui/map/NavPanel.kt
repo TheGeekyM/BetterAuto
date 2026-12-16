@@ -259,12 +259,13 @@ fun TripSheet(
                 Box(
                     Modifier
                         .carClickable(RoundedCornerShape(50), keep, onClick = onKeep)
-                        .background(colors.accent, RoundedCornerShape(50))
+                        // Grey like the route chips beside it, not the accent's black by day
+                        .background(colors.surface2, RoundedCornerShape(50))
                         .height(52.dp)
                         .padding(horizontal = 22.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CarLabel(keep, 19.sp, colors.onAccent, weight = FontWeight.Bold, maxLines = 1)
+                    CarLabel(keep, 19.sp, colors.text, weight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }

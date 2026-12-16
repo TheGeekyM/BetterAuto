@@ -18,11 +18,11 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
- * The ambient accent stays as legible as the baby blue it replaces, at every anchor and at every moment between them,
+ * The ambient accent stays as legible as the theme's accent it replaces, at every anchor and at every moment between them,
  * on both themes; the page under it (glow, Ramadan's teal and motif) keeps `text2` at 4.5:1 or more.
  */
 class AmbientTest {
-    private val ink = NightColors.onAccent.toArgb()
+    private val ink = AmbientInk.toArgb()
     private val white = 0xFFFFFFFF.toInt()
     private val nightPage = NightColors.bg.toArgb()
     private val nightGlass = Contrast.over(NightColors.glass.toArgb(), nightPage)
@@ -35,11 +35,11 @@ class AmbientTest {
         assertTrue("$what ink on ${hex(c)}: ${Contrast.ratio(ink, c)}", Contrast.ratio(ink, c) >= 4.5)
     }
 
-    /** By night: the ink 4.5:1 on it, the accent as text 7:1 on the page and on floating glass. */
+    /** By night: the ink 4.5:1 on it, the accent as text 7:1 on the page, 4.5:1 on the floating glass (grey, as the driver asked). */
     private fun assertNightLegible(c: Int, what: String) {
         assertTrue("$what ink on ${hex(c)}: ${Contrast.ratio(ink, c)}", Contrast.ratio(ink, c) >= 4.5)
         assertTrue("$what ${hex(c)} on the page: ${Contrast.ratio(c, nightPage)}", Contrast.ratio(c, nightPage) >= 7.0)
-        assertTrue("$what ${hex(c)} on glass: ${Contrast.ratio(c, nightGlass)}", Contrast.ratio(c, nightGlass) >= 7.0)
+        assertTrue("$what ${hex(c)} on glass: ${Contrast.ratio(c, nightGlass)}", Contrast.ratio(c, nightGlass) >= 4.5)
     }
 
     @Test
@@ -50,11 +50,6 @@ class AmbientTest {
         }
     }
 
-    @Test
-    fun theDayAnchorIsTheDriversBabyBlue() {
-        assertEquals(DayColors.accent.toArgb(), AmbientAnchor.DAY.day)
-        assertEquals(NightColors.accent.toArgb(), AmbientAnchor.DAY.night)
-    }
 
     @Test
     fun warmAnchorsStayApartFromTheWarningAmber() {

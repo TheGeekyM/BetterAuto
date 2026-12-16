@@ -923,7 +923,7 @@
     <string name="home_widget_open">Open %1$s</string>
     <string name="settings_widget_calendars_desc">Which of the phone\'s calendars the calendar widget shows. New calendars show up by themselves.</string>
     <string name="settings_weather_car_desc">Which weather app and which place: chosen in the BetterAuto app on the phone.</string>
-    <string name="settings_theme_desc">Day or night look: white glass and a light map by day, dark glass and a dark map by night. Auto follows the car\'s headlights signal, or the phone when the car doesn\'t send it.</string>
+    <string name="settings_theme_desc">Day or night look: white glass by day, dark glass by night (night unless you choose). Auto follows the car\'s headlights signal, or the phone when the car doesn\'t send it.</string>
     <string name="settings_app_bar_desc">Where the bar with the sections goes. Auto: on the driver\'s side on wide screens, at the bottom on narrow ones.</string>
     <string name="option_bar_side">Driver\'s side</string>
     <string name="option_right">Right</string>

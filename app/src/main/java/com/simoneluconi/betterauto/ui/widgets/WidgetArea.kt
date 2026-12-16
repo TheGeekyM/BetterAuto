@@ -1,5 +1,8 @@
 package com.simoneluconi.betterauto.ui.widgets
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -155,15 +158,21 @@ fun WidgetArea(settings: LauncherSettings, modifier: Modifier = Modifier) {
             val drawn = if (shownLook == look) fitted else shownLook.home
             val geometry = HomeGeometry(drawn, width, height, HomeGap.value, mirrored)
             val biggest = drawn.mainPlace()
-            CompositionLocalProvider(LocalSettings provides settings) {
+            // The cards float over the home's map: the nearly opaque glass, so the streets don't show through their text
+            val colors = LocalCarColors.current
+            CompositionLocalProvider(LocalSettings provides settings, LocalCarColors provides colors.copy(surface = colors.glass)) {
                 Box(Modifier.fillMaxSize()) {
                     drawn.places.forEachIndexed { index, place ->
                         // Keyed by what it shows, not where: a widget made main keeps its state (the map, focus) as it moves
                         key(place.pages) {
+                            val area = geometry.places[index]
+                            // The map is the home's window: it never slides away
+                            val tuck = if (place.pages.any { it.type == WidgetType.MAP }) Modifier
+                            else Modifier.tuck(place.pages, slideDp = width - area.x - TUCK_PEEK_DP)
                             Widget(
                                 index, place.pages, main = index == biggest, onPromote = { promote(index) },
                                 // The main one drawn on top: a widget made main grows over its neighbours, not under them
-                                Modifier.zIndex(if (index == biggest) 1f else 0f).glideTo(geometry.places[index], instant = dragged != null),
+                                Modifier.zIndex(if (index == biggest) 1f else 0f).glideTo(area, instant = dragged != null).then(tuck),
                             )
                         }
                     }
@@ -196,6 +205,36 @@ private class HomeLook(val home: HomeArrangement) {
 
     override fun hashCode(): Int = key.hashCode()
 }
+
+/** Widgets swiped toward the screen's edge, a strip of them left showing ([tuck]); for the session only. */
+private val Tucked = mutableStateMapOf<List<WidgetChoice>, Boolean>()
+
+/** How much of a tucked widget stays on screen (dp). */
+private const val TUCK_PEEK_DP = 64f
+
+/**
+ * A swipe right slides the widget to the screen's right edge ([slideDp]), wherever it is, a strip of it left to swipe
+ * it back; the knob landing on it brings it back too. ponytail: always right, also with the driver on the right.
+ */
+private fun Modifier.tuck(pages: List<WidgetChoice>, slideDp: Float): Modifier = composed {
+    val tucked = Tucked[pages] == true
+    val shift by animateFloatAsState(if (tucked) slideDp else 0f, tween(GLIDE_MS, easing = FastOutSlowInEasing), label = "tuck")
+    this
+        .offset { IntOffset(shift.dp.roundToPx(), 0) }
+        .onFocusChanged { if (it.hasFocus && Tucked[pages] == true) Tucked[pages] = false }
+        .pointerInput(pages) {
+            var total = 0f
+            detectHorizontalDragGestures(onDragStart = { total = 0f }, onDragEnd = {
+                if (total > TUCK_SWIPE_DP.dp.toPx()) Tucked[pages] = true
+                else if (total < -TUCK_SWIPE_DP.dp.toPx()) Tucked[pages] = false
+            }) { change, dx ->
+                change.consume()
+                total += dx
+            }
+        }
+}
+
+private const val TUCK_SWIPE_DP = 60f
 
 /** How long a widget takes to glide to its new place and size. */
 private const val GLIDE_MS = 380

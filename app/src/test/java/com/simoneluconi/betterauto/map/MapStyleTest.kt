@@ -81,6 +81,6 @@ class MapStyleTest {
 
     @Test
     fun cssColorIsHex() {
-        assertEquals("#111821", MapStyle.css(NightColors.map.land).lowercase())
+        assertEquals("#3b3d68", MapStyle.css(NightColors.map.land).lowercase())
     }
 }

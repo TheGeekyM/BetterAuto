@@ -82,7 +82,7 @@ enum class UiSize(val scale: Double) { SMALLER(0.9), AUTO(1.0), LARGER(1.1), LAR
  * Every setter saves immediately.
  */
 class LauncherSettings private constructor(private val prefs: SharedPreferences) {
-    private val _themeMode = MutableStateFlow(enumOf(KEY_THEME, ThemeMode.AUTO))
+    private val _themeMode = MutableStateFlow(enumOf(KEY_THEME, ThemeMode.NIGHT))
     val themeMode: StateFlow<ThemeMode> = _themeMode
 
     private val _barPosition = MutableStateFlow(enumOf(KEY_BAR, BarPosition.AUTO))

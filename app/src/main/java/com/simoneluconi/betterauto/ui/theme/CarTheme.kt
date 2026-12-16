@@ -59,55 +59,60 @@ data class CarColors(
     val map: MapColors,
 )
 
-/** The driver's main colour: baby blue (night), with dark ink on it. */
-private val Gold = Color(0xFF89CFF0)
-private val GoldInk = Color(0xFF0A1A24)
+/** The driver's main colour: black and white, as the "Square" player's current tab. By night white, black ink on it. */
+private val Gold = Color(0xFFF5F5F7)
+private val GoldInk = Color(0xFF0A0A0C)
+
+/**
+ * The map's colours by night, after Android Auto's immersive view: dusk indigo land, lavender 3D
+ * buildings, slate-blue roads with lane lines, teal parks, a glowing cyan route.
+ */
+private val DuskMap = MapColors(
+    land = Color(0xFF3B3D68),
+    landuse = Color(0xFF41436F),
+    park = Color(0xFF2B6467),
+    water = Color(0xFF24366C),
+    building = Color(0xFF54537F),
+    buildingExtrusion = Color(0xFF6D6AA3),
+    rail = Color(0xFF5A5C88),
+    roadMinor = Color(0xFF5D6295),
+    roadMinorCasing = Color(0xFF3B3D68),
+    roadMajor = Color(0xFF6C72A8),
+    roadMajorCasing = Color(0xFF494C7D),
+    motorway = Color(0xFF777EB4),
+    motorwayCasing = Color(0xFF52568A),
+    boundary = Color(0xFF8A8CC0),
+    labelRoad = Color(0xFFE4E6FF),
+    labelPlace = Color(0xFFFFFFFF),
+    labelMinor = Color(0xFFB7BADF),
+    labelMotorway = Color(0xFFFFFFFF),
+    halo = Color(0xFF2C2E55),
+    route = Color(0xFF3BE4F7),
+    routeCasing = Color(0xFF0B8AA3),
+    routeGlow = Color(0xFF3BE4F7),
+    routeDone = Color(0xFF5A5D8C),
+    shield = Color(0xFF2E3A73),
+    shieldEdge = Color(0xFF8FA3E6),
+    puck = Color(0xFFB7BADF),
+)
+
+/** The ink on an ambient accent (a colour that follows the sun): dark on all of them, by day and by night. */
+internal val AmbientInk = Color(0xFF0A1A24)
 
 val NightColors = CarColors(
-    bg = Color(0xFF0A0A0C),
+    // Grey rather than black, as the driver asked: the ambient accents keep 7:1 on the page, 4.5:1 on the glass (AmbientTest)
+    bg = Color(0xFF1E1E22),
     surface = Color(0x14FFFFFF),
     surface2 = Color(0x1FFFFFFF),
     line = Color(0x1AFFFFFF),
-    glass = Color(0xE0141417),
+    glass = Color(0xE63A3A40),
     glassEdge = Color(0x24FFFFFF),
     text = Color(0xFFF5F5F7),
-    text2 = Color(0xFFA9A9AE),
+    text2 = Color(0xFFB9B9BE),
     focus = Gold,
     accent = Gold,
     onAccent = GoldInk,
-    // Dark glass: deep navy graphite, a little lighter than the screen's own bg, roads well above it (on a dimmed car
-    // display at night a nearly black palette hid the road in the land, a road test). The bigger the road, the more
-    // of the baby blue it takes, muted, so the route (the full baby blue, glowing) still stands apart
-    map = MapColors(
-        land = Color(0xFF111821),
-        landuse = Color(0xFF141C26),
-        // A little color by night too: the parks green, the water blue, still dark
-        park = Color(0xFF14301F),
-        water = Color(0xFF0B2C4A),
-        building = Color(0xFF1B2430),
-        buildingExtrusion = Color(0xFF253241),
-        rail = Color(0xFF2E3946),
-        roadMinor = Color(0xFF2D3846),
-        // Casings the color of the land: at night roads stand out by their own shade
-        roadMinorCasing = Color(0xFF111821),
-        roadMajor = Color(0xFF3B4A5C),
-        roadMajorCasing = Color(0xFF111821),
-        motorway = Color(0xFF4F6A84),
-        motorwayCasing = Color(0xFF1F3347),
-        boundary = Color(0xFF4F5B6C),
-        labelRoad = Color(0xFFC9D3DE),
-        labelPlace = Color(0xFFF3F7FA),
-        labelMinor = Color(0xFF8E9AAA),
-        labelMotorway = Color(0xFFEAF6FD),
-        halo = Color(0xFF111821),
-        route = Gold,
-        routeCasing = Color(0xFF2B6F93),
-        routeGlow = Gold,
-        routeDone = Color(0xFF3D4A5A),
-        shield = Color(0xFF1E3346),
-        shieldEdge = Color(0xFF5F9DBF),
-        puck = Color(0xFFA9B1BE),
-    ),
+    map = DuskMap,
 )
 
 /**
@@ -123,15 +128,15 @@ val DayColors = CarColors(
     glassEdge = Color(0x1F14161B),
     text = Color(0xFF14161B),
     text2 = Color(0xFF5E6470),
-    // A deeper baby blue by day: the light one fades into white glass (this one ~3.2:1 on white, dark ink ~6:1)
-    focus = Color(0xFF3A9AD9),
-    accent = Color(0xFF3A9AD9),
-    onAccent = GoldInk,
+    // Black by day, white ink on it
+    focus = Color(0xFF1C1C1E),
+    accent = Color(0xFF1C1C1E),
+    onAccent = Color(0xFFFFFFFF),
     // Clean and light, like the white glass over it: white roads on a pale grey, soft water and parks, the motorways
     // a pale warm tone (a blue one would be taken for the route)
+    // Light by day, in full color as Google Maps: warm land, green parks, clear blue water, cream buildings, white
+    // streets and yellow highways; the route the same glowing cyan, deeper so it holds on the white streets
     map = MapColors(
-        // In full color, as Google Maps by day: warm land, green parks, clear blue water, cream buildings, white
-        // streets and yellow highways
         land = Color(0xFFF5F3EE),
         landuse = Color(0xFFEEEDE6),
         park = Color(0xFFC2E5B4),
@@ -151,9 +156,9 @@ val DayColors = CarColors(
         labelMinor = Color(0xFF6B7584),
         labelMotorway = Color(0xFF14161B),
         halo = Color(0xFFFFFFFF),
-        route = Color(0xFF3A9AD9),
-        routeCasing = Color(0xFF1F6FA6),
-        routeGlow = Color(0xFF3A9AD9),
+        route = Color(0xFF00B8D9),
+        routeCasing = Color(0xFF007A99),
+        routeGlow = Color(0xFF00B8D9),
         routeDone = Color(0xFFADB6C2),
         shield = Color(0xFFFFFFFF),
         shieldEdge = Color(0xFF9AA6B4),
@@ -162,13 +167,23 @@ val DayColors = CarColors(
 )
 
 /**
- * A pane of glass: [fill] (a glass token: [CarColors.surface] for cards, [CarColors.glass] for what floats over
- * content) in [shape], with the light hairline edge. Not clipped, so a knob ring drawn outside stays visible.
+ * A pane of glass, as the "Square" player draws it: [fill] (a glass token: [CarColors.surface] for cards,
+ * [CarColors.glass] for what floats over content) in [shape], a faint sheen fading down from the top and a hairline
+ * rim lit from above. Not clipped, so a knob ring drawn outside stays visible.
  */
 fun Modifier.glass(shape: Shape, fill: (CarColors) -> Color = { it.surface }): Modifier = composed {
     val colors = LocalCarColors.current
-    background(fill(colors), shape).border(1.dp, colors.glassEdge, shape)
+    background(fill(colors), shape)
+        .background(PaneSheen, shape)
+        .border(1.dp, Brush.verticalGradient(listOf(PaneRimLight, colors.glassEdge, colors.glassEdge)), shape)
 }
+
+private val PaneSheen = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = 0.07f),
+    0.35f to Color.White.copy(alpha = 0.015f),
+    1f to Color.Transparent,
+)
+private val PaneRimLight = Color.White.copy(alpha = 0.3f)
 
 /**
  * A media key (play, pause, previous, next) as clear glass: what is behind shows through, under a sheen that fades
@@ -315,7 +330,7 @@ val LocalAmbient = compositionLocalOf { AmbientLook.Off }
 fun AmbientLook.settled(night: Boolean): CarColors {
     val base = if (night) NightColors else DayColors
     val accent = accent?.let { Color(if (night) it.night else it.day) } ?: return base
-    return base.copy(accent = accent, focus = accent)
+    return base.copy(accent = accent, focus = accent, onAccent = AmbientInk)
 }
 
 /**
@@ -337,8 +352,9 @@ fun CarTheme(night: Boolean, ambient: AmbientLook = AmbientLook.Off, content: @C
     val nightAccent by animateColorAsState(ambient.accent?.let { Color(it.night) } ?: NightColors.accent, ambientFade, label = "ambientNight")
     val dayBg by animateColorAsState(if (ambient.ramadan) Color(RamadanTint.PAGE_DAY) else DayColors.bg, ambientFade, label = "ambientDayBg")
     val nightBg by animateColorAsState(if (ambient.ramadan) Color(RamadanTint.PAGE_NIGHT) else NightColors.bg, ambientFade, label = "ambientNightBg")
-    val day = DayColors.copy(bg = dayBg, accent = dayAccent, focus = dayAccent)
-    val dark = NightColors.copy(bg = nightBg, accent = nightAccent, focus = nightAccent)
+    val ink = if (ambient.accent != null) AmbientInk else null
+    val day = DayColors.copy(bg = dayBg, accent = dayAccent, focus = dayAccent, onAccent = ink ?: DayColors.onAccent)
+    val dark = NightColors.copy(bg = nightBg, accent = nightAccent, focus = nightAccent, onAccent = ink ?: NightColors.onAccent)
 
     CompositionLocalProvider(
         LocalAmbient provides ambient,

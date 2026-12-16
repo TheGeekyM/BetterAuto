@@ -29,7 +29,7 @@ data class AccentPair(val day: Int, val night: Int)
 enum class AmbientAnchor(val day: Int, val night: Int) {
     /** Sunrise: warm coral. */
     DAWN(0xFFE06246.toInt(), 0xFFFF9580.toInt()),
-    /** The day: the driver's baby blue, exactly the theme's own. */
+    /** The day: baby blue (the theme's own accent is black and white, no colour to follow the sun from). */
     DAY(0xFF3A9AD9.toInt(), 0xFF89CFF0.toInt()),
     /** The hour before sunset: amber, more yellow than orange. */
     GOLDEN(0xFFB27D12.toInt(), 0xFFF5BC4F.toInt()),

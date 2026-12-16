@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -94,6 +99,7 @@ import com.simoneluconi.betterauto.ui.theme.glass
  * opens the destinations. Touch moves and pinches it, with "recenter" while it is moved away. With no trip and the car
  * standing it is also for browsing, as on a phone's maps app ([MapBrowse]): a search pill with chips up top, a card with
  * the road, the outside temperature and recent places at the bottom left (clear of the car), layers and compass.
+ * The map itself is under the whole screen, as the home's ([MapSectionBackground]); this draws what floats over it.
  */
 @Composable
 fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
@@ -139,6 +145,11 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     }
     val state = remember { CarMapState(zoom.level, tilt = SECTION_TILT) }
     LaunchedEffect(zoom) { state.setDefaultZoom(zoom.level) }
+    // Lent to the map under the screen; only its own taken back, in case the next visit's screen already has it
+    DisposableEffect(state) {
+        MapSection.state = state
+        onDispose { if (MapSection.state == state) MapSection.state = null }
+    }
     var focused by remember { mutableStateOf(false) }
     var panelOpen by remember { mutableStateOf(false) }
     // The panel opened straight on its search, with this text (the search pill, a chip)
@@ -167,7 +178,6 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     BoxWithConstraints(
         modifier
             .clip(shape)
-            .background(colors.map.land)
             .carZone()
             .contentFocus()
             .focusRequester(mapFocus)
@@ -202,8 +212,6 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             }
             .focusable(),
     ) {
-        CarMap(state, orientation, interactive = true, Modifier.fillMaxSize(), autoZoom = autoZoom)
-
         // The route strip along the edge: down the side of a wide frame, across the top of a narrow one
         val stripShown = stripOn && nav != null && planning == null
         val stripVertical = maxWidth > maxHeight
@@ -421,11 +429,6 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             }
         }
 
-        // The knob's focus on the whole map, drawn inside: the map fills the screen, there is no room around it
-        if (focused) {
-            Box(Modifier.matchParentSize().border(3.dp, colors.focus, shape))
-        }
-
         savedText?.let { HazardSaved(true, it, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp + lift)) }
         reportAt?.let { at ->
             fun close() {
@@ -469,6 +472,40 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                 },
                 onCancel = { done() },
             )
+        }
+    }
+}
+
+/**
+ * The Map section's map, as the latest Android Auto's: under the whole screen ([MapSectionBackground], drawn by
+ * `LauncherRoot`), the rail, the status bar and [MapScreen]'s cards and buttons floating over it.
+ */
+object MapSection {
+    /** [MapScreen]'s camera, while it is on screen. */
+    var state by mutableStateOf<CarMapState?>(null)
+
+    /** The screen's area beside the bar and under the status bar, in the root (px): the car is framed in it. */
+    var window by mutableStateOf<Rect?>(null)
+}
+
+/** The map under the whole Map section, moved by touch as before; the car framed in [MapSection.window]. */
+@Composable
+fun MapSectionBackground(settings: LauncherSettings, modifier: Modifier = Modifier) {
+    val colors = LocalCarColors.current
+    val orientation by settings.mapOrientation.collectAsStateWithLifecycle()
+    val autoZoom by settings.mapAutoZoom.collectAsStateWithLifecycle()
+    val state = MapSection.state
+    val window = MapSection.window
+    var bounds by remember { mutableStateOf<Rect?>(null) }
+    LaunchedEffect(state, window, bounds) {
+        val map = bounds ?: return@LaunchedEffect
+        val w = window ?: return@LaunchedEffect
+        state?.setInset((w.left - map.left).toDouble(), (w.top - map.top).toDouble(), (map.right - w.right).toDouble(), (map.bottom - w.bottom).toDouble())
+    }
+    // The land's color until the screen lends its camera (its first frame), so nothing flashes
+    Box(modifier.background(colors.map.land).onGloballyPositioned { bounds = it.boundsInRoot() }) {
+        if (state != null) key(state) {
+            CarMap(state, orientation, interactive = true, Modifier.fillMaxSize(), corner = 0.dp, autoZoom = autoZoom)
         }
     }
 }
@@ -594,7 +631,7 @@ private var mapKnobUsedAt = 0L
 private const val HINT_MS = 3_000L
 private const val SAVED_MS = 2_500L
 private const val HINT_AGAIN_MS = 2 * 60_000L
-private const val SECTION_TILT = 45.0
+private const val SECTION_TILT = 55.0
 
 /** From this wide the search pill has the chips beside it, else under it. */
 private val WIDE_BROWSE = 900.dp

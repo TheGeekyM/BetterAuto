@@ -42,6 +42,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -76,6 +78,9 @@ import com.simoneluconi.betterauto.settings.BarPosition
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.settings.RailSlot
 import com.simoneluconi.betterauto.settings.Section
+import com.simoneluconi.betterauto.ui.map.HomeMapBackground
+import com.simoneluconi.betterauto.ui.map.MapSection
+import com.simoneluconi.betterauto.ui.map.MapSectionBackground
 import com.simoneluconi.betterauto.settings.ThemeMode
 import com.simoneluconi.betterauto.settings.WidgetType
 import com.simoneluconi.betterauto.ui.CarBringIntoView
@@ -263,7 +268,13 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
     AmbientCarTheme(settings, night = night) {
         // The glass sits on the page and the playing cover, blurred; it reaches the hidden edges too
         Box(Modifier.fillMaxSize()) {
-            Backdrop(Modifier.fillMaxSize())
+            // Home and the Map section: the map under everything, as Android Auto's; elsewhere the blurred page
+            when {
+                shownCall != null -> Backdrop(Modifier.fillMaxSize())
+                section == Section.HOME -> HomeMapBackground(settings, Modifier.fillMaxSize())
+                section == Section.MAP -> MapSectionBackground(settings, Modifier.fillMaxSize())
+                else -> Backdrop(Modifier.fillMaxSize())
+            }
             BoxWithConstraints(
                 Modifier
                     .fillMaxSize()
@@ -508,14 +519,17 @@ private fun MainArea(section: Section, settings: LauncherSettings, modifier: Mod
             .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        StatusBar(settings, showLayoutButton = section == Section.HOME)
+        StatusBar(settings, showLayoutButton = section == Section.HOME, floating = section == Section.HOME || section == Section.MAP)
         AnimatedContent(
             targetState = section,
             transitionSpec = {
                 (fadeIn(tween(220, delayMillis = 60)) + scaleIn(tween(320), initialScale = 0.96f)) togetherWith
                     fadeOut(tween(140))
             },
-            modifier = Modifier.weight(1f),
+            // The Map section's area, where the map under the screen frames the car: taken here, not from the screen
+            // itself, which scales in as it comes
+            modifier = Modifier.weight(1f)
+                .then(if (section == Section.MAP) Modifier.onGloballyPositioned { MapSection.window = it.boundsInRoot() } else Modifier),
             label = "section",
         ) { current ->
             when (current) {

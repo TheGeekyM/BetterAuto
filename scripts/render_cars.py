@@ -1,7 +1,7 @@
 # Renders the 3D cars shown for the driver's car on the map (Map > Your car on the map): each built here from simple
 # shapes, so they are our own, rendered twice with Cycles on a transparent background with its shadow:
 #   car_<model>_top.png   from straight above, front up (the flat map)
-#   car_<model>_tilt.png  from behind at the map's 45-degree tilt (the map leaning back along a route)
+#   car_<model>_tilt.png  from behind at the map's tilt (TILT_DEG) (the map leaning back along a route)
 # Run: blender -b --factory-startup --python scripts/render_cars.py -- <output folder>
 # The app takes them from res/drawable-nodpi; the car's position is the centre of the picture.
 import math
@@ -12,7 +12,7 @@ from mathutils import Vector
 
 OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "."
 SIZE = 256
-TILT_DEG = 45.0  # SECTION_TILT in MapScreen.kt
+TILT_DEG = 55.0  # SECTION_TILT in MapScreen.kt
 
 
 def material(name, color, metallic=0.0, rough=0.5, coat=0.0, emit=None):

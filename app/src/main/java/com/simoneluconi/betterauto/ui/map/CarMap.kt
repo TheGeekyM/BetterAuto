@@ -194,6 +194,16 @@ class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
     internal var heightPx = 0
     internal var widthPx = 0
 
+    /** Px of the map hidden under what floats over it (left, top, right, bottom): the car is framed in the rest. */
+    private var inset = DoubleArray(4)
+
+    fun setInset(left: Double, top: Double, right: Double, bottom: Double) {
+        val next = doubleArrayOf(left, top, right, bottom).map { it.coerceAtLeast(0.0) }.toDoubleArray()
+        if (next contentEquals inset) return
+        inset = next
+        map?.let { camera(it, animate = true) }
+    }
+
     /** A route is being followed: the camera tilts ([tiltWhileNavigating]) and looks ahead. */
     private var navigating = false
     private var tiltWhileNavigating = true
@@ -336,10 +346,11 @@ class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
         // Looking ahead: the car sits back on the screen, the road in front gets the room (heading up always; north up
         // while a route is followed, away from where the car goes)
         val bearing = aheadSector?.takeIf { navigating }?.let { it * 45f }
-        component.paddingWhileTracking(
-            lookAheadPadding(widthPx, heightPx, if (heading) AHEAD_SHARE else NORTH_AHEAD_SHARE, heading, bearing),
-            duration,
+        val ahead = lookAheadPadding(
+            (widthPx - inset[0] - inset[2]).toInt().coerceAtLeast(1), (heightPx - inset[1] - inset[3]).toInt().coerceAtLeast(1),
+            if (heading) AHEAD_SHARE else NORTH_AHEAD_SHARE, heading, bearing,
         )
+        component.paddingWhileTracking(DoubleArray(4) { ahead[it] + inset[it] }, duration)
         if (component.cameraMode == mode) {
             // Already following this way: a new mode would start a transition that swallows the zoom and tilt
             component.zoomWhileTracking(zoom, duration)
@@ -413,7 +424,7 @@ class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
         /** Farther out than this the map is an overview: flat. */
         private const val OVERVIEW_ZOOM = 13.0
         /** How much farther out the map is along a trip (zoom levels). */
-        private const val TRIP_ZOOM_OUT = 1.0
+        private const val TRIP_ZOOM_OUT = 0.6
         /** A zoom change for speed is slow, the eye barely notices it. */
         private const val SPEED_ZOOM_MS = 2_500L
 
@@ -924,22 +935,22 @@ private fun addRouteLayers(style: Style) {
     style.addSource(GeoJsonSource(ROUTE_SOURCE))
     style.addSource(GeoJsonSource(AHEAD_SOURCE))
     style.addSource(GeoJsonSource(TRAFFIC_SOURCE))
-    // As wide as the road at every zoom, as in Google Maps: [share] of a main road's width (ROUTE_ROAD_WIDTH)
+    // One lane wide at every zoom, as Android Auto's immersive view: [share] of ROUTE_LANE_WIDTH
     val width = { share: Float ->
         Expression.interpolate(
             Expression.exponential(1.5f), Expression.zoom(),
-            *ROUTE_ROAD_WIDTH.map { (zoom, px) -> Expression.stop(zoom, px * share) }.toTypedArray(),
+            *ROUTE_LANE_WIDTH.map { (zoom, px) -> Expression.stop(zoom, px * share) }.toTypedArray(),
         )
     }
     fun line(id: String, source: String, share: Float) = LineLayer(id, source).withProperties(
         PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineWidth(width(share)),
     )
     val done = line(ROUTE_DONE, ROUTE_SOURCE, 1f)
-    // The glow: blurred over most of its width, faint, so it reads as light around the line rather than a band
-    val glow = line(ROUTE_GLOW, AHEAD_SOURCE, 2.2f).withProperties(
-        PropertyFactory.lineBlur(width(0.9f)), PropertyFactory.lineOpacity(GLOW_OPACITY),
+    // The glow: wide and blurred, so the cyan line seems to shine on the road
+    val glow = line(ROUTE_GLOW, AHEAD_SOURCE, 3.4f).withProperties(
+        PropertyFactory.lineBlur(width(1.8f)), PropertyFactory.lineOpacity(GLOW_OPACITY),
     )
-    // The edge just outside the road's own edge, the core over the road itself
+    // A thin darker edge, the bright core inside it
     val casing = line(ROUTE_CASING, AHEAD_SOURCE, 1.25f)
     val core = line(ROUTE_LINE, AHEAD_SOURCE, 1f)
     // The traffic on the route, as Google Maps shows it: amber where slow, red where jammed, green where the data says
@@ -986,7 +997,7 @@ private fun showAlternatives(style: Style, routes: List<NavRoute>, color: Color,
         // As wide as the road, a little narrower than the route taken
         val width = Expression.interpolate(
             Expression.exponential(1.5f), Expression.zoom(),
-            *ROUTE_ROAD_WIDTH.map { (zoom, px) -> Expression.stop(zoom, px * 0.8f) }.toTypedArray(),
+            *ROUTE_LANE_WIDTH.map { (zoom, px) -> Expression.stop(zoom, px * 0.8f) }.toTypedArray(),
         )
         val line = LineLayer(ALT_LINE, ALT_SOURCE).withProperties(
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineWidth(width),
@@ -1150,12 +1161,14 @@ private const val ROUTE_GLOW = "betterauto-route-glow"
 private const val ROUTE_LINE = "betterauto-route-line"
 private const val ROUTE_CASING = "betterauto-route-casing"
 private const val ROUTE_FLOW = "betterauto-route-flow"
-private const val GLOW_OPACITY = 0.45f
+private const val GLOW_OPACITY = 0.6f
 /**
  * A main road's width by zoom (px), a little over road_major in res/raw/map_style.json so the route covers it to its
  * edge; the route's layers are shares of it. Change both together.
  */
 private val ROUTE_ROAD_WIDTH = listOf(10 to 3.5f, 12 to 4.5f, 15 to 10f, 18 to 40f, 20 to 105f)
+/** The route's line: one lane of a main road (a third of [ROUTE_ROAD_WIDTH] close up), never thinner than a few px far out. */
+private val ROUTE_LANE_WIDTH = listOf(10 to 3.5f, 12 to 4f, 15 to 5f, 18 to 13f, 20 to 34f)
 private const val FLOW_OPACITY = 0.55f
 /** Slower than this (m/s, about 4 km/h) the car stands: no flow. */
 private const val FLOW_MIN_SPEED_MS = 1.2f

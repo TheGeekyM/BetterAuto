@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.ui.launcher
 
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
@@ -69,7 +70,14 @@ import com.simoneluconi.betterauto.ui.widgets.HomeEdit
 import com.simoneluconi.betterauto.ui.widgets.currentHome
 
 @Composable
-fun StatusBar(settings: LauncherSettings, showLayoutButton: Boolean) {
+/** [floating]: over the home's map, as the latest Android Auto: no time and date, only the buttons and icons. */
+fun StatusBar(settings: LauncherSettings, showLayoutButton: Boolean, floating: Boolean = false) {
+    // Over the map the round buttons take the grey floating glass: the see-through one barely shows there
+    val page = LocalCarColors.current
+    if (floating && page.surface != page.glass) {
+        CompositionLocalProvider(LocalCarColors provides page.copy(surface = page.glass)) { StatusBar(settings, showLayoutButton, floating) }
+        return
+    }
     val colors = LocalCarColors.current
     val phone = rememberPhoneStatus()
     val call by Calls.current.collectAsStateWithLifecycle()
@@ -96,7 +104,7 @@ fun StatusBar(settings: LauncherSettings, showLayoutButton: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (!hideTime) {
+        if (!hideTime && !floating) {
             clockText(context, phone.at, clockStyle, LocalFormatLocale.current)?.let { CarLabel(it, 32.sp, colors.text, weight = FontWeight.ExtraBold, tabularNumbers = true) }
             dateText(phone.at, dateStyle, LocalFormatLocale.current)?.let { CarLabel(it, 20.sp, colors.text2, modifier = Modifier.padding(start = 4.dp, top = 6.dp)) }
         }
