@@ -141,7 +141,8 @@ fun VoiceScrim(modifier: Modifier = Modifier, area: Modifier = Modifier) {
     if (state !is VoiceState.Idle) shown.value = state
     val phase = phaseOf(state)
     if (phase != null) ringShown.value = state
-    val dim by animateFloatAsState(if (phase != null || game) 0.85f else 0.25f, tween(400), label = "voiceDim")
+    // Enough to keep the screen behind as a hint, as a cockpit's glass would
+    val dim by animateFloatAsState(if (phase != null || game) 0.72f else 0.25f, tween(400), label = "voiceDim")
     AnimatedVisibility(visible = state !is VoiceState.Idle || game, modifier = modifier, enter = fadeIn(), exit = fadeOut()) {
         Box(
             Modifier
@@ -160,6 +161,9 @@ fun VoiceScrim(modifier: Modifier = Modifier, area: Modifier = Modifier) {
             AnimatedVisibility(game || phase != null || state is VoiceState.Idle && phaseOf(shown.value) != null, enter = fadeIn(), exit = fadeOut()) {
                 Stage(if (phase != null || !game) ringShown.value else null, area, board)
             }
+            // Close, for the finger, at the top right under the status bar's icons (a tap anywhere does it too, Back and
+            // the voice key as well)
+            if (phase != null && !game) CloseButton(Modifier.align(Alignment.TopEnd).padding(top = 92.dp, end = 28.dp))
         }
     }
 }
@@ -172,8 +176,9 @@ fun VoiceScrim(modifier: Modifier = Modifier, area: Modifier = Modifier) {
 private fun Stage(state: VoiceState?, area: Modifier, board: TriviaGame.Board? = null) {
     val phase = phaseOf(state) ?: if (board != null) Phase.THINKING else return
     BoxWithConstraints(Modifier.fillMaxSize().then(area).padding(horizontal = 32.dp, vertical = 8.dp)) {
-        val words = if (board != null) maxHeight * 0.62f else min(maxHeight * 0.34f, 150.dp)
+        val words = if (board != null) maxHeight * 0.62f else min(maxHeight * 0.3f, 150.dp)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (board == null) Header(phase, state)
             Ring(phase, (state as? VoiceState.Listening)?.level ?: 0f, Modifier.fillMaxWidth().weight(1f))
             Box(Modifier.fillMaxWidth().height(words), contentAlignment = Alignment.TopCenter) {
                 if (board != null) {
@@ -184,7 +189,9 @@ private fun Stage(state: VoiceState?, area: Modifier, board: TriviaGame.Board? =
                         TriviaBoard(board)
                     }
                 } else {
-                    Words(line(state))
+                    // Before a word is heard the examples are pills; then the words take their place
+                    val examples = (state as? VoiceState.Listening)?.takeIf { it.text.isBlank() }?.let { examplesOf(it.hint) }.orEmpty()
+                    if (examples.isNotEmpty()) Examples(examples) else Words(line(state))
                 }
             }
         }
@@ -200,20 +207,98 @@ private fun Ring(phase: Phase, level: Float, modifier: Modifier) {
     // Thinking: calm, a slow breath and the colour drifting from the listening blue to the talking green and back
     val breath by motion.animateFloat(0.1f, 0.35f, infiniteRepeatable(tween(1_400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
     val drift by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(2_600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "drift")
-    // One ring through every phase: its strands and dust go on, only the level and the colour change
-    VoiceRing(
+    // One mind through every phase ([VoiceOrb]): it goes on, only its swell and its light's colour change
+    VoiceOrb(
         when (phase) {
             Phase.LISTENING -> level
             Phase.THINKING -> breath
             Phase.SPEAKING -> talk
         },
-        modifier,
-        color = when (phase) {
+        when (phase) {
             Phase.LISTENING -> VoiceRingListening
             Phase.THINKING -> lerp(VoiceRingListening, VoiceRingSpeaking, drift * 0.7f)
             Phase.SPEAKING -> VoiceRingSpeaking
         },
+        modifier,
     )
+}
+
+/** Over the ring: what the assistant is doing, by a small wave, and while nothing is heard yet the question. */
+@Composable
+private fun Header(phase: Phase, state: VoiceState?) {
+    val label = when (phase) {
+        Phase.LISTENING -> R.string.voice_listening
+        Phase.THINKING -> R.string.voice_thinking
+        Phase.SPEAKING -> R.string.voice_speaking
+    }
+    val ask = state is VoiceState.Listening && state.text.isBlank()
+    Column(Modifier.padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CarIcon(CarIcons.Waveform, VoiceRingListening, Modifier.size(24.dp))
+            CarLabel(stringResource(label), 22.sp, VoiceRingListening, weight = FontWeight.SemiBold)
+        }
+        if (ask) CarLabel(stringResource(R.string.voice_how_can_i_help), 32.sp, NightColors.text, weight = FontWeight.Bold)
+    }
+}
+
+/** The examples the hint quotes («…» or “…”), each its own pill. */
+internal fun examplesOf(hint: String): List<String> = EXAMPLE.findAll(hint).map { it.groupValues[1].trim() }.filter { it.isNotEmpty() }.toList()
+
+private val EXAMPLE = Regex("[«“\"]([^»”\"]+)[»”\"]")
+
+/** What to say, as glass pills with an icon of what each does. Not buttons: they are said, a tap closes as anywhere. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Examples(examples: List<String>) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        examples.forEach { example ->
+            val arabic = example.any { it in '\u0600'..'\u06FF' }
+            Row(
+                Modifier.glass(CircleShape) { it.glass }.padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CarIcon(iconOf(example), VoiceRingListening, Modifier.size(24.dp))
+                CarLabel(
+                    if (arabic) "«$example»" else "“$example”", 21.sp, NightColors.text, weight = FontWeight.SemiBold, maxLines = 1,
+                    textDirection = if (arabic) TextDirection.Rtl else TextDirection.Content,
+                )
+            }
+        }
+    }
+}
+
+/** The example's icon by its first word: play, call, else the microphone. */
+private fun iconOf(example: String) = example.lowercase().let {
+    when {
+        PLAY_WORDS.any(it::startsWith) -> CarIcons.Music
+        CALL_WORDS.any(it::startsWith) -> CarIcons.Phone
+        else -> CarIcons.Mic
+    }
+}
+
+private val PLAY_WORDS = listOf("play", "شغ")
+private val CALL_WORDS = listOf("call", "كلم", "اتصل")
+
+/** Close, a glass pill: ends the voice command, as a tap anywhere does. */
+@Composable
+private fun CloseButton(modifier: Modifier = Modifier) {
+    val shape = CircleShape
+    Row(
+        modifier
+            .carClickable(shape, stringResource(R.string.voice_close)) { VoiceAssistant.cancel() }
+            .glass(shape) { it.glass }
+            .padding(horizontal = 22.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        CarIcon(CarIcons.Close, NightColors.text, Modifier.size(22.dp))
+        CarLabel(stringResource(R.string.voice_close), 21.sp, NightColors.text, weight = FontWeight.SemiBold)
+    }
 }
 
 /** What is written under the ring: who says it decides the look; a new [role] fades in, new words of the same one just update. */

@@ -131,6 +131,7 @@ fun MusicScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
         CompositionLocalProvider(LocalOpenKaraoke provides openKaraoke) {
             when {
                 singing -> KaraokeScreen(track!!, onClose = { karaoke = false })
+                // Its page, MusicBackdrop, is under the whole screen (LauncherRoot)
                 player -> MusicWidget(Modifier.fillMaxSize().carZone(), extended = true, onShowPanel = { settings.setMusicPanel(true) })
                 else -> MusicBrowse(settings, track)
             }

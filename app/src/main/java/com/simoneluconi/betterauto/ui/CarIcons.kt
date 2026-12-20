@@ -104,6 +104,7 @@ object CarIcons {
     val Missed = icon("M4 8l8 8 8-8", "M15 8h5v5")
     val BellOff = icon("M8.7 3.9A6 6 0 0 1 18 8c0 3.2.6 5.3 1.4 6.7", "M17 17H3s3-2 3-9c0-.6.1-1.2.3-1.7", "M10.3 21a1.94 1.94 0 0 0 3.4 0", "M3 3l18 18")
     val Close = icon("M6 6l12 12", "M18 6L6 18")
+    val Waveform = icon("M4 10v4", "M8 7v10", "M12 4v16", "M16 7v10", "M20 10v4")
     val Check2 = icon("M4 12.5l5 5L20 6.5")
     /** The check-engine symbol of instrument clusters. */
     val Engine = icon(

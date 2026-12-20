@@ -31,7 +31,31 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** A radio station from radio-browser.info; [quran] for the Quran group, shown first. */
-data class Station(val id: String, val name: String, val url: String, val tags: String, val quran: Boolean = false)
+data class Station(val id: String, val name: String, val url: String, val tags: String, val quran: Boolean = false, val place: String = "") {
+    /** Its FM frequency when its name says one ("Radio Hits 88.2 Cairo" → "88.2"), else null: the list has none. */
+    val frequency: String? get() = FREQUENCY.find(name)?.groupValues?.get(1)?.replace(',', '.')
+
+    private companion object {
+        val FREQUENCY = Regex("(?<![\\d.,])((?:8[7-9]|9\\d|10[0-8])[.,]\\d)(?![\\d])")
+    }
+}
+
+/** The radio page's filters over the list (pure): favourites by id, music and sports by the directory's tags. */
+enum class RadioFilter {
+    ALL, FAVORITES, QURAN, MUSIC, SPORTS;
+
+    fun matches(station: Station, favorites: Set<String>): Boolean = when (this) {
+        ALL -> true
+        FAVORITES -> station.id in favorites
+        QURAN -> station.quran
+        MUSIC -> !station.quran && MUSIC_TAGS.any { it in station.tags.lowercase() }
+        SPORTS -> "sport" in station.tags.lowercase() || "sport" in station.name.lowercase()
+    }
+
+    private companion object {
+        val MUSIC_TAGS = listOf("music", "pop", "hits", "songs", "rock", "jazz", "classical")
+    }
+}
 
 /**
  * Egypt's internet radio stations, played by the app itself: the list comes from radio-browser.info (the open
@@ -47,6 +71,7 @@ object Radio {
     private const val REFRESH_MS = 24 * 60 * 60 * 1000L
     private const val PREFS = "radio"
     private const val KEY_LAST = "last"
+    private const val KEY_FAVORITES = "favorites"
     /** How long a voice request for the Quran waits for the list, read for the first time. */
     private const val QURAN_WAIT_MS = 15_000L
 
@@ -59,6 +84,16 @@ object Radio {
 
     private val _status = MutableStateFlow(Status.IDLE)
     val status: StateFlow<Status> = _status
+
+    private val _favorites = MutableStateFlow<Set<String>>(emptySet())
+    /** The stations starred on the radio page, by id: kept on the phone. */
+    val favorites: StateFlow<Set<String>> = _favorites
+
+    fun toggleFavorite(context: Context, id: String) {
+        val now = _favorites.value.let { if (id in it) it - id else it + id }
+        _favorites.value = now
+        context.applicationContext.getSharedPreferences(PREFS, 0).edit().putStringSet(KEY_FAVORITES, now).apply()
+    }
 
     /** Playing or tuning in: what the car's keys and the voice act on. Any thread. */
     val on: Boolean get() = _status.value == Status.PLAYING || _status.value == Status.CONNECTING
@@ -90,6 +125,7 @@ object Radio {
     /** Reads the lists: the phone's copies at once, the directory's when a copy is a day old or missing. */
     fun load(context: Context) {
         appContext = context.applicationContext
+        if (_favorites.value.isEmpty()) _favorites.value = appContext.getSharedPreferences(PREFS, 0).getStringSet(KEY_FAVORITES, null).orEmpty().toSet()
         if (loading) return
         loading = true
         scope.launch {
@@ -145,6 +181,7 @@ object Radio {
         url = entry.optString("url_resolved").ifBlank { entry.optString("url") },
         tags = entry.optString("tags").split(',').filter { tag -> tag.isNotBlank() }.take(3).joinToString(" · "),
         quran = quran,
+        place = listOf(entry.optString("state"), entry.optString("country")).map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(", "),
     )
 
     /**

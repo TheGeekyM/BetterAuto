@@ -301,11 +301,17 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                 }
             },
         ) {
-            // Home and the Map section: the map under everything, as Android Auto's; elsewhere the blurred page
+            // Home and the Map section: the map under everything, as Android Auto's; the full player the song's colour, the radio its picture's;
+            // elsewhere the blurred page
+            val track by com.simoneluconi.betterauto.media.NowPlaying.track.collectAsStateWithLifecycle()
+            val musicPanel by settings.musicPanel.collectAsStateWithLifecycle()
             when {
                 shownCall != null -> Backdrop(Modifier.fillMaxSize())
                 section == Section.HOME -> HomeMapBackground(settings, Modifier.fillMaxSize())
                 section == Section.MAP -> MapSectionBackground(settings, Modifier.fillMaxSize())
+                section == Section.MUSIC && track != null && !musicPanel ->
+                    com.simoneluconi.betterauto.ui.widgets.MusicBackdrop(track?.accent, Modifier.fillMaxSize())
+                section == Section.RADIO -> com.simoneluconi.betterauto.ui.widgets.RadioBackdrop(Modifier.fillMaxSize())
                 else -> Backdrop(Modifier.fillMaxSize())
             }
             BoxWithConstraints(

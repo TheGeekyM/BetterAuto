@@ -648,6 +648,9 @@
     <string name="step_voice_ready">Ready: the phone\'s speech recognition (offline when it has it), with the car\'s microphone.</string>
     <string name="step_voice_missing">This phone has no speech recognition: install Speech Services by Google for voice commands.</string>
     <string name="voice_listening">Listening…</string>
+    <string name="voice_speaking">Speaking…</string>
+    <string name="voice_how_can_i_help">How can I help you?</string>
+    <string name="voice_close">Close</string>
     <string name="settings_voice_microphone">Microphone</string>
     <string name="settings_spoken_voice">Voice</string>
     <string name="settings_spoken_voice_desc">Who speaks the directions and the replies: a natural recorded voice (Egyptian Arabic and English, offline; Autonoe speaks Arabic only, Soraya speaks for her in English), or the phone\'s own voice. Names are always said by the phone\'s voice.</string>
@@ -707,6 +710,15 @@
     <string name="radio_next">Next station</string>
     <string name="radio_stop">Stop the radio</string>
     <string name="radio_stations">Stations</string>
+    <string name="radio_filter_all">All</string>
+    <string name="radio_filter_favorites">Favorites</string>
+    <string name="radio_filter_music">Music</string>
+    <string name="radio_filter_sports">Sports</string>
+    <string name="radio_favorite_add">Add to favorites</string>
+    <string name="radio_favorite_remove">Remove from favorites</string>
+    <string name="radio_no_favorites">No favorites yet: tap the star beside a station\'s name</string>
+    <string name="radio_no_match">No stations here</string>
+    <string name="radio_mhz">%1$s MHz</string>
     <string name="calendar_no_access">Allow calendar access in the BetterAuto app on the phone</string>
     <string name="calendar_empty">Nothing else today or tomorrow</string>
     <string name="calendar_today">Today</string>

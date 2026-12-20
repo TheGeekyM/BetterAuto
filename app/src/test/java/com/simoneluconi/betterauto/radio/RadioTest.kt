@@ -17,4 +17,24 @@ class RadioTest {
         assertEquals("http://b", list[1].url)
         assertEquals("nogoum fm", list[0].name)
     }
+
+    @Test
+    fun theFrequencyComesFromTheName() {
+        fun f(name: String) = Station("x", name, "u", "").frequency
+        assertEquals("88.2", f("Radio Hits 88.2 Cairo"))
+        assertEquals("87.8", f("87.8 Mix FM"))
+        assertEquals("100.6", f("Nile FM 100,6"))
+        assertEquals(null, f("Nogoum Mix 320"))
+        assertEquals(null, f("Radio 9090"))
+    }
+
+    @Test
+    fun filtersPickByFavouritesAndTags() {
+        val pop = Station("a", "Nogoum", "u", "pop · arabic")
+        val sport = Station("b", "On Sport FM", "u", "")
+        val quran = Station("c", "Quran", "u", "music", quran = true)
+        assertEquals(listOf(pop), listOf(pop, sport, quran).filter { RadioFilter.MUSIC.matches(it, emptySet()) })
+        assertEquals(listOf(sport), listOf(pop, sport, quran).filter { RadioFilter.SPORTS.matches(it, emptySet()) })
+        assertEquals(listOf(quran), listOf(pop, sport, quran).filter { RadioFilter.FAVORITES.matches(it, setOf("c")) })
+    }
 }

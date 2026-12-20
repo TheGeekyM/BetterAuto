@@ -254,6 +254,7 @@ class DebugInputReceiver : BroadcastReceiver() {
             "preview_call" -> VoiceAssistant.preview(VoiceState.Calling("Mario Rossi", "Mobile", android.os.SystemClock.elapsedRealtime() + 3000))
             "preview_confirm" -> VoiceAssistant.preview(VoiceState.Choosing(listOf("Mario Rossi"), null, confirm = true))
             "preview_listen" -> VoiceAssistant.preview(VoiceState.Listening("chiama Mario", 0.4f, carMicrophone = true))
+            "preview_ask" -> VoiceAssistant.preview(VoiceState.Listening("", 0.3f, carMicrophone = true, hint = "Say: “play Amr Diab”, “call Mario Rossi”"))
             "preview_think" -> VoiceAssistant.preview(VoiceState.Searching("che tempo fa domani a Milano?", ""))
             "preview_reply" -> VoiceAssistant.preview(VoiceState.Done("", "Domani a Milano sole e 24 gradi, poche nuvole nel pomeriggio.", understood = true))
             "preview_off" -> VoiceAssistant.preview(VoiceState.Idle)

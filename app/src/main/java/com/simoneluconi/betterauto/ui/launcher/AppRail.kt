@@ -1,5 +1,12 @@
 package com.simoneluconi.betterauto.ui.launcher
 
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.border
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
@@ -116,12 +123,12 @@ fun AppRail(
         }
     } ?: buttons.firstOrNull().takeIf { section != Section.SETTINGS }
 
-    // A pill of dark glass floating a little off the edges, as the player the look follows has its bar; the
-    // buttons get the same room as before inside it (the margin and the pill's padding add up to the old padding)
+    // A pill of clear glass floating a little off the edges (the page shows through: no shadow, which would show as
+    // a dark blot under it); the buttons get the same room as before inside it (the margin and the pill's padding add
+    // up to the old padding)
     val pill = Modifier
         .padding(RAIL_MARGIN)
-        .shadow(18.dp, RailShape, clip = false)
-        .glass(RailShape) { it.glass }
+        .glass(RailShape)
         .padding(6.dp)
     BoxWithConstraints(if (vertical) Modifier.fillMaxHeight().width(RAIL_WIDTH).then(pill) else Modifier.fillMaxWidth().height(RAIL_HEIGHT).then(pill)) {
         // Media apps take the room left by the sections, never pushing Settings out of the screen
@@ -219,11 +226,12 @@ private fun GroupButton(items: List<RailItem>, selected: Boolean, modifier: Modi
     Box(
         modifier
             .carClickable(shape, stringResource(R.string.rail_group, names), onLongClick = onLongClick, onClick = onClick)
-            .then(if (selected) Modifier.railSelected(shape) else Modifier)
+            // Lit as a single section's icon is ([RailButton]): a soft neon light, no pane
+            .then(if (selected) Modifier.background(Brush.radialGradient(listOf(colors.neon.copy(alpha = 0.22f), Color.Transparent)), CircleShape) else Modifier)
             .size(72.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val tint = if (selected) colors.text else colors.text2
+        val tint = if (selected) colors.neon else colors.text2
         if (items.size == 1) {
             CarIcon(items[0].icon, tint, Modifier.size(34.dp))
         } else {
@@ -314,20 +322,19 @@ private fun RailButton(
     Box(
         modifier
             .carClickable(shape, label, onLongClick = onLongClick, onClick = onClick)
-            // As Square's tab bar: the current section bright on a lit blob of glass, the others quieter
-            .then(if (selected) Modifier.railSelected(shape) else Modifier)
             .size(72.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CarIcon(icon, if (selected) colors.text else colors.text2, Modifier.size(34.dp))
+        if (selected) {
+            // The current section: no pane, only its icon lit, neon cyan glowing round it
+            val neon = colors.neon
+            Box(Modifier.size(64.dp).background(Brush.radialGradient(listOf(neon.copy(alpha = 0.22f), Color.Transparent)), CircleShape))
+            CarIcon(icon, neon, Modifier.size(34.dp).blur(7.dp, BlurredEdgeTreatment.Unbounded))
+            CarIcon(icon, neon, Modifier.size(34.dp))
+        } else {
+            CarIcon(icon, colors.text2, Modifier.size(34.dp))
+        }
     }
-}
-
-/** The current section's place on the bar: lighter glass with a soft glow of the accent in it, as Square's. */
-private fun Modifier.railSelected(shape: Shape): Modifier = composed {
-    val colors = LocalCarColors.current
-    glass(shape) { it.surface2 }
-        .background(Brush.radialGradient(listOf(colors.highlight.copy(alpha = 0.16f), Color.Transparent)), shape)
 }
 
 @Composable
