@@ -42,6 +42,15 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
@@ -98,6 +107,7 @@ import com.simoneluconi.betterauto.map.nav.Trip
 import com.simoneluconi.betterauto.ui.widgets.WidgetArea
 import com.simoneluconi.betterauto.ui.widgets.LocalProjected
 import com.simoneluconi.betterauto.ui.widgets.HomeEdit
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlin.math.min
 
@@ -265,9 +275,30 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
         }
     }
 
+    // Along a trip on the map the bar slides away after a while, the whole screen for the road (the driver asked);
+    // a touch anywhere or a knob move brings it back for as long again. Never while the knob is on it or a group is open
+    val trip by Navigation.state.collectAsStateWithLifecycle()
+    var railPoke by remember { mutableIntStateOf(0) }
+    var railHidden by remember { mutableStateOf(false) }
+    val railAutoHide = section == Section.MAP && trip != null && shownCall == null
+    LaunchedEffect(railAutoHide, railPoke, railHasFocus, openGroup) {
+        railHidden = false
+        if (!railAutoHide || railHasFocus || openGroup != null) return@LaunchedEffect
+        delay(RAIL_HIDE_MS)
+        railHidden = true
+    }
+
     AmbientCarTheme(settings, night = night) {
         // The glass sits on the page and the playing cover, blurred; it reaches the hidden edges too
-        Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                // Seen before the map or a button takes the touch, never taken from them
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    railPoke++
+                }
+            },
+        ) {
             // Home and the Map section: the map under everything, as Android Auto's; elsewhere the blurred page
             when {
                 shownCall != null -> Backdrop(Modifier.fillMaxSize())
@@ -281,6 +312,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                     .onFocusChanged { hasFocus = it.hasFocus }
                     .onPreviewKeyEvent { event ->
                         val down = event.type == KeyEventType.KeyDown
+                        if (down) railPoke++
                         // Back stops the assistant (listening, thinking or talking) before anything else
                         // The trivia game with it: over, quietly, before its question hears the cancel
                         if ((event.key == Key.Back || event.key == Key.Escape) && (VoiceAssistant.onScreen || TriviaGame.active)) {
@@ -424,8 +456,14 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                     CompositionLocalProvider(LocalContentFocus provides contentFocus) { MainArea(section, settings, mod) }
                 }
                 val rail = @Composable { vertical: Boolean ->
-                    Box(Modifier.onFocusChanged { railHasFocus = it.hasFocus }) {
-                        AppRail(settings, section, vertical = vertical, firstFocus = railFocus, onOpenGroup = { openGroup = it })
+                    AnimatedVisibility(
+                        !railHidden,
+                        enter = fadeIn() + if (vertical) expandHorizontally() else expandVertically(),
+                        exit = fadeOut() + if (vertical) shrinkHorizontally() else shrinkVertically(),
+                    ) {
+                        Box(Modifier.onFocusChanged { railHasFocus = it.hasFocus }) {
+                            AppRail(settings, section, vertical = vertical, firstFocus = railFocus, onOpenGroup = { openGroup = it })
+                        }
                     }
                 }
                 val current = shownCall
@@ -555,3 +593,6 @@ private val KnobKeys = setOf(
     Key.Tab, Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown,
     Key.DirectionCenter, Key.Enter, Key.NumPadEnter,
 )
+
+/** How long the bar stays along a trip on the map after the last touch or knob move. */
+private const val RAIL_HIDE_MS = 5_000L

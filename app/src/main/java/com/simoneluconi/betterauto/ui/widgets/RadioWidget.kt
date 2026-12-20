@@ -319,7 +319,7 @@ private fun RadioTransport(radio: RadioState, playSize: Dp, main: Boolean = fals
                 // The radio page's main control for the knob (not on the home card: the music player has it there)
                 .contentFocus(main)
                 .carClickable(shape, stringResource(if (radio.on) R.string.music_pause else R.string.music_play)) { Radio.toggle(context) }
-                .glassKey(shape, colors.accent)
+                .glassKey(shape, colors.fill)
                 .size(playSize),
             contentAlignment = Alignment.Center,
         ) {

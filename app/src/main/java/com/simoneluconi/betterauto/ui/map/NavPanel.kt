@@ -19,6 +19,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,7 +111,9 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, junctionShown: Bo
         val now = toNext != null && toNext < NOW_M && next != null && next.kind != ManeuverKind.ARRIVE
         val pulse = rememberInfiniteTransition(label = "now")
         val beat by pulse.animateFloat(1f, 1.08f, infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "beat")
-        val tile by animateColorAsState(if (now) colors.accent else colors.map.route, tween(400), label = "tile")
+        // The route's deep edge, so a white arrow reads on it by day and by night; close to it the accent, its ink on it
+        val tile by animateColorAsState(if (now) colors.accent else colors.map.routeCasing, tween(400), label = "tile")
+        val ink by animateColorAsState(if (now) colors.onAccent else SignWhite, tween(400), label = "ink")
         Row(
             Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -122,7 +126,7 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, junctionShown: Bo
                     .graphicsLayer { if (now) { scaleX = beat; scaleY = beat } }
                     .shadow(if (now) 12.dp else 4.dp, RoundedCornerShape(20.dp))
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.verticalGradient(listOf(tile.copy(alpha = 0.85f), tile))),
+                    .background(Brush.verticalGradient(listOf(lerp(tile, Color.White, 0.12f), tile))),
                 contentAlignment = Alignment.Center,
             ) {
                 // A new maneuver slides in from below, the one done slides away up
@@ -138,7 +142,7 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, junctionShown: Bo
                     // Clockwise where traffic keeps left: the arrow drawn for the right, mirrored
                     val mirrored = kind == ManeuverKind.ROUNDABOUT && roundaboutsClockwise()
                     val shown = key?.let { (k, at) -> nav.route.maneuvers.firstOrNull { it.kind == k && it.beginIndex == at } }
-                    CarIcon(iconOf(shown, nav.route, mirrored), SignWhite, Modifier.size(54.dp).graphicsLayer { scaleX = if (mirrored) -1f else 1f })
+                    CarIcon(iconOf(shown, nav.route, mirrored), ink, Modifier.size(58.dp).graphicsLayer { scaleX = if (mirrored) -1f else 1f })
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -182,7 +186,7 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, junctionShown: Bo
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CarLabel(stringResource(R.string.nav_card_then), 17.sp, colors.text2, weight = FontWeight.Bold)
-                CarIcon(iconOf(m.kind), colors.map.route, Modifier.size(24.dp))
+                CarIcon(iconOf(m.kind), colors.map.routeCasing, Modifier.size(26.dp))
                 m.street?.substringBefore('/')?.trim()?.takeIf { it.isNotEmpty() }?.let {
                     CarLabel(it, 16.sp, colors.text2, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true)
                 }
@@ -389,11 +393,11 @@ private fun EndButton(onEnd: () -> Unit) {
             .widthIn(min = 40.dp)
             .carClickable(RoundedCornerShape(50), label) { if (asking) onEnd() else asking = true }
             .clip(RoundedCornerShape(50))
-            .background(if (asking) colors.accent else colors.surface2)
+            .background(if (asking) colors.fill else colors.surface2)
             .padding(horizontal = if (asking) 16.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (asking) CarLabel(label, 17.sp, colors.onAccent, weight = FontWeight.Bold, maxLines = 1)
+        if (asking) CarLabel(label, 17.sp, colors.onFill, weight = FontWeight.Bold, maxLines = 1)
         else CarIcon(CarIcons.Close, colors.text, Modifier.size(20.dp))
     }
 }

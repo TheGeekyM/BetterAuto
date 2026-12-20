@@ -131,7 +131,7 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                             picking = null
                             settings.setPhoneTab(value.name)
                         }
-                        .then(if (open) Modifier.glassKey(shape, colors.accent) else Modifier)
+                        .then(if (open) Modifier.glassKey(shape, colors.fill) else Modifier)
                         .height(56.dp)
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,

@@ -36,6 +36,8 @@
     <string name="problem_audio_phone_shizuku_text">Shizuku isn\'t running, so the sound can\'t be moved to the car. Start Shizuku, or let BetterAuto send a copy of the sound to the car.</string>
     <string name="problem_audio_phone_text">BetterAuto isn\'t allowed to send the sound to the car. Allow it here.</string>
     <string name="problem_copy_silent_title">The music isn\'t reaching the car</string>
+    <string name="screen_consent_title">Show the phone screen on the car</string>
+    <string name="screen_consent_text">Tap to allow screen sharing. The car shows the phone screen as soon as you allow it.</string>
     <string name="problem_calls_title">Calls won\'t reach the car</string>
     <string name="problem_calls_text">The phone isn\'t connected to the car\'s Bluetooth, so calls stay on the phone. Tap to open Bluetooth and tap your car to connect it.</string>
     <string name="problem_copy_silent_text">%1$s doesn\'t let its sound be copied, so it plays on the phone. With Shizuku BetterAuto moves it to the car instead; other players can be copied.</string>

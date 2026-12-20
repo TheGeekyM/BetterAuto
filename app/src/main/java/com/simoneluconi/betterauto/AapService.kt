@@ -442,6 +442,7 @@ class AapService : Service() {
             }
         }, main)
         EventLog.log("Audio capture consent granted")
+        cancelScreenConsent(this)
         CarAudio.setProjection(projection)
         Projection.active?.prepareMirror()
     }
@@ -565,6 +566,8 @@ class AapService : Service() {
         private const val SHIZUKU_STOPPED_NOTIFICATION_ID = 4
         /** The phone is not connected to the car for calls and cannot connect itself (no Shizuku). */
         private const val CALLS_NOTIFICATION_ID = 6
+        /** The car asked for the phone's screen before any capture consent. */
+        private const val SCREEN_CONSENT_NOTIFICATION_ID = 7
         /** The blue of the app icon: the notification's car is drawn on it, as in the launcher. */
         private const val NOTIFICATION_COLOR = 0xFF0B63CE.toInt()
 
@@ -664,6 +667,21 @@ class AapService : Service() {
                 PendingIntent.FLAG_IMMUTABLE,
             )
             showAudioProblem(context, CALLS_NOTIFICATION_ID, R.string.problem_calls_title, R.string.problem_calls_text, consent = false, tap = settings)
+        }
+
+        /**
+         * The car's cast button without a capture consent: Android silently blocks a consent screen started from
+         * the background (unless BetterAuto's accessibility service is on), a tap on a notification is always allowed.
+         */
+        fun showScreenConsent(context: Context) {
+            val consent = PendingIntent.getActivity(
+                context, 7, Intent(context, AudioConsentActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+            )
+            showAudioProblem(context, SCREEN_CONSENT_NOTIFICATION_ID, R.string.screen_consent_title, R.string.screen_consent_text, consent = false, tap = consent)
+        }
+
+        fun cancelScreenConsent(context: Context) {
+            context.getSystemService(NotificationManager::class.java).cancel(SCREEN_CONSENT_NOTIFICATION_ID)
         }
 
         fun cancelCallsNotConnected(context: Context) {

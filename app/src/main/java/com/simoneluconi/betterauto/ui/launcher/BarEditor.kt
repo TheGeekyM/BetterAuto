@@ -200,7 +200,7 @@ private fun EditorRow(
                     .carClickable(chipShape, stringResource(R.string.settings_option, name, label)) {
                         onPlaced(setting.place(settings, entry.item, slot, SettingsSurface.CAR))
                     }
-                    .background(if (selected) colors.accent.copy(alpha = 0.22f) else colors.surface, chipShape)
+                    .background(if (selected) colors.highlight.copy(alpha = 0.22f) else colors.surface, chipShape)
                     .height(52.dp)
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,

@@ -95,7 +95,10 @@ object MapStyle {
 
     /** The buildings standing up from zoom 15 ([on], a setting), or only their outlines on the ground. */
     fun setBuildings3d(style: Style, on: Boolean) {
-        style.getLayer(BUILDINGS_3D)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
+        // The trees stand up with the buildings, under the same switch
+        for (id in listOf(BUILDINGS_3D, "trees_3d", "park_trees_3d")) {
+            style.getLayer(id)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
+        }
     }
 
     /** The style's 3D buildings: what the route goes under, so it is never drawn over a roof. */
@@ -126,13 +129,13 @@ object MapStyle {
         val byName = colors.byName()
         val slots = themed ?: themedPaint(template(context)).also { themed = it }
         for (slot in slots) {
-            val color = byName[slot.color] ?: continue
-            style.getLayer(slot.layer)?.setProperties(PropertyValue(slot.property, css(color)))
+            val value: Any = slot.expression?.let { Expression.raw(fill(it, byName)) } ?: css(byName[slot.color] ?: continue)
+            style.getLayer(slot.layer)?.setProperties(PropertyValue(slot.property, value))
         }
     }
 
-    /** One paint property that takes a palette color. */
-    data class ThemedPaint(val layer: String, val property: String, val color: String)
+    /** One paint property that takes a palette color, or an [expression] with palette colors in it (the buildings'). */
+    data class ThemedPaint(val layer: String, val property: String, val color: String, val expression: String? = null)
 
     internal fun fill(template: String, colors: Map<String, Color>): String {
         var s = template
@@ -148,7 +151,9 @@ object MapStyle {
             val layer = layers.getJSONObject(i)
             val paint = layer.optJSONObject("paint") ?: continue
             for (key in paint.keys()) {
-                val value = paint.opt(key) as? String ?: continue
+                val raw = paint.opt(key)
+                if (raw is JSONArray && raw.toString().contains("\"@")) out += ThemedPaint(layer.getString("id"), key, "", raw.toString())
+                val value = raw as? String ?: continue
                 if (value.startsWith("@")) out += ThemedPaint(layer.getString("id"), key, value.removePrefix("@"))
             }
         }

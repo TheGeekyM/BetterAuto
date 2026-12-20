@@ -607,7 +607,7 @@ internal fun ListRow(
         modifier
             .fillMaxWidth()
             .carClickable(shape, if (subtitle.isEmpty()) title else "$title, $subtitle", onClick = onClick)
-            .background(if (highlighted) colors.accent.copy(alpha = 0.22f) else colors.surface2, shape)
+            .background(if (highlighted) colors.highlight.copy(alpha = 0.22f) else colors.surface2, shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),

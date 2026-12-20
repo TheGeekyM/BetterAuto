@@ -94,11 +94,11 @@ fun SpeedLimitSign(limit: SpeedLimit, size: Dp, modifier: Modifier = Modifier, o
                     .offset(x = size * 0.06f, y = size * 0.04f)
                     .size(size * 0.38f)
                     .shadow(3.dp, CircleShape)
-                    .background(colors.accent, CircleShape)
+                    .background(colors.fill, CircleShape)
                     .border(2.dp, SignWhite, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                CarLabel("≈", (size.value * 0.24f).sp, colors.onAccent, weight = FontWeight.ExtraBold)
+                CarLabel("≈", (size.value * 0.24f).sp, colors.onFill, weight = FontWeight.ExtraBold)
             }
         }
     }

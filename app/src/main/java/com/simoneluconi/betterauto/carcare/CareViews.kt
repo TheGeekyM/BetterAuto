@@ -427,7 +427,7 @@ private fun WeekBars(km: List<Double>, firstDay: java.time.DayOfWeek, locale: ja
                     Modifier
                         .fillMaxWidth()
                         .height((70 * (d / top)).coerceAtLeast(4.0).dp)
-                        .glassKey(RoundedCornerShape(8.dp), if (d > 0.0) colors.accent else null)
+                        .glassKey(RoundedCornerShape(8.dp), if (d > 0.0) colors.fill else null)
                 )
                 CarLabel(firstDay.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.SHORT, locale), 12.sp, colors.text2, weight = FontWeight.Bold)
             }

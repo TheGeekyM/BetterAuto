@@ -355,7 +355,7 @@ private fun DeviceRow(device: Paired, chosen: Boolean, auto: Boolean, onClick: (
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(if (chosen) colors.accent.copy(alpha = 0.16f) else colors.surface)
+            .background(if (chosen) colors.highlight.copy(alpha = 0.16f) else colors.surface)
             .clickable(onClick = onClick)
             .padding(18.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -241,7 +241,7 @@ internal fun PhoneWidgetSlots(item: WidgetSlotsSetting, settings: LauncherSettin
                             .offset(box.x.dp, box.y.dp)
                             .size(box.width.dp, box.height.dp)
                             .background(
-                                if (drop is HomeDrop.Swap) colors.accent.copy(alpha = if (lit) 0.35f else 0.08f) else if (lit) colors.accent else colors.surface,
+                                if (drop is HomeDrop.Swap) colors.highlight.copy(alpha = if (lit) 0.35f else 0.08f) else if (lit) colors.accent else colors.surface,
                                 shapeOf,
                             )
                             .then(if (drop is HomeDrop.Swap) Modifier else Modifier.border(2.dp, colors.accent, shapeOf)),
@@ -292,7 +292,7 @@ private fun PhoneChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) colors.accent.copy(alpha = 0.22f) else colors.surface2)
+            .background(if (selected) colors.highlight.copy(alpha = 0.22f) else colors.surface2)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {

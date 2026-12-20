@@ -270,6 +270,8 @@ class Projection(val context: Context) {
                     Intent(context, com.simoneluconi.betterauto.AudioConsentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
             }
+            // The start above is dropped without a word from the background: a notification to tap always works
+            com.simoneluconi.betterauto.AapService.showScreenConsent(context)
             showOnceConsented(CONSENT_WAIT_S)
             return null
         }

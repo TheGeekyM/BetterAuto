@@ -327,7 +327,7 @@ private fun RailButton(
 private fun Modifier.railSelected(shape: Shape): Modifier = composed {
     val colors = LocalCarColors.current
     glass(shape) { it.surface2 }
-        .background(Brush.radialGradient(listOf(colors.accent.copy(alpha = 0.16f), Color.Transparent)), shape)
+        .background(Brush.radialGradient(listOf(colors.highlight.copy(alpha = 0.16f), Color.Transparent)), shape)
 }
 
 @Composable

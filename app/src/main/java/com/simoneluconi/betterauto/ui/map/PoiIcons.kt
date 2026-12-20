@@ -4,87 +4,101 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
+import androidx.core.graphics.PathParser
 import org.maplibre.android.maps.Style
 
 /**
- * The places on the map (the style's "poi" layer: cafés, restaurants, mosques, fuel…): the kind's emoji alone, no disc
- * around it, with a faint shadow so it reads on a light map and a dark one; drawn once per style load. Restaurants and
- * shops are drawn by us in their colour (the emoji font made them thin and grey). The style has no sprite; these are
- * its icons.
- *
- * ponytail: emoji glyphs, the phone's own emoji font; drawn vector icons if they look off on a head unit.
+ * The places on the map (the style's "poi" layer: cafés, restaurants, mosques, fuel…) as modern map pins: a round
+ * badge in the kind's colour, a white ring and a soft shadow so it reads on the light map and the dark one, a clean
+ * white symbol drawn on a 24-unit grid. Drawn once per style load. The style has no sprite; these are its icons.
  */
 internal object PoiIcons {
-    /** Google Maps' colours for food and shopping places. */
-    private const val FOOD_ORANGE = 0xFFE8710A.toInt()
-    private const val SHOP_PURPLE = 0xFF9334E6.toInt()
+    private class Kind(val color: Int, val strokes: List<String> = emptyList(), val fills: List<String> = emptyList())
+
+    // One colour per family, as map apps do: food and drink orange, shops purple, driving blue, health red
+    private const val FOOD = 0xFFF2711C.toInt()
+    private const val SHOP = 0xFF8E44EC.toInt()
+    private const val DRIVE = 0xFF1E7BE6.toInt()
+    private const val HEALTH = 0xFFE5383B.toInt()
+    private const val MONEY = 0xFF12A27A.toInt()
+    private const val STAY = 0xFFE5487D.toInt()
+    private const val LEARN = 0xFF5B6CD9.toInt()
+    private const val SIGHT = 0xFF0FA3B1.toInt()
+    private const val FAITH = 0xFF2E8B57.toInt()
+    private const val OTHER = 0xFF6F7F96.toInt()
 
     private val Kinds = mapOf(
-        "poi-cafe" to "☕", "poi-icecream" to "🍦", "poi-bakery" to "🥐", "poi-fuel" to "⛽",
-        "poi-parking" to "🅿", "poi-hospital" to "🏥", "poi-pharmacy" to "💊", "poi-bank" to "🏦",
-        "poi-hotel" to "🏨", "poi-school" to "🎓", "poi-sight" to "🏛", "poi-mosque" to "🕌", "poi-church" to "⛪",
-        "poi-other" to "📍",
+        "poi-food" to Kind(FOOD, listOf("M7 3v18", "M4 3v5a3 3 0 0 0 6 0V3", "M17 21V3c-2 1-3 4-3 8h3")),
+        "poi-cafe" to Kind(
+            FOOD, listOf("M16 10h1.5a2.5 2.5 0 0 1 0 5H16", "M9 3.5v2.5", "M12.5 3.5v2.5", "M4 21h14"),
+            fills = listOf("M5 8.5h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"),
+        ),
+        "poi-icecream" to Kind(FOOD, fills = listOf("M8 12h8l-4 9.5z", circle(12f, 8.5f, 4.5f))),
+        "poi-bakery" to Kind(FOOD, listOf("M4.5 12a7.5 5 0 0 1 15 0v7h-15z", "M9 8.5l-1.5 3", "M13 8l-1.5 3", "M16.8 9l-1.2 2.5")),
+        "poi-fuel" to Kind(
+            DRIVE, listOf("M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16", "M3 21h13", "M14 10h1.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 0 3 0V8.5L17 5.5"),
+            fills = listOf("M7.5 6h4v4h-4z"),
+        ),
+        "poi-parking" to Kind(DRIVE, listOf("M8.5 20V4.5h5a4.5 4.5 0 0 1 0 9h-5")),
+        "poi-hospital" to Kind(HEALTH, fills = listOf("M9.8 3.5h4.4v6.3h6.3v4.4h-6.3v6.3H9.8v-6.3H3.5V9.8h6.3z")),
+        "poi-pharmacy" to Kind(
+            HEALTH, listOf("M6.3 17.7a3.5 3.5 0 0 1 0-5l6.4-6.4a3.5 3.5 0 0 1 5 5l-6.4 6.4a3.5 3.5 0 0 1-5 0z"),
+            fills = listOf("M6.3 17.7a3.5 3.5 0 0 1 0-5l3.2-3.2 5 5-3.2 3.2a3.5 3.5 0 0 1-5 0z"),
+        ),
+        "poi-bank" to Kind(MONEY, listOf("M3 6.5h18v11H3z", circle(12f, 12f, 2.6f)), fills = listOf(circle(6.5f, 12f, 1f), circle(17.5f, 12f, 1f))),
+        "poi-shop" to Kind(SHOP, listOf("M9 8V6.5a3 3 0 0 1 6 0V8"), fills = listOf("M4.5 8h15l-1.2 13H5.7z")),
+        "poi-hotel" to Kind(STAY, listOf("M3 19V5.5", "M3 15h18v4", "M21 15v-3a3 3 0 0 0-3-3h-7v6"), fills = listOf(circle(7f, 11.2f, 2f))),
+        "poi-school" to Kind(
+            LEARN, listOf("M6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5", "M20.5 9.5V15"),
+            fills = listOf("M12 4l10 5-10 5L2 9z"),
+        ),
+        "poi-sight" to Kind(SIGHT, listOf("M5.5 10.5v7.5", "M10 10.5v7.5", "M14 10.5v7.5", "M18.5 10.5v7.5", "M3 20.5h18"), fills = listOf("M12 3l9.5 5H2.5z")),
+        "poi-mosque" to Kind(
+            FAITH, listOf("M3 21h18", "M5 21v-6a5 5 0 0 1 10 0v6", "M10 10V7.5", "M18.5 21V9", "M17 9h3", "M18.5 9V6"),
+            fills = listOf("M10 3.5a2 2 0 1 0 1.6 3.2 1.6 1.6 0 1 1 0-2.4A2 2 0 0 0 10 3.5z"),
+        ),
+        "poi-church" to Kind(
+            FAITH, listOf("M12 2.5v6", "M9.5 5h5", "M6 21v-8l6-4.5 6 4.5v8", "M10 21v-3.5a2 2 0 0 1 4 0V21", "M4 21h16"),
+        ),
+        "poi-other" to Kind(OTHER, listOf("M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"), fills = listOf(circle(12f, 10f, 2.4f))),
     )
 
     fun add(context: Context, style: Style) {
-        val px = (30 * context.resources.displayMetrics.density).toInt()
-        for ((name, emoji) in Kinds) style.addImage(name, icon(px, emoji))
-        style.addImage("poi-food", drawn(px, FOOD_ORANGE, ::forkAndKnife))
-        style.addImage("poi-shop", drawn(px, SHOP_PURPLE, ::cart))
+        val px = (32 * context.resources.displayMetrics.density).toInt()
+        for ((name, kind) in Kinds) style.addImage(name, badge(px, kind))
     }
 
-    /** An icon drawn on a 24-unit grid by [draw], in [color], 2-unit round strokes, with the emoji's faint shadow. */
-    private fun drawn(px: Int, color: Int, draw: (Canvas, Paint) -> Unit): Bitmap {
+    /** The pin: a shadow, the white ring, the coloured disc, the symbol in white in the middle 56% of it. */
+    private fun badge(px: Int, kind: Kind): Bitmap {
         val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.scale(px / 24f, px / 24f)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color
-            strokeWidth = 2.2f
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-            setShadowLayer(1.4f, 0f, 0.7f, 0x66000000)
-        }
-        draw(canvas, paint)
-        return bitmap
-    }
-
-    private fun forkAndKnife(canvas: Canvas, paint: Paint) {
-        paint.style = Paint.Style.STROKE
-        // The fork: three tines, the bowl under them, the handle
-        for (x in listOf(5.5f, 8f, 10.5f)) canvas.drawLine(x, 2.5f, x, 8f, paint)
-        canvas.drawPath(Path().apply { moveTo(5.5f, 8f); quadTo(5.5f, 11.5f, 8f, 11.5f); quadTo(10.5f, 11.5f, 10.5f, 8f) }, paint)
-        canvas.drawLine(8f, 11.5f, 8f, 21.5f, paint)
-        // The knife: a filled blade, then its handle
-        canvas.drawLine(17f, 12.5f, 17f, 21.5f, paint)
-        paint.style = Paint.Style.FILL_AND_STROKE
-        canvas.drawPath(Path().apply { moveTo(17f, 2.5f); quadTo(13.2f, 6.5f, 14f, 12.5f); lineTo(17f, 12.5f); close() }, paint)
-    }
-
-    private fun cart(canvas: Canvas, paint: Paint) {
-        paint.style = Paint.Style.STROKE
-        // The handle, the basket, its bottom
-        canvas.drawPath(Path().apply { moveTo(2f, 3.5f); lineTo(5f, 3.5f); lineTo(7.5f, 15f); lineTo(18.5f, 15f); lineTo(21f, 6.5f); lineTo(5.8f, 6.5f) }, paint)
-        paint.style = Paint.Style.FILL
-        // The basket filled, lighter, so the cart reads as a shape and not a few lines
-        paint.alpha = 0x70
-        canvas.drawPath(Path().apply { moveTo(6.2f, 7.5f); lineTo(20f, 7.5f); lineTo(18f, 14f); lineTo(7.8f, 14f); close() }, paint)
-        paint.alpha = 0xFF
-        canvas.drawCircle(9f, 19.5f, 1.9f, paint)
-        canvas.drawCircle(17f, 19.5f, 1.9f, paint)
-    }
-
-    private fun icon(px: Int, emoji: String): Bitmap {
-        val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val r = px / 2f
+        val c = px / 2f
+        val ring = px * 0.07f
+        val radius = c - px * 0.08f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.textSize = px * 0.72f
-        paint.textAlign = Paint.Align.CENTER
-        paint.setShadowLayer(px * 0.06f, 0f, px * 0.03f, 0x66000000)
-        val y = r - (paint.descent() + paint.ascent()) / 2
-        canvas.drawText(emoji, r, y, paint)
+        paint.color = 0xFFFFFFFF.toInt()
+        paint.setShadowLayer(px * 0.05f, 0f, px * 0.03f, 0x55000000)
+        canvas.drawCircle(c, c, radius, paint)
+        paint.clearShadowLayer()
+        paint.color = kind.color
+        canvas.drawCircle(c, c, radius - ring, paint)
+
+        val glyph = (radius - ring) * 2f * 0.56f
+        canvas.save()
+        canvas.translate(c - glyph / 2f, c - glyph / 2f)
+        canvas.scale(glyph / 24f, glyph / 24f)
+        paint.color = 0xFFFFFFFF.toInt()
+        paint.style = Paint.Style.FILL
+        for (d in kind.fills) PathParser.createPathFromPathData(d)?.let { canvas.drawPath(it, paint) }
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2.4f
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        for (d in kind.strokes) PathParser.createPathFromPathData(d)?.let { canvas.drawPath(it, paint) }
+        canvas.restore()
         return bitmap
     }
+
+    private fun circle(cx: Float, cy: Float, r: Float) =
+        "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
 }

@@ -334,8 +334,18 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
         }
         // The road under the car: its limit at the bottom left, as on a factory display, its name in the middle
         // (browsing, the name is in the place card)
-        road?.takeIf { !browse }?.let { current ->
+        // (the map moved away from the car, the recenter pill takes its place)
+        road?.takeIf { !browse && state.following }?.let { current ->
             RoadNamePill(current, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp + lift))
+        }
+        // Back to the car, in the middle at the bottom where the eye goes (the driver asked), over the trip bar
+        AnimatedVisibility(
+            visible = !state.following,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp + lift),
+            enter = fadeIn() + scaleIn(initialScale = 0.8f),
+            exit = fadeOut() + scaleOut(targetScale = 0.8f),
+        ) {
+            RecenterPill { state.recenter() }
         }
         // The car's speed beside the road's limit (or a camera's ahead), as on a factory navigation screen; browsing,
         // the place card under it, folded away as the car moves or a trip starts
@@ -379,21 +389,12 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             )
         }
 
-        // Zoom always in the same place; recenter comes and goes to its left, so nothing moves under the finger
+        // Zoom always in the same place, so nothing moves under the finger
         Row(
             Modifier.align(Alignment.BottomEnd).padding(18.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
-            AnimatedVisibility(
-                visible = !state.following,
-                // Over the trip bar, not on it
-                modifier = Modifier.padding(bottom = lift),
-                enter = fadeIn() + scaleIn(initialScale = 0.8f),
-                exit = fadeOut() + scaleOut(targetScale = 0.8f),
-            ) {
-                RecenterPill { state.recenter() }
-            }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The voice guidance during a trip, above the rest so nothing moves when it comes
                 if (places.isNotEmpty()) {
@@ -600,8 +601,8 @@ private fun DirectionsButton(onTap: () -> Unit) {
 }
 
 /**
- * Back to the car after the map was moved: a labelled glass pill like the buttons beside it, its sign in the accent so
- * it is seen at a glance; it grows to the left of the zoom buttons, which stay where they are.
+ * Back to the car after the map was moved: a labelled glass pill at the bottom centre, its sign in the accent so it is
+ * seen at a glance.
  */
 @Composable
 private fun RecenterPill(onTap: () -> Unit) {
@@ -631,7 +632,7 @@ private var mapKnobUsedAt = 0L
 private const val HINT_MS = 3_000L
 private const val SAVED_MS = 2_500L
 private const val HINT_AGAIN_MS = 2 * 60_000L
-private const val SECTION_TILT = 55.0
+private const val SECTION_TILT = 60.0
 
 /** From this wide the search pill has the chips beside it, else under it. */
 private val WIDE_BROWSE = 900.dp

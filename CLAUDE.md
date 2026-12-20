@@ -74,11 +74,12 @@ screen's patterns.
   over content that moves or is busy: the app bar, the mini player and sections bar, map panels and buttons,
   banners, editors, the voice panel), `glassEdge` (the 1 dp edge of every pane), `line` (hairlines), `text`,
   `text2` (labels, secondary), `focus` (the knob's ring), `accent` (black and white, the driver's main colour after the "Square" player: what is selected or plays,
-  progress, the play button; white by night, black by day) with `onAccent` (the opposite ink on it), `map` (the map's palette, with `route` and `puck`
-  drawn by code; the route is a glowing cyan, one lane wide; the car's arrow is `accent`, its last known grey `puck`). Night is the default (`ThemeMode.NIGHT`). Night (`NightColors`): dark grey page and glass (#1E1E22, #3A3A40), white-tinted cards, light text,
+  progress, the play button; white by night, black by day) with `onAccent` (the opposite ink on it), `fill`/`onFill` (a filled
+  button or the choice made, also the tint of a main glass key: the accent by night, baby blue with dark text by day; never fill a button with `accent`), `map` (the map's palette, with `route` and `puck`
+  drawn by code; the route is a glowing cyan, one lane wide; the car's arrow is `map.car`: the accent by night, baby blue by day; its last known grey `puck`). Night is the default (`ThemeMode.NIGHT`). Night (`NightColors`): dark grey page and glass (#1E1E22, #3A3A40), white-tinted cards, light text,
   a white accent. Day (`DayColors`): light page #EEF0F4, white glass (72%, floating 92%) with a grey edge,
-  dark text, a black accent. The map by night is `DuskMap` (after Android Auto's immersive view: dusk indigo, lavender 3D
-  buildings, lane lines), by day light and in full color, the route a deeper cyan. Every pane has Square's rim lit from above and a faint sheen (`glass`). The whole palette, map included, fades with one
+  dark text, a black accent; buttons and chips baby blue (#89CFF0), never grey. The map by night is `DuskMap` (after Android Auto's immersive view: dusk indigo, lavender 3D
+  buildings, lane lines), by day light and in full color, the route a deeper cyan. Every pane is liquid glass after iOS (`glass`): a rim lit at the top and again at the bottom, a sheen from the top, light caught along the bottom edge; the floating `glass` is see-through (78% by day, 76% by night). The whole palette, map included, fades with one
   progress (the car's night signal or the setting); text and map labels flip mid-fade. The "Ambient theme" setting
   (off by default) swaps the accent/focus for one following the sun or Ramadan (`ui/theme/Ambient.kt`, pure: anchors
   with day and night variants contrast-checked in `AmbientTest`, OKLCH mix at matched luminance, a 5-min step faded

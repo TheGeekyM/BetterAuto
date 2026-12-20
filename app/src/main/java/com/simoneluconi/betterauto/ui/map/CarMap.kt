@@ -131,6 +131,8 @@ import org.maplibre.android.style.layers.FillLayer
 import kotlin.math.pow
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filterNotNull
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -290,7 +292,7 @@ class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
         if (!transitioning() && component.isLocationComponentActivated && component.cameraMode in Tracking) component.zoomWhileTracking(zoom, SPEED_ZOOM_MS)
     }
 
-    private fun speedZoom() = (defaultZoom - speedBand - if (navigating) TRIP_ZOOM_OUT else 0.0).coerceIn(MIN_ZOOM, MAX_ZOOM)
+    private fun speedZoom() = (defaultZoom - speedBand + if (navigating) TRIP_ZOOM_IN else 0.0).coerceIn(MIN_ZOOM, MAX_ZOOM)
 
     internal fun dismissed() {
         following = false
@@ -423,8 +425,8 @@ class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
         private const val NORTH_AHEAD_SHARE = 0.25
         /** Farther out than this the map is an overview: flat. */
         private const val OVERVIEW_ZOOM = 13.0
-        /** How much farther out the map is along a trip (zoom levels). */
-        private const val TRIP_ZOOM_OUT = 0.6
+        /** How much closer the map is along a trip (zoom levels): the road ahead bigger, as the driver asked. */
+        private const val TRIP_ZOOM_IN = 0.4
         /** A zoom change for speed is slow, the eye barely notices it. */
         private const val SPEED_ZOOM_MS = 2_500L
 
@@ -605,25 +607,27 @@ fun CarMap(
     }
 
     // The route being followed, under the buildings, the street names and the car: the whole of it in the driven
-    // part's grey, the part still ahead over it, glowing. The part ahead is cut again only every few metres, off the
-    // main thread (a long route is thousands of points)
+    // part's grey, the part still ahead over it, glowing. The part ahead starts under the car as it is drawn: MapLibre
+    // glides the car from one position to the next over the time between them, so the cut glides the same way, a few
+    // times a second, off the main thread (a long route is thousands of points). Cut only at each position, a piece
+    // of route was left behind the car as it glided on (the driver saw it)
     LaunchedEffect(style) {
         val loaded = style ?: return@LaunchedEffect
         addRouteLayers(loaded)
         var shownRoute: NavRoute? = null
         var shownAlong = Double.NaN
-        Navigation.state.collect { nav ->
-            val route = nav?.route
-            if (route !== shownRoute) {
-                shownRoute = route
-                shownAlong = Double.NaN
-                showRoute(loaded, route)
-            }
-            if (route == null || nav == null) return@collect
+        // Where the drawn car set off from and is going to along the route, when, and for how long it glides
+        var fromAlong = Double.NaN
+        var toAlong = Double.NaN
+        var setAt = 0L
+        var glideMs = AHEAD_GLIDE_MS
+        fun drawnAlong(now: Long): Double {
+            if (fromAlong.isNaN()) return toAlong
+            val t = ((now - setAt).toDouble() / glideMs).coerceIn(0.0, 1.0)
+            return fromAlong + (toAlong - fromAlong) * t
+        }
+        suspend fun cut(route: NavRoute, along: Double) {
             val end = route.cumulative.last()
-            val along = (end - nav.remainingM).coerceIn(0.0, end)
-            if (!shownAlong.isNaN() && abs(along - shownAlong) < AHEAD_STEP_M) return@collect
-            shownAlong = along
             val (ahead, traffic) = withContext(Dispatchers.Default) {
                 val line = route.slice(along, end).takeIf { it.size >= 4 }?.let { lineGeoJson(it) } ?: EMPTY_FEATURES
                 // The traffic behind the car no longer matters: cut with the line (when the route says where it is)
@@ -634,6 +638,48 @@ fun CarMap(
             if (route === shownRoute) {
                 loaded.getSourceAs<GeoJsonSource>(AHEAD_SOURCE)?.setGeoJson(ahead)
                 traffic?.let { loaded.getSourceAs<GeoJsonSource>(TRAFFIC_SOURCE)?.setGeoJson(it) }
+            }
+        }
+        coroutineScope {
+            launch {
+                while (true) {
+                    delay(AHEAD_TICK_MS)
+                    val route = shownRoute ?: continue
+                    if (toAlong.isNaN()) continue
+                    val along = drawnAlong(SystemClock.uptimeMillis())
+                    if (!shownAlong.isNaN() && abs(along - shownAlong) < AHEAD_STEP_M) continue
+                    shownAlong = along
+                    cut(route, along)
+                }
+            }
+            Navigation.state.collect { nav ->
+                val route = nav?.route
+                if (route !== shownRoute) {
+                    shownRoute = route
+                    shownAlong = Double.NaN
+                    fromAlong = Double.NaN
+                    toAlong = Double.NaN
+                    showRoute(loaded, route)
+                }
+                if (route == null || nav == null) return@collect
+                val end = route.cumulative.last()
+                val along = (end - nav.remainingM).coerceIn(0.0, end)
+                if (along == toAlong) return@collect
+                val now = SystemClock.uptimeMillis()
+                if (toAlong.isNaN()) {
+                    // The first position on this route: cut there at once
+                    toAlong = along
+                    setAt = now
+                    shownAlong = along
+                    cut(route, along)
+                    return@collect
+                }
+                val from = drawnAlong(now)
+                glideMs = (now - setAt).coerceIn(AHEAD_GLIDE_MIN_MS, AHEAD_GLIDE_MAX_MS)
+                // A jump (the car shown somewhere else at once): no glide
+                fromAlong = if (abs(along - from) > AHEAD_JUMP_M) Double.NaN else from
+                toAlong = along
+                setAt = now
             }
         }
     }
@@ -711,7 +757,7 @@ fun CarMap(
     LaunchedEffect(style) {
         val loaded = style ?: return@LaunchedEffect
         hazardFeatures(context).collect {
-            showHazards(context, loaded, it, loaded.getLayer(MANEUVER_LINE)?.id ?: loaded.layers.firstOrNull { l -> l.id.startsWith(LOCATION_LAYERS) }?.id)
+            showHazards(context, loaded, it, (loaded.getLayer(MANEUVER_CASING) ?: loaded.getLayer(MANEUVER_LINE))?.id ?: loaded.layers.firstOrNull { l -> l.id.startsWith(LOCATION_LAYERS) }?.id)
         }
     }
 
@@ -745,15 +791,16 @@ fun CarMap(
     // The next maneuver drawn on the road, as a factory navigation does: redrawn only when it changes
     LaunchedEffect(style) {
         val loaded = style ?: return@LaunchedEffect
-        Navigation.state.map { s -> s?.next?.let { s.route to it } }.distinctUntilChanged().collect { showManeuver(loaded, it?.first, it?.second) }
+        Navigation.state.map { s -> s?.next?.let { s.route to it } }.distinctUntilChanged().collect { showManeuver(loaded, it?.first, it?.second, colors) }
     }
 
     // The route in the driver's baby blue, glowing, edged darker; the driven part grey; the maneuver's head edged in it
     LaunchedEffect(style, palette.map.route, palette.map.routeCasing, palette.map.routeGlow, palette.map.routeDone) {
-        style?.let {
-            colorRoute(it, palette.map)
-            it.addImage(MANEUVER_HEAD, arrowHeadBitmap(context, palette.map.route))
-        }
+        style?.let { colorRoute(it, palette.map) }
+    }
+    // The turn's arrow: a picture for its head, so drawn again only as its colours change
+    LaunchedEffect(style, palette.map.turnArrow, palette.map.turnArrowEdge) {
+        style?.let { colorManeuver(context, it, palette.map) }
     }
 
     // The road-number shields: a picture, drawn again only as the theme flips (a few times in a fade)
@@ -1042,13 +1089,20 @@ private fun colorRoute(style: Style, colors: MapColors) {
     style.getLayer(ROUTE_DONE)?.setProperties(PropertyFactory.lineColor(colors.routeDone.toArgb()))
 }
 
+/** The turn's arrow in the theme's colours: its line, the line's edge, and its head (a picture). */
+private fun colorManeuver(context: Context, style: Style, colors: MapColors) {
+    style.addImage(MANEUVER_HEAD, arrowHeadBitmap(context, colors.turnArrow, colors.turnArrowEdge))
+    style.getLayer(MANEUVER_LINE)?.setProperties(PropertyFactory.lineColor(colors.turnArrow.toArgb()))
+    style.getLayer(MANEUVER_CASING)?.setProperties(PropertyFactory.lineColor(colors.turnArrowEdge.toArgb()))
+}
+
 /**
- * The next maneuver as an arrow on the route: a white line along the road from a little before the turn to a little
- * after it (through a roundabout to its exit), with a head at the end, narrower than the route under it, and the same
+ * The next maneuver as an arrow on the route: a line along the road from a little before the turn to a little
+ * after it (through a roundabout to its exit), edged all along, with a head at the end, and the same
  * for the one after when it follows close. Nothing for going straight on or the arrival. Added the first time, above the road names, which give way to it (one written
  * across it hid the head), and below the car.
  */
-private fun showManeuver(style: Style, route: NavRoute?, next: Maneuver?) {
+private fun showManeuver(style: Style, route: NavRoute?, next: Maneuver?, colors: MapColors) {
     val line = style.getSourceAs<GeoJsonSource>(MANEUVER_SOURCE) ?: GeoJsonSource(MANEUVER_SOURCE).also { s ->
         style.addSource(s)
         style.addSource(GeoJsonSource(MANEUVER_HEAD_SOURCE))
@@ -1059,9 +1113,14 @@ private fun showManeuver(style: Style, route: NavRoute?, next: Maneuver?) {
         )
         val width = byRoad(ARROW_SHARE)
         val iconSize = byRoad(ARROW_SHARE / ARROW_HEAD_PER_SHAFT)
+        // The edge under the line, so it reads on any road, light or dark, and on the route under it
+        val casing = LineLayer(MANEUVER_CASING, MANEUVER_SOURCE).withProperties(
+            PropertyFactory.lineCap(Property.LINE_CAP_BUTT), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            PropertyFactory.lineWidth(byRoad(ARROW_SHARE * ARROW_EDGE_SHARE)), PropertyFactory.lineColor(colors.turnArrowEdge.toArgb()),
+        )
         val shaft = LineLayer(MANEUVER_LINE, MANEUVER_SOURCE).withProperties(
             PropertyFactory.lineCap(Property.LINE_CAP_BUTT), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-            PropertyFactory.lineWidth(width), PropertyFactory.lineColor(SignWhite.toArgb()),
+            PropertyFactory.lineWidth(width), PropertyFactory.lineColor(colors.turnArrow.toArgb()),
         )
         // Unseen marks all along the shaft: the names placed after them (every layer below) keep away from it
         val clear = SymbolLayer(MANEUVER_CLEAR_LAYER, MANEUVER_SOURCE).withProperties(
@@ -1085,7 +1144,7 @@ private fun showManeuver(style: Style, route: NavRoute?, next: Maneuver?) {
         )
         // The location component's layers are the car: the arrow goes under it
         val car = style.layers.firstOrNull { it.id.startsWith(LOCATION_LAYERS) }?.id
-        for (layer in listOf(shaft, clear, head)) {
+        for (layer in listOf(casing, shaft, clear, head)) {
             if (car != null) style.addLayerBelow(layer, car) else style.addLayer(layer)
         }
     }
@@ -1127,10 +1186,10 @@ private fun followingSoon(route: NavRoute, next: Maneuver?): Maneuver? {
 }
 
 /**
- * The head of the maneuver's arrow, pointing up: white, its two sides edged in [edge] so it shows past the route's
- * sides. The base stays open, flat and white: the shaft runs into it, one shape (edged all round, it looked shut off).
+ * The head of the maneuver's arrow, pointing up: [fill], its two sides edged in [edge] like the line. The base stays
+ * open: the line runs into it, one shape (edged all round, it looked shut off).
  */
-private fun arrowHeadBitmap(context: Context, edge: Color): Bitmap {
+private fun arrowHeadBitmap(context: Context, fill: Color, edge: Color): Bitmap {
     val metrics = context.resources.displayMetrics
     val size = (metrics.density * ARROW_HEAD_DP).roundToInt().coerceAtLeast(8)
     // The car screen's density, as for the car's arrow: left at the phone's, MapLibre drew the head a third as big,
@@ -1145,10 +1204,10 @@ private fun arrowHeadBitmap(context: Context, edge: Color): Bitmap {
     }
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = android.graphics.Paint.Join.ROUND }
     paint.style = android.graphics.Paint.Style.FILL
-    paint.color = SignWhite.toArgb()
+    paint.color = fill.toArgb()
     canvas.drawPath(android.graphics.Path(sides).apply { close() }, paint)
     paint.style = android.graphics.Paint.Style.STROKE
-    paint.strokeWidth = size * 0.06f
+    paint.strokeWidth = size * 0.08f
     paint.color = edge.toArgb()
     canvas.drawPath(sides, paint)
     return bitmap
@@ -1172,8 +1231,16 @@ private val ROUTE_LANE_WIDTH = listOf(10 to 3.5f, 12 to 4f, 15 to 5f, 18 to 13f,
 private const val FLOW_OPACITY = 0.55f
 /** Slower than this (m/s, about 4 km/h) the car stands: no flow. */
 private const val FLOW_MIN_SPEED_MS = 1.2f
-/** The part ahead is cut again once the car is this much farther along (metres): about the car's own size on the map. */
-private const val AHEAD_STEP_M = 20.0
+/** The part ahead is cut again once the drawn car is this much farther along (metres): well under the arrow's size. */
+private const val AHEAD_STEP_M = 1.5
+/** How often the cut follows the gliding car (ms). */
+private const val AHEAD_TICK_MS = 150L
+/** The car's glide between two positions, as MapLibre does it: the time between them, within these bounds (ms). */
+private const val AHEAD_GLIDE_MS = 1_000L
+private const val AHEAD_GLIDE_MIN_MS = 300L
+private const val AHEAD_GLIDE_MAX_MS = 2_000L
+/** Farther than this between two positions (metres), the car jumps there rather than glides. */
+private const val AHEAD_JUMP_M = 250.0
 /** Cameras within this of the car are drawn (metres); the set is worked out again in cells of about 1/400° (~250 m). */
 private const val CAMERA_RADIUS_M = 6_000.0
 private const val CAMERA_CELLS = 400.0
@@ -1196,6 +1263,7 @@ private const val RAIN_FRAME_MS = 500L
 private const val RAIN_REFRESH_MS = 10 * 60_000L
 private const val RAIN_OPACITY = 0.6f
 private const val WAVES_IMAGE = "betterauto-waves"
+
 private const val WAVE_FRAME_MS = 66L
 private const val WAVE_PERIOD_MS = 4_000.0
 private const val WAVE_SWAY = 3.0
@@ -1217,6 +1285,9 @@ private const val MANEUVER_HEAD_SOURCE = "betterauto-maneuver-head"
 private const val MANEUVER_HEAD_LAYER = "betterauto-maneuver-head"
 private const val MANEUVER_HEAD = "betterauto-maneuver-head-image"
 private const val MANEUVER_CLEAR_LAYER = "betterauto-maneuver-clear"
+private const val MANEUVER_CASING = "betterauto-maneuver-casing"
+/** The arrow's edge: this much wider than its line. */
+private const val ARROW_EDGE_SHARE = 1.3f
 private const val CLEAR_SPACING_PX = 12f
 
 /** The start of the ids of the layers MapLibre's location component adds (LocationComponentConstants). */
@@ -1329,7 +1400,7 @@ private fun puckLooks(): Flow<PuckLook> =
 
 /** The arrow's pictures for one theme and size, each drawn the first time it is shown (an estimate has two frames). */
 private class PuckPictures(private val context: Context, private val sizeDp: Float, colors: CarColors, private val icon: CarIcon = CarIcon.ARROW, private val tilted: Boolean = false) {
-    private val accent = colors.accent.toArgb()
+    private val accent = colors.map.car.toArgb()
     private val ink = colors.onAccent.toArgb()
     private val grey = colors.map.puck.toArgb()
     private val drawn = HashMap<Int, Bitmap>()
@@ -1847,8 +1918,8 @@ fun CarIconSheet(onClose: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 CarIcon.entries.forEachIndexed { i, icon ->
                     val label = stringResource(carIconLabel(icon))
-                    val picture = remember(icon, colors.accent) {
-                        puckBitmap(context, 96f, PuckLook.MOVING, false, colors.accent.toArgb(), colors.onAccent.toArgb(), colors.map.puck.toArgb(), icon, tilted = true).asImageBitmap()
+                    val picture = remember(icon, colors.map.car) {
+                        puckBitmap(context, 96f, PuckLook.MOVING, false, colors.map.car.toArgb(), colors.onAccent.toArgb(), colors.map.puck.toArgb(), icon, tilted = true).asImageBitmap()
                     }
                     val shape = RoundedCornerShape(24.dp)
                     Column(

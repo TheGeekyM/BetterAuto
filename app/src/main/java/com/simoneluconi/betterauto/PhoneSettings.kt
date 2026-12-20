@@ -539,7 +539,7 @@ internal fun Chip(label: String, selected: Boolean, icon: ImageBitmap? = null, o
     Row(
         Modifier
             .clip(shape)
-            .background(if (selected) colors.accent.copy(alpha = 0.22f) else colors.surface2)
+            .background(if (selected) colors.highlight.copy(alpha = 0.22f) else colors.surface2)
             .clickable(onClick = onClick)
             .padding(start = if (icon != null) 6.dp else 16.dp, end = 16.dp, top = if (icon != null) 6.dp else 10.dp, bottom = if (icon != null) 6.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,

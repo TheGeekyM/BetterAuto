@@ -117,7 +117,7 @@ fun SmartDeviceTile(
         DeviceKind.BUTTON, DeviceKind.SCENE, DeviceKind.SCRIPT -> DeviceAction.RUN.takeIf { it in device.actions }
         else -> null
     }
-    val background = if (lit && !device.kind.readOnly && device.kind != DeviceKind.LOCK) colors.accent.copy(alpha = 0.18f) else container
+    val background = if (lit && !device.kind.readOnly && device.kind != DeviceKind.LOCK) colors.highlight.copy(alpha = 0.18f) else container
     val stateText = stateLine(device, current, feedback)
 
     val base = modifier.heightIn(min = 168.dp)

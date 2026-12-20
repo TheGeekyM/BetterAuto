@@ -385,7 +385,7 @@ private fun PillFrame(
                 .contentFocus(main)
                 .carClickable(CircleShape, stringResource(if (playing) R.string.music_pause else R.string.music_play), onClick = onPlay)
                 .padding(4.dp)
-                .glassKey(CircleShape, colors.accent)
+                .glassKey(CircleShape, colors.fill)
                 .size(52.dp),
             contentAlignment = Alignment.Center,
         ) {

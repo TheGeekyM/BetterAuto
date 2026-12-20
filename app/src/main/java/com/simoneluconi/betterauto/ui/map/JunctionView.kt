@@ -535,10 +535,10 @@ internal fun LaneRow(lanes: List<JunctionLane>, compact: Boolean = false) {
                 Modifier
                     .size(each + 8.dp, each + 8.dp)
                     .clip(RoundedCornerShape(if (compact) 8.dp else 12.dp))
-                    .background(if (lane.take) colors.accent else colors.surface2),
+                    .background(if (lane.take) colors.fill else colors.surface2),
                 contentAlignment = Alignment.Center,
             ) {
-                val tint = if (lane.take) colors.onAccent else colors.text2
+                val tint = if (lane.take) colors.onFill else colors.text2
                 // Several ways on one lane: drawn over each other, as painted on the road
                 for (arrow in lane.arrows.ifEmpty { listOf(ManeuverKind.STRAIGHT) }) CarIcon(iconOf(arrow), tint, Modifier.size(each))
             }

@@ -252,7 +252,7 @@ fun ArrivalStatusButton() {
     Box(
         Modifier
             .carClickable(CircleShape, stringResource(R.string.smarthome_arrival_reopen, place.name)) { SmartHome.arrival?.openPanel() }
-            .background(if (arrival.panelOpen) colors.accent.copy(alpha = 0.2f) else colors.surface, CircleShape)
+            .background(if (arrival.panelOpen) colors.highlight.copy(alpha = 0.2f) else colors.surface, CircleShape)
             .size(52.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -271,7 +271,7 @@ fun SmartHomeRailButton(provider: SmartHomeProvider, selected: Boolean, onClick:
                 SmartHome.screenProvider.value = provider.id
                 onClick()
             }
-            .background(if (selected) colors.accent.copy(alpha = 0.2f) else colors.surface, shape)
+            .background(if (selected) colors.highlight.copy(alpha = 0.2f) else colors.surface, shape)
             .size(72.dp),
         contentAlignment = Alignment.Center,
     ) {

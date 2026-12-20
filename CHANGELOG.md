@@ -8,9 +8,32 @@ version and date.
 
 ### English
 
+- Light mode: buttons, chips and the car's arrow on the map are baby blue instead of grey.
+- Along a trip the map comes a little closer instead of moving out.
+- Bridges stand out on the map: drawn over the roads under them, with their edges and a shadow, and the
+  map leans back a little more along a trip, after Android Auto's immersive view.
+- The next turn's arrow redesigned, like a road sign: a bold line with a solid head, white on the route's deep
+  blue (black, or white by night, as the turn comes), clear in light mode.
+- Along a trip on the map the app bar slides away after 5 seconds; a touch or the knob brings it back.
+- Places on the map as modern pins: a coloured badge per kind (food, shops, fuel, health…) with a white symbol.
+- Towers drawn at most 40 m tall, so on the tilted map they no longer hide the road beside them.
+- Buildings in toy colours, like a city-building game: each one coral, butter, mint, sky, lilac or peach (deeper
+  jewel tones by night), under a white light so the colours come out true.
+- Highways white by day like the other roads, under a darker edge, no longer yellow.
+- Re-center on the map at the bottom centre, where the road's name is, instead of beside the zoom buttons.
+- The turn's arrow drawn on the road: deep blue edged white by day (white was lost on the light map's streets),
+  white edged teal by night, its line edged like its head.
+- The route now starts right under the car as it glides along; a short piece no longer trails behind it.
+- A more 3D map, after Apple Maps: woods and parks stand up as green tree canopy beside the 3D buildings (both
+  under the 3D buildings switch), and the buildings stand up from a little further out.
+- Glassier, after iOS's liquid glass: the floating panes (app bar, players, map buttons and panels) more see-through,
+  with light on their top and caught again along the bottom edge. By day the map's filled buttons (route choices,
+  search, the chosen stop, lane, hazard choice, Done) are light glass with dark text instead of black slabs; the text
+  on the accent no longer stays dark by day (it was black on black).
 - Calls through the car with Open Headunit: when the head unit leaves its Bluetooth channel out (it does when it
   cannot read its own Bluetooth address), a wireless session keeps the phone connected to the car for calls all the
-  same, through the Bluetooth link the session came by (connected by the phone itself with Shizuku; without it a
+  same, through the Bluetooth link the session came by, or over USB the head unit saved for wireless (connected by
+  the phone itself with Shizuku; without it a
   notification, "Calls won't reach the car", opens Bluetooth to connect the car with one tap).
 - Music > Car audio: Auto, Bluetooth or Through BetterAuto. By Bluetooth (Auto's choice whenever the phone has a
   Bluetooth audio link) the music is left on the phone's Bluetooth to the car, nothing copied and the phone not

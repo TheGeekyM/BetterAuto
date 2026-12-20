@@ -247,14 +247,14 @@ private fun TripRow(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(if (picked) colors.accent.copy(alpha = 0.18f) else colors.surface2)
+            .background(if (picked) colors.highlight.copy(alpha = 0.18f) else colors.surface2)
             .padding(if (compact) 10.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {
         // The stop's number, or the flag of the destination
-        Box(Modifier.size(badge).clip(CircleShape).background(if (last) colors.accent else colors.surface), contentAlignment = Alignment.Center) {
-            if (last) CarIcon(CarIcons.Arrive, colors.onAccent, Modifier.size(badge * 0.55f))
+        Box(Modifier.size(badge).clip(CircleShape).background(if (last) colors.fill else colors.surface), contentAlignment = Alignment.Center) {
+            if (last) CarIcon(CarIcons.Arrive, colors.onFill, Modifier.size(badge * 0.55f))
             else CarLabel((index + 1).toString(), if (compact) 16.sp else 18.sp, colors.text, weight = FontWeight.ExtraBold)
         }
         Column(Modifier.weight(1f)) {
@@ -307,7 +307,7 @@ private fun TripRow(
                     .carClickable(CircleShape, stringResource(R.string.nav_move, place.name)) {
                         if (picked) pick.drop() else pick.pick(place, places)
                     }
-                    .background(if (picked) colors.accent else colors.surface, CircleShape)
+                    .background(if (picked) colors.fill else colors.surface, CircleShape)
                     .size(52.dp)
             } else {
                 Modifier.size(32.dp, 52.dp)
@@ -315,7 +315,7 @@ private fun TripRow(
             Box(drag.then(handle), contentAlignment = Alignment.Center) {
                 CarIcon(
                     if (picked) CarIcons.MoveVertical else CarIcons.DragHandle,
-                    if (picked) colors.onAccent else colors.text2,
+                    if (picked) colors.onFill else colors.text2,
                     Modifier.size(if (compact) 24.dp else 26.dp),
                 )
             }
@@ -396,12 +396,12 @@ internal fun ChoicePill(label: String, primary: Boolean, knob: Boolean, modifier
             .onFocusChanged { focused = it.isFocused }
             // Before the background: the focus ring is drawn just outside the pill
             .carClickable(shape, label, onClick = onClick)
-            .background(if (filled) colors.accent else colors.surface2, shape)
+            .background(if (filled) colors.fill else colors.surface2, shape)
             .height(56.dp)
             .padding(horizontal = 28.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CarLabel(label, 20.sp, if (filled) colors.onAccent else colors.text, weight = FontWeight.ExtraBold)
+        CarLabel(label, 20.sp, if (filled) colors.onFill else colors.text, weight = FontWeight.ExtraBold)
     }
 }
 

@@ -475,8 +475,8 @@ private fun SearchKeyboard(
             Key(Modifier.weight(1.6f), stringResource(R.string.nav_key_delete), onDelete) {
                 CarIcon(CarIcons.Backspace, colors.text, Modifier.size(26.dp))
             }
-            Key(Modifier.weight(1.6f), stringResource(R.string.nav_search_car), onSearch, background = colors.accent) {
-                CarIcon(CarIcons.Search, colors.onAccent, Modifier.size(26.dp))
+            Key(Modifier.weight(1.6f), stringResource(R.string.nav_search_car), onSearch, background = colors.fill) {
+                CarIcon(CarIcons.Search, colors.onFill, Modifier.size(26.dp))
             }
         }
     }
@@ -528,7 +528,7 @@ internal fun PanelRow(icon: ImageVector, title: String, detail: String?, modifie
             // Before the clip: the focus ring is drawn just outside the row
             .carClickable(shape, title, onClick = onClick)
             .clip(shape)
-            .background(if (asking) colors.accent else colors.surface2)
+            .background(if (asking) colors.fill else colors.surface2)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -537,8 +537,8 @@ internal fun PanelRow(icon: ImageVector, title: String, detail: String?, modifie
             CarIcon(icon, colors.text, Modifier.size(24.dp))
         }
         Column(Modifier.weight(1f)) {
-            CarLabel(title, 20.sp, if (asking) colors.onAccent else colors.text, weight = FontWeight.Bold, maxLines = 2, shrinkToFit = true)
-            detail?.let { CarLabel(it, 16.sp, if (asking) colors.onAccent else colors.text2, maxLines = 2) }
+            CarLabel(title, 20.sp, if (asking) colors.onFill else colors.text, weight = FontWeight.Bold, maxLines = 2, shrinkToFit = true)
+            detail?.let { CarLabel(it, 16.sp, if (asking) colors.onFill else colors.text2, maxLines = 2) }
         }
     }
 }

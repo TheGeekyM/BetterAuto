@@ -90,13 +90,13 @@ private fun SaveAsPill(kind: SavedPlace, isThis: Boolean, replaces: Boolean, hei
                     }
                 }
             }
-            .background(if (lit) colors.accent else colors.surface2, shape)
+            .background(if (lit) colors.fill else colors.surface2, shape)
             .height(height)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
-        val ink = if (lit) colors.onAccent else colors.text
+        val ink = if (lit) colors.onFill else colors.text
         CarIcon(if (kind == SavedPlace.HOME) CarIcons.Home else CarIcons.Work, ink, Modifier.size(22.dp))
         CarLabel(label, 17.sp, ink, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true)
     }

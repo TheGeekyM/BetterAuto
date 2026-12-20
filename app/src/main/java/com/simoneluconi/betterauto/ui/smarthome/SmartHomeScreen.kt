@@ -122,7 +122,7 @@ private fun AreaChip(text: String, selected: Boolean, modifier: Modifier = Modif
     Box(
         modifier
             .carClickable(shape, text, onClick = onClick)
-            .background(if (selected) colors.accent.copy(alpha = 0.22f) else colors.surface, shape)
+            .background(if (selected) colors.highlight.copy(alpha = 0.22f) else colors.surface, shape)
             .height(60.dp)
             .padding(horizontal = 26.dp),
         contentAlignment = Alignment.Center,

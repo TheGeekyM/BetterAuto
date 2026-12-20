@@ -130,14 +130,14 @@ private fun KindPill(icon: ImageVector?, label: String, modifier: Modifier, onCl
         modifier
             .onFocusChanged { focused = it.isFocused }
             .carClickable(shape, label, onClick = onClick)
-            .background(if (focused) colors.accent else colors.surface2, shape)
+            .background(if (focused) colors.fill else colors.surface2, shape)
             .height(if (icon != null) 72.dp else 56.dp)
             .padding(horizontal = 22.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon?.let { CarIcon(it, if (focused) colors.onAccent else colors.text, Modifier.size(32.dp)) }
-        CarLabel(label, 20.sp, if (focused) colors.onAccent else colors.text, weight = FontWeight.ExtraBold, maxLines = 1, shrinkToFit = true)
+        icon?.let { CarIcon(it, if (focused) colors.onFill else colors.text, Modifier.size(32.dp)) }
+        CarLabel(label, 20.sp, if (focused) colors.onFill else colors.text, weight = FontWeight.ExtraBold, maxLines = 1, shrinkToFit = true)
     }
 }
 

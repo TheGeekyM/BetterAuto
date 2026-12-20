@@ -389,7 +389,7 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .carClickable(shape, text, onClick = onClick)
-            .background(if (selected) colors.accent.copy(alpha = 0.22f) else colors.surface, shape)
+            .background(if (selected) colors.highlight.copy(alpha = 0.22f) else colors.surface, shape)
             .height(52.dp)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
@@ -484,7 +484,7 @@ private fun DropTargets(index: Int, home: HomeArrangement, drops: List<Pair<Home
                 Box(
                     modifier
                         .carClickable(shape, stringResource(R.string.home_drop_swap, other)) { onDrop(drop) }
-                        .background(colors.accent.copy(alpha = if (lit) 0.35f else 0.1f), shape),
+                        .background(colors.highlight.copy(alpha = if (lit) 0.35f else 0.1f), shape),
                 )
             }
             is HomeDrop.Beside, is HomeDrop.NewLine -> {
@@ -586,7 +586,7 @@ private fun WidgetPicker(index: Int, shape: ScreenShape, settings: LauncherSetti
                                 homeSetting.pick(settings, shape, index, choice, SettingsSurface.CAR)
                                 onClose()
                             }
-                            .background(if (selected) colors.accent.copy(alpha = 0.18f) else colors.surface2, rowShape)
+                            .background(if (selected) colors.highlight.copy(alpha = 0.18f) else colors.surface2, rowShape)
                             .padding(horizontal = 18.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),

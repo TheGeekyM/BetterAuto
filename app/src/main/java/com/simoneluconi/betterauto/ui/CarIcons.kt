@@ -136,24 +136,24 @@ object CarIcons {
     val Stop = icon("M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z")
     /** Back to the car on the map: a crosshair. */
     val Recenter = icon(circle(12f, 12f, 7f), circle(12f, 12f, 2.5f), "M12 2v3M12 19v3M2 12h3M19 12h3")
-    // Maneuvers, as on a navigation display: the road coming from below, the arrow showing where it goes
-    val TurnStraight = icon("M12 21V4", "M6 10l6-6 6 6")
-    val TurnRight = icon("M7 21v-7a5 5 0 0 1 5-5h8", "M15 4l5 5-5 5")
-    val TurnLeft = icon("M17 21v-7a5 5 0 0 0-5-5H4", "M9 4L4 9l5 5")
-    val TurnSlightRight = icon("M9 21v-7l8-8", "M10 6h7v7")
-    val TurnSlightLeft = icon("M15 21v-7L7 6", "M14 6H7v7")
-    val TurnSharpRight = icon("M7 21V6a3 3 0 0 1 5-2l7 9", "M19 7v6h-6")
-    val TurnSharpLeft = icon("M17 21V6a3 3 0 0 0-5-2l-7 9", "M5 7v6h6")
-    val UTurn = icon("M16 21V9a5 5 0 0 0-10 0v6", "M2 12l4 4 4-4")
-    val Roundabout = icon(circle(12f, 9f, 4.5f), "M12 13.5V21", "M16.5 4.5L20 1", "M15 1h5v5")
-    // Forks: the way to keep with its arrow, the other a short stub; a ramp leaves a road that goes on
-    val KeepLeft = icon("M15 21v-7L7 6", "M14 6H7v7", "M15 14l4-5")
-    val KeepRight = icon("M9 21v-7l8-8", "M10 6h7v7", "M9 14L5 9")
-    val KeepStraight = icon("M12 21V4", "M7 9l5-5 5 5", "M12 16l5-4", "M12 16l-5-4")
-    val RampLeft = icon("M16 21V3", "M16 16L8 8", "M13.5 8H8v5.5")
-    val RampRight = icon("M8 21V3", "M8 16l8-8", "M10.5 8H16v5.5")
-    val Merge = icon("M14 21V4", "M9 9l5-5 5 5", "M6 21c0-5 8-6 8-10")
-    val Arrive = icon("M6 21V4", "M6 4h11l-2.5 4 2.5 4H6")
+    // Maneuvers, as on a road sign: the road coming from below in a bold line, a solid head showing where it goes,
+    // the other way at a fork faint
+    val TurnStraight = maneuver("M12 21V5", head = "M6 10l6-6 6 6")
+    val TurnRight = maneuver("M7 21v-7a5 5 0 0 1 5-5h4", head = "M15 4l5 5-5 5")
+    val TurnLeft = maneuver("M17 21v-7a5 5 0 0 0-5-5H8", head = "M9 4L4 9l5 5")
+    val TurnSlightRight = maneuver("M9 21v-7l6-6", head = "M10 6h7v7")
+    val TurnSlightLeft = maneuver("M15 21v-7L9 8", head = "M14 6H7v7")
+    val TurnSharpRight = maneuver("M7 21V6a3 3 0 0 1 5-2l5 6.5", head = "M19 7v6h-6")
+    val TurnSharpLeft = maneuver("M17 21V6a3 3 0 0 0-5-2l-5 6.5", head = "M5 7v6h6")
+    val UTurn = maneuver("M16 21V9a5 5 0 0 0-10 0v4", head = "M2 12l4 4 4-4")
+    val Roundabout = maneuver("M12 13.5V21", "M16.5 4.5L18.5 2.5", head = "M15 1h5v5", faint = listOf(circle(12f, 9f, 4.5f)))
+    val KeepLeft = maneuver("M15 21v-7L9 8", head = "M14 6H7v7", faint = listOf("M15 14l4-5"))
+    val KeepRight = maneuver("M9 21v-7l6-6", head = "M10 6h7v7", faint = listOf("M9 14L5 9"))
+    val KeepStraight = maneuver("M12 21V5", head = "M7 9l5-5 5 5", faint = listOf("M12 16l5-4", "M12 16l-5-4"))
+    val RampLeft = maneuver("M16 21V3", "M16 16l-6-6", head = "M13.5 8H8v5.5")
+    val RampRight = maneuver("M8 21V3", "M8 16l6-6", head = "M10.5 8H16v5.5")
+    val Merge = maneuver("M14 21V5", "M6 21c0-5 8-6 8-10", head = "M9 9l5-5 5 5")
+    val Arrive = maneuver("M6 21V4", head = "M6 4h11l-2.5 4 2.5 4H6")
     val Search = icon(circle(10.5f, 10.5f, 6.5f), "M15.5 15.5L21 21")
     /** A parking sign: a P in a rounded square. */
     val Parking = icon("M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z", "M10 17V7h3a3 3 0 0 1 0 6h-3")
@@ -240,18 +240,49 @@ object CarIcons {
             val driven = if (sweep == 0) 360 else 360 - sweep
             val large = if (driven > 180) 1 else 0
             val arc = if (driven >= 360) "M$cx ${cy + r}a$r $r 0 1 0 0.01 0" else "M$cx ${cy + r}A$r $r 0 $large 0 $ex $ey"
-            // The head: two strokes back from the tip, 40° either side of the way out
+            // The head: a solid triangle at the tip, its corners 40° either side of the way out
             fun wing(side: Double): String {
                 val b = a + Math.PI + side
-                return "M$tx ${ty}l${(2.6 * kotlin.math.sin(b)).toFloat()} ${(-2.6 * kotlin.math.cos(b)).toFloat()}"
+                return "${(tx + 3.2 * kotlin.math.sin(b)).toFloat()} ${(ty - 3.2 * kotlin.math.cos(b)).toFloat()}"
             }
-            icon("M$cx 22V${cy + r}", arc, "M$ex ${ey}L$tx $ty", wing(0.7), wing(-0.7), thin = listOf(circle(cx, cy, r)))
+            // The way out stops short of the tip, under the head
+            val sx = cx + (r + 3f) * dx
+            val sy = cy + (r + 3f) * dy
+            maneuver("M$cx 22V${cy + r}", arc, "M$ex ${ey}L$sx $sy", head = "M${wing(0.7)}L$tx ${ty}L${wing(-0.7)}z", faint = listOf(circle(cx, cy, r)))
         }
     }
     private val roundabouts = HashMap<Int, ImageVector>()
 
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
+
+    /**
+     * A maneuver: [shafts] in a bold line, the [head] closed and filled (a solid arrowhead, its corners rounded by
+     * the same line), [faint] what is not taken (the ring of a roundabout, the other way at a fork).
+     */
+    private fun maneuver(vararg shafts: String, head: String, faint: List<String> = emptyList()): ImageVector {
+        val builder = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+        for (d in faint) {
+            builder.addPath(
+                pathData = PathParser().parsePathString(d).toNodes(), stroke = SolidColor(Color.Black), strokeAlpha = 0.4f,
+                strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+        for (d in shafts) {
+            builder.addPath(
+                pathData = PathParser().parsePathString(d).toNodes(), stroke = SolidColor(Color.Black),
+                strokeLineWidth = MANEUVER_LINE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+        val closed = if (head.trimEnd().endsWith("z", ignoreCase = true)) head else "${head}z"
+        builder.addPath(
+            pathData = PathParser().parsePathString(closed).toNodes(), fill = SolidColor(Color.Black), stroke = SolidColor(Color.Black),
+            strokeLineWidth = MANEUVER_LINE * 0.6f, strokeLineJoin = StrokeJoin.Round,
+        )
+        return builder.build()
+    }
+
+    private const val MANEUVER_LINE = 3.2f
 
     private fun icon(vararg strokes: String, filled: List<String> = emptyList(), thin: List<String> = emptyList()): ImageVector {
         val builder = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)

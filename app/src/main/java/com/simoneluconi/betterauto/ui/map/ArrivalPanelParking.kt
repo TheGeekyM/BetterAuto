@@ -253,11 +253,11 @@ fun ArrivalCard(state: ArrivalCardState, parkingOn: Boolean, modifier: Modifier 
             Modifier
                 .fillMaxWidth()
                 .carClickable(RoundedCornerShape(50), done) { state.done() }
-                .background(colors.accent, RoundedCornerShape(50))
+                .background(colors.fill, RoundedCornerShape(50))
                 .height(52.dp),
             contentAlignment = Alignment.Center,
         ) {
-            CarLabel(done, 19.sp, colors.onAccent, weight = FontWeight.ExtraBold, maxLines = 1)
+            CarLabel(done, 19.sp, colors.onFill, weight = FontWeight.ExtraBold, maxLines = 1)
         }
     }
 }

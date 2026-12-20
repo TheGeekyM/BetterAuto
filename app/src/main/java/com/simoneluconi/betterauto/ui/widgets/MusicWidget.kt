@@ -315,7 +315,7 @@ private fun PhoneVideoPlaying(packageName: String) {
             Modifier
                 .contentFocus()
                 .carClickable(RoundedCornerShape(50), stringResource(R.string.rail_phone_screen)) { com.simoneluconi.betterauto.ui.launcher.CastConfirm.ask() }
-                .glassKey(RoundedCornerShape(50), colors.accent)
+                .glassKey(RoundedCornerShape(50), colors.fill)
                 .padding(horizontal = 28.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -473,7 +473,7 @@ private fun ToggleButton(icon: ImageVector, label: String, active: Boolean, onCl
         Modifier
             .secondaryLinks()
             .carClickable(CircleShape, label, onClick = onClick)
-            .background(if (active) colors.accent.copy(alpha = 0.3f) else colors.surface2, CircleShape)
+            .background(if (active) colors.highlight.copy(alpha = 0.3f) else colors.surface2, CircleShape)
             .size(52.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -635,7 +635,7 @@ private fun Transport(track: Track, playSize: Dp) {
                 .carClickable(playShape, stringResource(if (track.playing) R.string.music_pause else R.string.music_play)) {
                     NowPlaying.playPause()
                 }
-                .glassKey(playShape, colors.accent)
+                .glassKey(playShape, colors.fill)
                 .size(playSize),
             contentAlignment = Alignment.Center,
         ) {

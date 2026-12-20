@@ -84,7 +84,7 @@ fun CastConfirmDialog(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Box(Modifier.size(84.dp).background(colors.accent.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(84.dp).background(colors.highlight.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
                     CarIcon(CarIcons.Cast, colors.accent, Modifier.size(42.dp))
                 }
                 CarLabel(stringResource(R.string.cast_confirm_title), 28.sp, colors.text, weight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
@@ -96,7 +96,7 @@ fun CastConfirmDialog(modifier: Modifier = Modifier) {
                         CarLabel(cancel, 22.sp, colors.text2)
                     }
                     val show = stringResource(R.string.music_phone_video_show)
-                    Box(Modifier.focusRequester(yes).carClickable(pill, show) { CastConfirm.confirm() }.glassKey(pill, colors.accent).padding(horizontal = 32.dp, vertical = 16.dp)) {
+                    Box(Modifier.focusRequester(yes).carClickable(pill, show) { CastConfirm.confirm() }.glassKey(pill, colors.fill).padding(horizontal = 32.dp, vertical = 16.dp)) {
                         CarLabel(show, 22.sp, colors.text, weight = FontWeight.Bold)
                     }
                 }

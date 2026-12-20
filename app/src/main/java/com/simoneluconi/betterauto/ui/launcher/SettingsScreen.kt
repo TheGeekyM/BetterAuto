@@ -220,7 +220,7 @@ private fun CategoryList(
                         if (it.isFocused && wide) CarSettingsNav.category.value = category
                     }
                     .carClickable(shape, stringResource(category.title)) { onOpen(category, focused) }
-                    .background(if (isSelected && wide) colors.accent.copy(alpha = 0.18f) else Color.Transparent, shape)
+                    .background(if (isSelected && wide) colors.highlight.copy(alpha = 0.18f) else Color.Transparent, shape)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -450,7 +450,7 @@ private fun <T> ChoiceRow(item: ChoiceSetting<T>, settings: LauncherSettings, fo
                     Modifier
                         .then(if (isSelected) focus else Modifier)
                         .carClickable(shape, stringResource(R.string.settings_option, title, label)) { item.select(settings, option.value, SettingsSurface.CAR) }
-                        .background(if (isSelected) colors.accent.copy(alpha = 0.22f) else colors.surface2, shape)
+                        .background(if (isSelected) colors.highlight.copy(alpha = 0.22f) else colors.surface2, shape)
                         .height(58.dp)
                         .padding(horizontal = 26.dp),
                     contentAlignment = Alignment.Center,
@@ -554,7 +554,7 @@ private fun TickRow(label: String, ticked: Boolean, entry: FocusRequester?, lead
             .fillMaxWidth()
             .then(if (entry != null) Modifier.focusRequester(entry) else Modifier)
             .carClickable(RowShape, stringResource(R.string.settings_option, label, stringResource(if (ticked) R.string.option_on else R.string.option_off)), onClick = onClick)
-            .background(if (ticked) colors.accent.copy(alpha = 0.14f) else colors.surface2, RowShape)
+            .background(if (ticked) colors.highlight.copy(alpha = 0.14f) else colors.surface2, RowShape)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),

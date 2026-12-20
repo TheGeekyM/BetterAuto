@@ -61,7 +61,7 @@ class MapStyleTest {
     fun buildingsStandUpFromTheirHeights() {
         val layer = JSONObject(template).layer(MapStyle.BUILDINGS_3D)
         assertEquals("fill-extrusion", layer.getString("type"))
-        assertEquals(15, layer.getInt("minzoom"))
+        assertEquals(14, layer.getInt("minzoom"))
         val paint = layer.getJSONObject("paint").toString()
         assertTrue(paint.contains("render_height") && paint.contains("render_min_height"))
     }
@@ -74,8 +74,10 @@ class MapStyleTest {
     @Test
     fun themedPaintFindsEveryColoredProperty() {
         val slots = MapStyle.themedPaint(template)
-        val placeholders = Regex("\"@[A-Za-z]+\"").findAll(template).count()
-        assertEquals(placeholders, slots.size)
+        val placeholder = Regex("\"@[A-Za-z]+\"")
+        val placeholders = placeholder.findAll(template).count()
+        // A colour formula (the buildings') is one slot with several colours in it
+        assertEquals(placeholders, slots.sumOf { slot -> slot.expression?.let { placeholder.findAll(it).count() } ?: 1 })
         assertTrue(MapStyle.ThemedPaint("land", "background-color", "land") in slots)
     }
 

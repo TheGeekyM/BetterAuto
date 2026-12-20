@@ -351,7 +351,7 @@ private fun TickChip(device: SmartDevice, ticked: Boolean, onClick: () -> Unit) 
     Row(
         Modifier
             .clip(shape)
-            .background(if (ticked) colors.accent.copy(alpha = 0.22f) else colors.surface2)
+            .background(if (ticked) colors.highlight.copy(alpha = 0.22f) else colors.surface2)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,

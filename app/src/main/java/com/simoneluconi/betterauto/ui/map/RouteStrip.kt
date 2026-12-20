@@ -590,12 +590,12 @@ private fun MarkInfo(group: StripGroup, nowM: Double, units: com.simoneluconi.be
                             EventLog.log("Map: route strip, ${m.kind.name.lowercase()} added as a stop")
                             onClose()
                         }
-                        .background(colors.accent, RoundedCornerShape(50))
+                        .background(colors.fill, RoundedCornerShape(50))
                         .height(48.dp)
                         .padding(horizontal = 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CarLabel(label, 18.sp, colors.onAccent, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true)
+                    CarLabel(label, 18.sp, colors.onFill, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true)
                 }
             }
         }

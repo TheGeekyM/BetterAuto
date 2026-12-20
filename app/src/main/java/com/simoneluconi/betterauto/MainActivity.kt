@@ -389,7 +389,7 @@ private fun RailRow(icon: ImageVector, label: String, selected: Boolean, dot: Bo
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(48.dp).glassKey(CircleShape, if (selected) colors.accent else null), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).glassKey(CircleShape, if (selected) colors.fill else null), contentAlignment = Alignment.Center) {
             CarIcon(icon, ink, Modifier.size(22.dp))
             if (dot) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(10.dp).background(WarningAmber, CircleShape))
         }
@@ -510,13 +510,13 @@ private fun ConnectionCard() {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(if (connected) colors.accent.copy(alpha = 0.16f) else colors.surface)
+            .background(if (connected) colors.highlight.copy(alpha = 0.16f) else colors.surface)
             .padding(20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
-            Modifier.size(56.dp).glassKey(CircleShape, if (connected) colors.accent else null),
+            Modifier.size(56.dp).glassKey(CircleShape, if (connected) colors.fill else null),
             contentAlignment = Alignment.Center,
         ) {
             CarIcon(CarIcons.Car, if (connected) colors.accent else colors.text2, Modifier.size(28.dp))
@@ -615,7 +615,7 @@ private fun SetupCard(steps: List<Step>, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(
-            Modifier.size(44.dp).glassKey(CircleShape, if (todo == 0) StepDoneGreen else colors.accent),
+            Modifier.size(44.dp).glassKey(CircleShape, if (todo == 0) StepDoneGreen else colors.fill),
             contentAlignment = Alignment.Center,
         ) {
             if (todo == 0) {
@@ -684,7 +684,7 @@ private fun NavigationCard() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(44.dp).glassKey(CircleShape, if (places.isEmpty()) null else colors.accent), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).glassKey(CircleShape, if (places.isEmpty()) null else colors.fill), contentAlignment = Alignment.Center) {
             CarIcon(CarIcons.Map, if (places.isEmpty()) colors.text2 else colors.accent, Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -815,7 +815,7 @@ internal fun PillButton(label: String, primary: Boolean, modifier: Modifier = Mo
             .widthIn(min = 88.dp)
             .clip(RoundedCornerShape(50))
             // Clear glass, the main action tinted in the accent (its label stays dark: blue on blue reads poorly)
-            .glassKey(RoundedCornerShape(50), if (primary) colors.accent else null)
+            .glassKey(RoundedCornerShape(50), if (primary) colors.fill else null)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,

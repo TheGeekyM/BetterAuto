@@ -122,7 +122,7 @@ fun ParkedCarCard() {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(44.dp).glassKey(CircleShape, if (car == null) null else colors.accent), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).glassKey(CircleShape, if (car == null) null else colors.fill), contentAlignment = Alignment.Center) {
                 CarIcon(CarIcons.Car, if (car == null) colors.text2 else colors.accent, Modifier.size(22.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

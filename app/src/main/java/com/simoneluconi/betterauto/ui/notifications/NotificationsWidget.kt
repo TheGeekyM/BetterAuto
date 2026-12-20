@@ -165,7 +165,7 @@ private fun HeaderButton(
     Row(
         modifier
             .carClickable(shape, label, onClick = onClick)
-            .background(if (active) colors.accent.copy(alpha = 0.25f) else colors.surface2, shape)
+            .background(if (active) colors.highlight.copy(alpha = 0.25f) else colors.surface2, shape)
             .height(52.dp)
             .padding(horizontal = if (text != null) 18.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,

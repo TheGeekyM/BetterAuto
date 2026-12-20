@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.aap
 
+import com.simoneluconi.betterauto.transport.wireless.WirelessConnector
 import aap_protobuf.service.ServiceOuterClass.Service
 import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
 import aap_protobuf.service.control.message.AudioFocusRequestNotificationOuterClass.AudioFocusRequestNotification
@@ -246,10 +247,12 @@ class AapSession(
             channel.open()
         }
         // No Bluetooth channel (Open Headunit leaves it out when it cannot read its own address): a wireless session
-        // came through the car's Bluetooth, so that address is the car's, kept connected for calls all the same
-        val car = WirelessCar.address
+        // came through the car's Bluetooth, so that address is the car's; over USB the head unit set up for wireless is
+        // (ponytail: assumed the same car; another car's head unit is only watched for nothing)
+        val car = WirelessCar.address ?: WirelessConnector.savedDevice(projection.context)?.uppercase()
         if (car != null && services.none { it.hasBluetoothService() }) {
-            EventLog.log("Bluetooth: no Bluetooth channel from the car, its calls followed at ${CarCallsLink.masked(car)} (the wireless link)")
+            val from = if (WirelessCar.address != null) "the wireless link" else "the head unit saved for wireless"
+            EventLog.log("Bluetooth: no Bluetooth channel from the car, its calls followed at ${CarCallsLink.masked(car)} ($from)")
             synchronized(this) {
                 if (closed) return
                 callsLink = CarCallsLink(projection.context, car)
