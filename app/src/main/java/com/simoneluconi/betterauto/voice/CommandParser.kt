@@ -569,6 +569,9 @@ class CommandParser(private val contacts: List<String>) {
         /** Words that may pad a dismissal ("no, nothing", "بس خلاص") but don't close on their own. */
         private val DismissFillers = setOf("no", "it", "please", "thanks", "ok", "okay", "just", "now") +
             ar("لا", "بس", "يا", "شكرا", "طيب", "خالص", "دلوقتي")
+        /** "music", "الأغاني" with no song or artist named: nothing to search for, the player just goes on. */
+        fun justMusic(query: String) = normalize(query) in GenericMusic
+
         private val GenericMusic = setOf("musica", "la musica", "music", "some music") +
             ar("موسيقى", "الموسيقى", "مزيكا", "المزيكا", "اغاني", "الأغاني", "أغنية")
 

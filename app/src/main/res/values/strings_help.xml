@@ -19,7 +19,7 @@
     <string name="guide_whats_new_text">New since you last looked. All of it, with what to say, is in the Guide.</string>
     <string name="guide_whats_new_open">Open the guide</string>
     <string name="guide_car_title">What can I say?</string>
-    <string name="guide_car_hint">Press the mic, or say “hi batata”, then:</string>
+    <string name="guide_car_hint">Press the mic, or say “batata”, then:</string>
     <string name="guide_car_close">Close</string>
     <string name="guide_car_settings_text">The phrases the assistant understands</string>
 
@@ -45,8 +45,8 @@
 
     <string name="guide_mic_title">Mic button &amp; voice key</string>
     <string name="guide_mic_what">Starts the voice assistant: a short greeting, then it listens until you stop talking.</string>
-    <string name="guide_wake_title">“Hi batata”, hands-free</string>
-    <string name="guide_wake_what">Say it while the car screen is up and the assistant starts, as with the mic button. Off by default; heard offline on the phone.</string>
+    <string name="guide_wake_title">“Batata”, hands-free</string>
+    <string name="guide_wake_what">Say “batata” on its own, after a moment of quiet, or “hi batata” (the one to say with music or talk on), while the car screen is up: the assistant starts, as with the mic button. Off by default; heard offline on the phone.</string>
     <string name="guide_follow_up_title">Follow-ups &amp; closing</string>
     <string name="guide_follow_up_what">After a question or an answer it listens again for a moment; say “thanks” or “never mind” to close it at once.</string>
     <string name="guide_brain_title">Online or offline brain</string>

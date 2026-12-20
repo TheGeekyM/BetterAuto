@@ -123,18 +123,50 @@ private const val MARKER_RING_PX = 30f
 private const val MARKER_RING_OPACITY = 0.5f
 
 /**
- * The flow along the route: light dashes that move forward, one step of this cycle every [FLOW_FRAME_MS] (the line's
- * dash pattern, a cheap paint property; the same few patterns over and over, each made once by MapLibre). Lengths in
- * line widths: a dash of 3 every 7, moved half a width a step.
+ * The flow along the route: arrowheads (">") that move forward, as map apps draw a route (the driver asked; dashes
+ * before). Each is a small open "V" of line, its tip on the route every [spacingM] from [phaseM] on, between [fromM]
+ * and [toM] along it, pointing the way the route goes there, [halfWidthM] to either side and as far back. Placed by
+ * the distance from the route's start, not from the car, so they move on evenly as [phaseM] grows whatever the car
+ * does. A GeoJSON MultiLineString, longitude first.
  */
-internal val FlowDashes: List<Array<Float>> = listOf(
-    // The dash split across the end of one period and the start of the next, moving on half a width a step
-    arrayOf(0f, 4f, 3f), arrayOf(0.5f, 4f, 2.5f), arrayOf(1f, 4f, 2f), arrayOf(1.5f, 4f, 1.5f),
-    arrayOf(2f, 4f, 1f), arrayOf(2.5f, 4f, 0.5f), arrayOf(3f, 4f, 0f),
-    // Then whole, the gap moving from in front of it to behind it
-    arrayOf(0f, 0.5f, 3f, 3.5f), arrayOf(0f, 1f, 3f, 3f), arrayOf(0f, 1.5f, 3f, 2.5f), arrayOf(0f, 2f, 3f, 2f),
-    arrayOf(0f, 2.5f, 3f, 1.5f), arrayOf(0f, 3f, 3f, 1f), arrayOf(0f, 3.5f, 3f, 0.5f),
-)
+internal fun flowChevrons(route: NavRoute, fromM: Double, toM: Double, spacingM: Double, phaseM: Double, halfWidthM: Double): String {
+    val cumulative = route.cumulative
+    val out = StringBuilder("""{"type":"Feature","properties":{},"geometry":{"type":"MultiLineString","coordinates":[""")
+    if (spacingM > 0 && route.points.size >= 4) {
+        var d = Math.ceil((fromM - phaseM) / spacingM) * spacingM + phaseM
+        var i = 0
+        var first = true
+        while (d <= minOf(toM, cumulative.last())) {
+            while (i < cumulative.size - 2 && cumulative[i + 1] < d) i++
+            val length = cumulative[i + 1] - cumulative[i]
+            if (length > 0 && d >= cumulative[i]) {
+                val t = (d - cumulative[i]) / length
+                val lat = route.lat(i) + (route.lat(i + 1) - route.lat(i)) * t
+                val lon = route.lon(i) + (route.lon(i + 1) - route.lon(i)) * t
+                // Metres north and east per degree here, and the way the route goes as a unit vector in metres
+                val perLat = 111_320.0
+                val perLon = 111_320.0 * cos(Math.toRadians(lat))
+                val north = (route.lat(i + 1) - route.lat(i)) * perLat / length
+                val east = (route.lon(i + 1) - route.lon(i)) * perLon / length
+                // An arm's end: back by the half width, out to one side by it (the side vector is the way turned 90°)
+                fun arm(side: Int) {
+                    val n = (-north - side * east) * halfWidthM
+                    val e = (-east + side * north) * halfWidthM
+                    out.append('[').append(lon + e / perLon).append(',').append(lat + n / perLat).append(']')
+                }
+                if (!first) out.append(',')
+                first = false
+                out.append('[')
+                arm(1)
+                out.append(",[").append(lon).append(',').append(lat).append("],")
+                arm(-1)
+                out.append(']')
+            }
+            d += spacingM
+        }
+    }
+    return out.append("]}}").toString()
+}
 
 /** About 12 steps a second: the flow reads as a gentle movement, and costs a frame only that often. */
 internal const val FLOW_FRAME_MS = 83L

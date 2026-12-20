@@ -970,6 +970,8 @@ object VoiceAssistant {
             is VoiceCommand.Play -> {
                 resumeMusic = false
                 val before = NowPlaying.track.value?.title
+                // Looked up and opened as a link: the song starts seconds later than a player's own search
+                val wait = if (NowPlaying.searchByLookup) LOOKUP_CHECK_MS else SEARCH_CHECK_MS
                 val ok = NowPlaying.playFromSearch(command.query)
                 done(if (ok) voiceText(R.string.voice_playing, command.query) else voiceText(R.string.voice_no_player))
                 // The player says nothing when the search finds nothing: no music, or the same song, means not found
@@ -981,7 +983,7 @@ object VoiceAssistant {
                             // Not asked again: the player may be on something else by now
                             reply(VoiceState.Done(heard, voiceText(R.string.voice_track_not_found, command.query), understood = false), FollowUp.Kind.FINAL, speak = true)
                         }
-                    }, SEARCH_CHECK_MS)
+                    }, wait)
                 }
             }
             VoiceCommand.Pause -> {
@@ -1937,6 +1939,7 @@ object VoiceAssistant {
     /** A route asked only for its time (no guidance yet): not waited for longer. */
     private const val ETA_WAIT_MS = 8_000L
     private const val SEARCH_CHECK_MS = 2_500L
+    private const val LOOKUP_CHECK_MS = 12_000L
 
     /** Speech Services by Google, then the Google app. */
     private val GoogleRecognizers = listOf("com.google.android.tts", "com.google.android.googlequicksearchbox")

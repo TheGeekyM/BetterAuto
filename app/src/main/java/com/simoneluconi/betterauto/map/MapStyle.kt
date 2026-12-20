@@ -95,8 +95,7 @@ object MapStyle {
 
     /** The buildings standing up from zoom 15 ([on], a setting), or only their outlines on the ground. */
     fun setBuildings3d(style: Style, on: Boolean) {
-        // The trees stand up with the buildings, under the same switch
-        for (id in listOf(BUILDINGS_3D, "trees_3d", "park_trees_3d")) {
+        for (id in listOf(BUILDINGS_3D, "building_roof")) {
             style.getLayer(id)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
         }
     }

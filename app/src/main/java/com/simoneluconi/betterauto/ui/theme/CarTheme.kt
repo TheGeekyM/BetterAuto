@@ -71,20 +71,24 @@ private val GoldInk = Color(0xFF0A0A0C)
 
 /**
  * The map's colours by night, after Android Auto's immersive view: dusk indigo land, lavender 3D
- * buildings, slate-blue roads with lane lines, teal parks, a glowing cyan route.
+ * buildings, slate-blue roads with lane lines, teal parks, a glowing blue route.
  */
 private val DuskMap = MapColors(
     land = Color(0xFF3B3D68),
     landuse = Color(0xFF41436F),
-    park = Color(0xFF2B6467),
-    tree = Color(0xFF2F7A6A),
-    water = Color(0xFF24366C),
+    park = Color(0xFF2A6A5C),
+    tree = Color(0xFF43A882),
+    // A deep teal that glows a little along the banks
+    water = Color(0xFF12466E),
+    waterShallow = Color(0xFF2C86A8),
+    waterFoam = Color(0xFF8FD8EE),
     building = Color(0xFF54537F),
-    // The same family as by day, deeper: jewel tones under the dusk sky
+    // The same glass as by day, deeper under the dusk sky
     buildings = listOf(
-        Color(0xFF7D6A93), Color(0xFFB45A72), Color(0xFFB8913F), Color(0xFF3E9A78), Color(0xFF4479C2), Color(0xFF7B62C4),
+        Color(0xFF4E7FB0), Color(0xFF2FA3B5), Color(0xFF3F86D6), Color(0xFF35A88C), Color(0xFF7A6BD8), Color(0xFFB89A4A),
     ),
     rail = Color(0xFF5A5C88),
+    lane = Color(0xFFC4C8F0),
     roadMinor = Color(0xFF5D6295),
     roadMinorCasing = Color(0xFF3B3D68),
     roadMajor = Color(0xFF6C72A8),
@@ -97,15 +101,16 @@ private val DuskMap = MapColors(
     labelMinor = Color(0xFFB7BADF),
     labelMotorway = Color(0xFFFFFFFF),
     halo = Color(0xFF2C2E55),
-    route = Color(0xFF3BE4F7),
-    routeCasing = Color(0xFF0B8AA3),
-    routeGlow = Color(0xFF3BE4F7),
+    route = Color(0xFF4D9BFF),
+    routeCasing = Color(0xFF1A56C4),
+    routeGlow = Color(0xFF6FB1FF),
+    routeShine = Color(0xFFBFE2FF),
     routeDone = Color(0xFF5A5D8C),
     shield = Color(0xFF2E3A73),
     shieldEdge = Color(0xFF8FA3E6),
     puck = Color(0xFFB7BADF),
     turnArrow = Color(0xFFFFFFFF),
-    turnArrowEdge = Color(0xFF0B8AA3),
+    turnArrowEdge = Color(0xFF1A56C4),
     car = Gold,
 )
 
@@ -157,41 +162,47 @@ val DayColors = CarColors(
     // Clean and light, like the white glass over it: white roads on a pale grey, soft water and parks, the motorways
     // a pale warm tone (a blue one would be taken for the route)
     // Light by day, in full color as Google Maps: warm land, green parks, clear blue water, cream buildings, white
-    // streets and highways; the route the same glowing cyan, deeper so it holds on the white streets
+    // streets and highways; the route the same glowing blue (the driver asked for a map app's blue line), deeper so it holds on the white streets
     map = MapColors(
         land = Color(0xFFF5F3EE),
         landuse = Color(0xFFEEEDE6),
-        park = Color(0xFFC2E5B4),
-        tree = Color(0xFF8CCB7E),
-        water = Color(0xFF9CCDF5),
+        // A game's lawn (the driver asked): a fresh clear green, the trees a deeper one so each stands out on it
+        park = Color(0xFFA4E18B),
+        tree = Color(0xFF3F9F52),
+        // A game's water (the driver asked): turquoise, lighter where it is shallow, a white line of foam at the bank
+        water = Color(0xFF4DBDEB),
+        waterShallow = Color(0xFFA6ECF7),
+        waterFoam = Color(0xFFFFFFFF),
         building = Color(0xFFE9E4DC),
-        // A cream base, then coral, butter, mint, sky, lilac: bright toy blocks, the white streets still leading
+        // Glass towers (the driver asked): ice blue, aqua, sky, mint, lilac and a warm gold one, see-through
         buildings = listOf(
-            Color(0xFFF7E6D0), Color(0xFFFF9C8A), Color(0xFFFFD877), Color(0xFF8FDDB1), Color(0xFF8CCBF7), Color(0xFFC4AEF5),
+            Color(0xFFA9DDF2), Color(0xFF86E0E6), Color(0xFF86C3FA), Color(0xFF97E6CB), Color(0xFFB7B1F7), Color(0xFFF1D386),
         ),
         rail = Color(0xFFC9CDD2),
-        roadMinor = Color(0xFFFFFFFF),
-        roadMinorCasing = Color(0xFFDCDAD4),
-        roadMajor = Color(0xFFFFFFFF),
-        roadMajorCasing = Color(0xFFCFCBC2),
+        lane = Color(0xFFFFFFFF),
+        roadMinor = Color(0xFFC6CCD4),
+        roadMinorCasing = Color(0xFFFFFFFF),
+        roadMajor = Color(0xFFB0B7C1),
+        roadMajorCasing = Color(0xFFFFFFFF),
         // White like the streets, under a darker edge: yellow read as a marked or wrong road (the driver said so)
-        motorway = Color(0xFFFFFFFF),
-        motorwayCasing = Color(0xFFB4AEA2),
+        motorway = Color(0xFFA2AAB5),
+        motorwayCasing = Color(0xFFFFFFFF),
         boundary = Color(0xFF9AA3AF),
         labelRoad = Color(0xFF3E4957),
         labelPlace = Color(0xFF0F1318),
         labelMinor = Color(0xFF6B7584),
         labelMotorway = Color(0xFF14161B),
         halo = Color(0xFFFFFFFF),
-        route = Color(0xFF00B8D9),
-        routeCasing = Color(0xFF007A99),
-        routeGlow = Color(0xFF00B8D9),
-        routeDone = Color(0xFFADB6C2),
+        route = Color(0xFF2B7BFF),
+        routeCasing = Color(0xFF1557D6),
+        routeGlow = Color(0xFF5CB8FF),
+        routeShine = Color(0xFF9AD4FF),
+        routeDone = Color(0xFF7F8A99),
         shield = Color(0xFFFFFFFF),
         shieldEdge = Color(0xFF9AA6B4),
         puck = Color(0xFF4A5462),
-        turnArrow = Color(0xFF0B4F8A),
-        turnArrowEdge = Color(0xFFFFFFFF),
+        turnArrow = Color(0xFFFFFFFF),
+        turnArrowEdge = Color(0xFF0B3FA8),
         // A deeper baby blue, so it holds on the white streets with its white edge
         car = Color(0xFF4FA8E6),
     ),
@@ -266,17 +277,24 @@ data class MapColors(
     val land: Color,
     val landuse: Color,
     val park: Color,
-    /** The trees standing up over woods and parks (3D, with the buildings): a deeper green than the ground under them. */
+    /**
+     * The trees scattered over parks and woods (a picture drawn by code, laid as a pattern) and the parks' edge: a
+     * deeper green than the ground under them. A picture cannot fade: it flips mid-fade, with the text.
+     */
     val tree: Color,
     val water: Color,
+    /** The band of shallow water along every bank, and the thin line of foam where the water meets the land. */
+    val waterShallow: Color,
+    val waterFoam: Color,
     val building: Color,
     /**
-     * The buildings standing up (3D, from zoom 15) in toy colours like a city-building game (the driver asked):
-     * the first a calm base for the buildings with no height given (the tiles merge those into one mass), the others
-     * picked by each building ("@buildingA" to "@buildingF" in the style). Their shade comes from the light.
+     * The buildings standing up (3D, from zoom 15) as glass (the driver asked), see-through: one of these picked by
+     * each building, low or tall ("@buildingA" to "@buildingF" in the style). Their shade comes from the light.
      */
     val buildings: List<Color>,
     val rail: Color,
+    /** The lane lines painted on the bigger roads. */
+    val lane: Color,
     val roadMinor: Color,
     val roadMinorCasing: Color,
     val roadMajor: Color,
@@ -296,6 +314,8 @@ data class MapColors(
     val route: Color,
     val routeCasing: Color,
     val routeGlow: Color,
+    /** The light along the route's middle, soft at its edges: the line reads as a lit tube, as map apps draw it. */
+    val routeShine: Color,
     val routeDone: Color,
     /** The road-number shield (drawn by code): its fill and edge; the number in [labelMotorway]. */
     val shield: Color,
@@ -303,8 +323,8 @@ data class MapColors(
     /** The car on the map, its last known place and the other routes offered (greys). */
     val puck: Color,
     /**
-     * The next turn's arrow drawn on the road, and its edge: white edged teal by night; by day a deep blue edged
-     * white, as white read poorly on the light map's white streets (the driver asked).
+     * The next turn's arrow drawn on the road, and its edge: white under a bold deep blue edge, as map apps draw it
+     * on their blue route (the driver asked); the edge is what holds it on the light map's white streets.
      */
     val turnArrow: Color,
     val turnArrowEdge: Color,
@@ -313,8 +333,8 @@ data class MapColors(
 ) {
     /** The colors by their placeholder names. */
     fun byName(): Map<String, Color> = mapOf(
-        "land" to land, "landuse" to landuse, "park" to park, "tree" to tree, "water" to water, "building" to building,
-        "rail" to rail, "roadMinor" to roadMinor, "roadMinorCasing" to roadMinorCasing, "roadMajor" to roadMajor,
+        "land" to land, "landuse" to landuse, "park" to park, "tree" to tree, "water" to water, "waterShallow" to waterShallow, "waterFoam" to waterFoam, "building" to building,
+        "rail" to rail, "lane" to lane, "roadMinor" to roadMinor, "roadMinorCasing" to roadMinorCasing, "roadMajor" to roadMajor,
         "roadMajorCasing" to roadMajorCasing, "motorway" to motorway, "motorwayCasing" to motorwayCasing,
         "boundary" to boundary, "labelRoad" to labelRoad, "labelPlace" to labelPlace, "labelMinor" to labelMinor,
         "labelMotorway" to labelMotorway, "halo" to halo,
@@ -325,11 +345,14 @@ data class MapColors(
             land = lerp(a.land, b.land, t),
             landuse = lerp(a.landuse, b.landuse, t),
             park = lerp(a.park, b.park, t),
-            tree = lerp(a.tree, b.tree, t),
+            tree = if (t < 0.5f) a.tree else b.tree,
             water = lerp(a.water, b.water, t),
+            waterShallow = lerp(a.waterShallow, b.waterShallow, t),
+            waterFoam = lerp(a.waterFoam, b.waterFoam, t),
             building = lerp(a.building, b.building, t),
             buildings = a.buildings.zip(b.buildings) { x, y -> lerp(x, y, t) },
             rail = lerp(a.rail, b.rail, t),
+            lane = lerp(a.lane, b.lane, t),
             roadMinor = lerp(a.roadMinor, b.roadMinor, t),
             roadMinorCasing = lerp(a.roadMinorCasing, b.roadMinorCasing, t),
             roadMajor = lerp(a.roadMajor, b.roadMajor, t),
@@ -345,6 +368,7 @@ data class MapColors(
             route = lerp(a.route, b.route, t),
             routeCasing = lerp(a.routeCasing, b.routeCasing, t),
             routeGlow = lerp(a.routeGlow, b.routeGlow, t),
+            routeShine = lerp(a.routeShine, b.routeShine, t),
             routeDone = lerp(a.routeDone, b.routeDone, t),
             shield = lerp(a.shield, b.shield, t),
             shieldEdge = lerp(a.shieldEdge, b.shieldEdge, t),

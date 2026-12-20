@@ -383,9 +383,14 @@ object NowPlaying {
      * leaves our controller holding that empty item, so the screen would lose the title and the cover.
      */
     fun playFromSearch(query: String): Boolean {
+        if (searchByLookup) {
+            YouTubeLookup.play(appContext, query, scope)
+            return true
+        }
         val c = controller ?: return false
         val platform = sessionManager?.let { activeSessions(it) }?.firstOrNull { it.packageName == _track.value?.packageName }
         if (platform != null && (platform.playbackState?.actions ?: 0L) and PlaybackState.ACTION_PLAY_FROM_SEARCH != 0L) {
+            EventLog.log("Now playing: play from search asked of ${platform.packageName}'s session")
             platform.transportControls.playFromSearch(query, Bundle())
             return true
         }
@@ -398,6 +403,14 @@ object NowPlaying {
         c.play()
         return true
     }
+
+    /**
+     * YouTube Music is the player (or no player is followed and it is installed): it ignores a search asked of its
+     * session, so [playFromSearch] looks the song up and opens its link ([YouTubeLookup]), which takes seconds.
+     */
+    val searchByLookup: Boolean
+        get() = ::appContext.isInitialized && (_track.value?.packageName == YouTubeLookup.MUSIC_APP ||
+            (controller == null && YouTubeLookup.installed(appContext)))
 
     /** Whether the current player takes [playFromSearch] itself (the music home offers its recent songs only then). */
     fun canPlayFromSearch(): Boolean {

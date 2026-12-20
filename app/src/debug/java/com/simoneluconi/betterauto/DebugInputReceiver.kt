@@ -266,6 +266,8 @@ class DebugInputReceiver : BroadcastReceiver() {
             EventLog.log("Debug: voice clips $list ${if (played) "playing" else "not recorded, the phone's voice would speak"}")
         }
         intent.getStringExtra("voiceReply")?.let { Speech.say(context, it) }
+        // --es play "…": the followed player asked to find and play it, as the voice command does
+        intent.getStringExtra("play")?.let { EventLog.log("Debug: play from search ${if (com.simoneluconi.betterauto.media.NowPlaying.playFromSearch(it)) "sent" else "no player"}") }
         if (intent.hasExtra("videoConfig")) {
             VideoChannel.forcedConfig = intent.getIntExtra("videoConfig", -1).takeIf { it >= 0 }
             EventLog.log("Debug: video configuration from the next session: ${VideoChannel.forcedConfig ?: "the car's choice"}")

@@ -124,7 +124,7 @@ object Guide {
         card("mic", V, R.string.guide_mic_title, R.string.guide_mic_what, place(R.string.guide_where_mic) + setting("mic_button"), 1),
         card(
             "wake", V, R.string.guide_wake_title, R.string.guide_wake_what, setting("wake_phrase", "wake_sensitivity"), 2,
-            Phrase("hi batata", Heard.WAKE), Phrase("hey batata", Heard.WAKE),
+            Phrase("batata", Heard.WAKE), Phrase("hi batata", Heard.WAKE), Phrase("hey batata", Heard.WAKE),
         ),
         card(
             "follow_up", V, R.string.guide_follow_up_title, R.string.guide_follow_up_what, emptyList(), 2,

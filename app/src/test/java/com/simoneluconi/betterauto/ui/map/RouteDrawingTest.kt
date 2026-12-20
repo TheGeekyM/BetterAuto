@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What the map draws along the route: its GeoJSON, the traffic, the flow's dashes, the camera's look ahead, the cameras. */
+/** What the map draws along the route: its GeoJSON, the traffic, the flow's arrowheads, the camera's look ahead, the cameras. */
 class RouteDrawingTest {
     private val north = NavRoute(doubleArrayOf(30.0, 31.0, 30.01, 31.0, 30.02, 31.0), emptyList(), 2224.0, 200.0)
 
@@ -60,13 +60,21 @@ class RouteDrawingTest {
     }
 
     @Test
-    fun flowDashesAreOnePeriodApart() {
-        // Every step the same period (a dash of 3 every 7 widths), so the flow moves without a jerk at the loop
-        for (pattern in FlowDashes) {
-            assertEquals(7f, pattern.sum(), 1e-4f)
-            assertTrue(pattern.all { it >= 0f })
+    fun flowChevronsPointAlongTheRoute() {
+        // Going north: tips every 100 m from 50 m on, each arm 5 m behind its tip and 5 m to one side
+        val arrows = JSONObject(flowChevrons(north, 0.0, 300.0, 100.0, 50.0, 5.0)).getJSONObject("geometry").getJSONArray("coordinates")
+        assertEquals(3, arrows.length())
+        val arrow = arrows.getJSONArray(0)
+        val tip = arrow.getJSONArray(1)
+        assertEquals(31.0, tip.getDouble(0), 1e-9)
+        assertEquals(30.0 + 50.0 / 111_320.0, tip.getDouble(1), 1e-5)
+        for (k in listOf(0, 2)) {
+            val end = arrow.getJSONArray(k)
+            assertEquals(-5.0, (end.getDouble(1) - tip.getDouble(1)) * 111_320.0, 0.05)
+            assertEquals(5.0, Math.abs(end.getDouble(0) - tip.getDouble(0)) * 111_320.0 * Math.cos(Math.toRadians(30.0)), 0.05)
         }
-        assertEquals(14, FlowDashes.size)
+        // Nothing past the route's end, nothing on an empty stretch
+        assertEquals(0, JSONObject(flowChevrons(north, 5_000.0, 6_000.0, 100.0, 0.0, 5.0)).getJSONObject("geometry").getJSONArray("coordinates").length())
     }
 
     @Test

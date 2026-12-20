@@ -6,6 +6,7 @@ import com.simoneluconi.betterauto.guide.GuideAction
 import com.simoneluconi.betterauto.map.hazards.HazardKind
 import com.simoneluconi.betterauto.map.nav.SavedPlace
 import com.simoneluconi.betterauto.settings.Section
+import com.simoneluconi.betterauto.voice.CommandParser
 import com.simoneluconi.betterauto.voice.NewsTopic
 import com.simoneluconi.betterauto.voice.VoiceCommand
 
@@ -127,7 +128,8 @@ object CloudTools {
      */
     fun result(name: String, input: Map<String, Any?>, call: (String, String?) -> VoiceCommand?): CloudResult {
         val command: VoiceCommand? = when (name) {
-            "play_music" -> text(input["query"])?.let { VoiceCommand.Play(it) }
+            // "شغل الأغاني" comes as the query "أغاني": that is the player going on, not a search (it found nothing)
+            "play_music" -> text(input["query"])?.let { if (CommandParser.justMusic(it)) VoiceCommand.Resume else VoiceCommand.Play(it) }
             "media" -> when (input["action"]) {
                 "pause" -> VoiceCommand.Pause
                 "resume" -> VoiceCommand.Resume

@@ -104,7 +104,6 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 import org.maplibre.android.maps.ImageContent
 import org.maplibre.android.maps.ImageStretches
-import org.maplibre.android.style.layers.TransitionOptions
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -685,7 +684,7 @@ fun CarMap(
     }
 
     // The flow along the route: only while it is on screen, a route is followed and the car moves (standing, the map
-    // would draw again a dozen times a second for nothing), one dash pattern after the other
+    // would draw again a dozen times a second for nothing): arrowheads moving on along the next stretch of it
     LaunchedEffect(style) {
         val loaded = style ?: return@LaunchedEffect
         addRouteLayers(loaded)
@@ -696,32 +695,60 @@ fun CarMap(
             combine(routed, moving) { r, m -> r && m }.distinctUntilChanged().collectLatest { on ->
                 val flow = loaded.getLayer(ROUTE_FLOW) ?: return@collectLatest
                 flow.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
-                var i = 0
+                val source = loaded.getSourceAs<GeoJsonSource>(FLOW_SOURCE) ?: return@collectLatest
+                val start = SystemClock.uptimeMillis()
                 while (on) {
-                    flow.setProperties(PropertyFactory.lineDasharray(FlowDashes[i]))
-                    i = (i + 1) % FlowDashes.size
+                    val nav = Navigation.state.value
+                    val zoom = state.map?.cameraPosition?.zoom
+                    val route = nav?.route
+                    // Far out the route is a few pixels wide: no room for arrowheads
+                    if (nav == null || route == null || zoom == null || zoom < FLOW_MIN_ZOOM) {
+                        source.setGeoJson(EMPTY_FEATURES)
+                    } else {
+                        val end = route.cumulative.last()
+                        val along = (end - nav.remainingM).coerceIn(0.0, end)
+                        // Sized to the line as drawn at this zoom: its width in metres here
+                        val widthM = routeWidthPx(zoom) * 78_271.5 * cos(Math.toRadians(route.lat(0))) / 2.0.pow(zoom)
+                        val spacing = widthM * FLOW_SPACING
+                        val phase = (SystemClock.uptimeMillis() - start) / FLOW_PERIOD_MS * spacing % spacing
+                        source.setGeoJson(flowChevrons(route, along + widthM, along + spacing * FLOW_COUNT, spacing, phase, widthM * FLOW_HALF))
+                    }
                     delay(FLOW_FRAME_MS)
                 }
             }
         }
     }
 
-    // Water that moves: scattered light wavelets over the sea, lakes and rivers' areas, swaying in a slow circle
-    // (a moved pattern is redrawn each frame; a new pattern image is not, MapLibre keeps it per tile)
+    // The trees over parks and woods: their pictures drawn again as the theme flips
+    LaunchedEffect(style, palette.map.tree) {
+        val loaded = style ?: return@LaunchedEffect
+        loaded.addImage("betterauto-trees", treeTile(context, palette.map.tree, trees = 22))
+        loaded.addImage("betterauto-trees-dense", treeTile(context, palette.map.tree, trees = 60))
+    }
+
+    // Water that moves, as in a game: two sheets of light swells and sparkles over the sea, lakes and rivers' areas,
+    // each turning its own slow circle the other way round, so the surface shimmers (a moved pattern is redrawn each
+    // frame; a new pattern image is not, MapLibre keeps it per tile). Under the foam at the bank, over the shallows
     LaunchedEffect(style, night) {
         val loaded = style ?: return@LaunchedEffect
-        loaded.addImage(WAVES_IMAGE, waveTile(context, night))
-        val layer = loaded.getLayerAs<FillLayer>(WAVES_LAYER) ?: FillLayer(WAVES_LAYER, "openmaptiles").also { l ->
-            l.sourceLayer = "water"
-            l.setFilter(Expression.neq(Expression.get("brunnel"), Expression.literal("tunnel")))
-            l.setProperties(PropertyFactory.fillPattern(WAVES_IMAGE))
-            if (loaded.getLayer("water") != null) loaded.addLayerAbove(l, "water") else loaded.addLayer(l)
+        val sheets = WaveSheets.map { sheet ->
+            loaded.addImage(sheet.name, waveTile(context, night, sheet))
+            loaded.getLayerAs<FillLayer>(sheet.name) ?: FillLayer(sheet.name, "openmaptiles").also { l ->
+                l.sourceLayer = "water"
+                l.setFilter(Expression.neq(Expression.get("brunnel"), Expression.literal("tunnel")))
+                l.setProperties(PropertyFactory.fillPattern(sheet.name))
+                val under = listOf("water_shallow", "water").firstOrNull { loaded.getLayer(it) != null }
+                if (under != null) loaded.addLayerAbove(l, under) else loaded.addLayer(l)
+            }
         }
         val start = SystemClock.uptimeMillis()
         while (true) {
-            val t = (SystemClock.uptimeMillis() - start) / WAVE_PERIOD_MS * 2 * Math.PI
-            // A circle, a little wider than tall: a swell, not a shake. Small, so the wavelets cross the shore by a hair
-            layer.setProperties(PropertyFactory.fillTranslate(arrayOf((WAVE_SWAY * cos(t)).toFloat(), (WAVE_SWAY * 0.6 * sin(t)).toFloat())))
+            val elapsed = SystemClock.uptimeMillis() - start
+            WaveSheets.forEachIndexed { i, sheet ->
+                val t = elapsed / sheet.periodMs * 2 * Math.PI
+                // A circle, a little wider than tall: a swell, not a shake. Small, so the swells cross the bank by a hair
+                sheets[i].setProperties(PropertyFactory.fillTranslate(arrayOf((sheet.sway * cos(t)).toFloat(), (sheet.sway * 0.6 * sin(t)).toFloat())))
+            }
             delay(WAVE_FRAME_MS)
         }
     }
@@ -982,47 +1009,56 @@ private fun addRouteLayers(style: Style) {
     style.addSource(GeoJsonSource(ROUTE_SOURCE))
     style.addSource(GeoJsonSource(AHEAD_SOURCE))
     style.addSource(GeoJsonSource(TRAFFIC_SOURCE))
+    style.addSource(GeoJsonSource(FLOW_SOURCE))
     // One lane wide at every zoom, as Android Auto's immersive view: [share] of ROUTE_LANE_WIDTH
     val width = { share: Float ->
         Expression.interpolate(
             Expression.exponential(1.5f), Expression.zoom(),
-            *ROUTE_LANE_WIDTH.map { (zoom, px) -> Expression.stop(zoom, px * share) }.toTypedArray(),
+            *ROUTE_LANE_WIDTH.map { (zoom, px) -> Expression.stop(zoom, px * share * ROUTE_WIDE) }.toTypedArray(),
         )
     }
     fun line(id: String, source: String, share: Float) = LineLayer(id, source).withProperties(
         PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineWidth(width(share)),
     )
     val done = line(ROUTE_DONE, ROUTE_SOURCE, 1f)
-    // The glow: wide and blurred, so the cyan line seems to shine on the road
+    // The glow: wide and blurred, so the blue line seems to shine on the road
     val glow = line(ROUTE_GLOW, AHEAD_SOURCE, 3.4f).withProperties(
         PropertyFactory.lineBlur(width(1.8f)), PropertyFactory.lineOpacity(GLOW_OPACITY),
     )
     // A thin darker edge, the bright core inside it
     val casing = line(ROUTE_CASING, AHEAD_SOURCE, 1.25f)
     val core = line(ROUTE_LINE, AHEAD_SOURCE, 1f)
+    // Lighter along the middle, fading into the blue: a lit tube, not a flat band
+    val shine = line(ROUTE_SHINE, AHEAD_SOURCE, 0.55f).withProperties(PropertyFactory.lineBlur(width(0.3f)))
     // The traffic on the route, as Google Maps shows it: amber where slow, red where jammed, green where the data says
-    // it flows freely (without data the route keeps its blue)
-    val traffic = line(TRAFFIC_LINE, TRAFFIC_SOURCE, 0.72f).withProperties(
-        PropertyFactory.lineColor(
-            Expression.match(
-                Expression.get("level"),
-                Expression.color(WarningAmber.toArgb()),
-                Expression.stop(TrafficLevel.JAM.key, Expression.color(StopRed.toArgb())),
-                Expression.stop(TrafficLevel.FREE.key, Expression.color(CallGreen.toArgb())),
-            ),
+    // it flows freely (without data the route keeps its blue). The whole line takes the colour there, its edge a
+    // darker shade of it, its glow and its middle lighter ones: a blue edge around orange read as two lines (the
+    // driver said so)
+    fun trafficColor(shade: (Color) -> Color) = PropertyFactory.lineColor(
+        Expression.match(
+            Expression.get("level"),
+            Expression.color(shade(WarningAmber).toArgb()),
+            Expression.stop(TrafficLevel.JAM.key, Expression.color(shade(StopRed).toArgb())),
+            Expression.stop(TrafficLevel.FREE.key, Expression.color(shade(CallGreen).toArgb())),
         ),
     )
-    // Light dashes along the middle that move forward: butt ends, a round one would draw the empty dashes as dots
-    val flow = LineLayer(ROUTE_FLOW, AHEAD_SOURCE).withProperties(
-        PropertyFactory.lineCap(Property.LINE_CAP_BUTT), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-        PropertyFactory.lineWidth(width(0.3f)), PropertyFactory.lineColor(SignWhite.toArgb()),
-        PropertyFactory.lineOpacity(FLOW_OPACITY), PropertyFactory.lineDasharray(FlowDashes[0]),
-        PropertyFactory.visibility(Property.NONE),
+    val trafficGlow = line(TRAFFIC_GLOW, TRAFFIC_SOURCE, 3.4f).withProperties(
+        PropertyFactory.lineBlur(width(1.8f)), PropertyFactory.lineOpacity(GLOW_OPACITY),
+        trafficColor { androidx.compose.ui.graphics.lerp(it, Color.White, 0.3f) },
     )
-    // Each step of the flow at once: by default MapLibre fades one dash pattern into the next
-    flow.lineDasharrayTransition = TransitionOptions(0, 0, false)
+    val trafficCasing = line(TRAFFIC_CASING, TRAFFIC_SOURCE, 1.25f).withProperties(trafficColor { androidx.compose.ui.graphics.lerp(it, Color.Black, 0.28f) })
+    val traffic = line(TRAFFIC_LINE, TRAFFIC_SOURCE, 1f).withProperties(trafficColor { it })
+    val trafficShine = line(TRAFFIC_SHINE, TRAFFIC_SOURCE, 0.55f).withProperties(
+        PropertyFactory.lineBlur(width(0.3f)), trafficColor { androidx.compose.ui.graphics.lerp(it, Color.White, 0.4f) },
+    )
+    // Light arrowheads along the middle that move forward (their shapes come from flowChevrons)
+    val flow = LineLayer(ROUTE_FLOW, FLOW_SOURCE).withProperties(
+        PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        PropertyFactory.lineWidth(width(0.21f)), PropertyFactory.lineColor(SignWhite.toArgb()),
+        PropertyFactory.lineOpacity(FLOW_OPACITY), PropertyFactory.visibility(Property.NONE),
+    )
     val above = listOf(MapStyle.BUILDINGS_3D, FIRST_LABEL).firstOrNull { style.getLayer(it) != null }
-    for (layer in listOf(done, glow, casing, core, traffic, flow)) {
+    for (layer in listOf(done, glow, trafficGlow, casing, core, shine, trafficCasing, traffic, trafficShine, flow)) {
         if (above != null) style.addLayerBelow(layer, above) else style.addLayer(layer)
     }
 }
@@ -1086,6 +1122,7 @@ private fun colorRoute(style: Style, colors: MapColors) {
     style.getLayer(ROUTE_LINE)?.setProperties(PropertyFactory.lineColor(colors.route.toArgb()))
     style.getLayer(ROUTE_CASING)?.setProperties(PropertyFactory.lineColor(colors.routeCasing.toArgb()))
     style.getLayer(ROUTE_GLOW)?.setProperties(PropertyFactory.lineColor(colors.routeGlow.toArgb()))
+    style.getLayer(ROUTE_SHINE)?.setProperties(PropertyFactory.lineColor(colors.routeShine.toArgb()))
     style.getLayer(ROUTE_DONE)?.setProperties(PropertyFactory.lineColor(colors.routeDone.toArgb()))
 }
 
@@ -1228,7 +1265,28 @@ private const val GLOW_OPACITY = 0.6f
 private val ROUTE_ROAD_WIDTH = listOf(10 to 3.5f, 12 to 4.5f, 15 to 10f, 18 to 40f, 20 to 105f)
 /** The route's line: one lane of a main road (a third of [ROUTE_ROAD_WIDTH] close up), never thinner than a few px far out. */
 private val ROUTE_LANE_WIDTH = listOf(10 to 3.5f, 12 to 4f, 15 to 5f, 18 to 13f, 20 to 34f)
-private const val FLOW_OPACITY = 0.55f
+private const val FLOW_OPACITY = 0.9f
+private const val FLOW_SOURCE = "betterauto-route-flow"
+/** The arrowheads: none below this zoom, one every this many line widths, each this share of the width to a side. */
+private const val FLOW_MIN_ZOOM = 14.5
+private const val FLOW_SPACING = 2.2
+private const val FLOW_HALF = 0.33
+/** How many arrowheads ahead of the car, and how long one takes to reach the next one's place (ms). */
+private const val FLOW_COUNT = 45
+private const val FLOW_PERIOD_MS = 900.0
+
+/** The route line's width in pixels at [zoom]: what the style's exponential interpolation of [ROUTE_LANE_WIDTH] gives. */
+private fun routeWidthPx(zoom: Double): Double {
+    val stops = ROUTE_LANE_WIDTH
+    val i = (stops.indexOfFirst { it.first > zoom } - 1).let { if (it == -2) stops.size - 2 else it.coerceAtLeast(0) }
+    val (z0, v0) = stops[i]
+    val (z1, v1) = stops[i + 1]
+    val t = ((1.5.pow(zoom - z0) - 1) / (1.5.pow(z1 - z0) - 1)).coerceIn(0.0, 1.0)
+    return (v0 + (v1 - v0) * t) * ROUTE_WIDE
+}
+/** The route drawn this much wider than one lane: a bold line, as in a map app (the driver asked). */
+private const val ROUTE_WIDE = 1.3f
+private const val ROUTE_SHINE = "betterauto-route-shine"
 /** Slower than this (m/s, about 4 km/h) the car stands: no flow. */
 private const val FLOW_MIN_SPEED_MS = 1.2f
 /** The part ahead is cut again once the drawn car is this much farther along (metres): well under the arrow's size. */
@@ -1255,24 +1313,23 @@ private const val DEST_SOURCE = "betterauto-destination"
 private const val DEST_LAYER = "betterauto-destination"
 private const val DEST_RING = "betterauto-destination-ring"
 private const val DEST_IMAGE = "betterauto-destination-image"
-private const val WAVES_LAYER = "betterauto-waves"
 private const val RAIN_INDEX = "https://api.rainviewer.com/public/weather-maps.json"
 private const val RAIN_PREFIX = "betterauto-rain-"
 private const val RAIN_FRAMES = 6
 private const val RAIN_FRAME_MS = 500L
 private const val RAIN_REFRESH_MS = 10 * 60_000L
 private const val RAIN_OPACITY = 0.6f
-private const val WAVES_IMAGE = "betterauto-waves"
 
 private const val WAVE_FRAME_MS = 66L
-private const val WAVE_PERIOD_MS = 4_000.0
-private const val WAVE_SWAY = 3.0
 private const val CAMERA_LAYER = "betterauto-cameras"
 private const val CAMERA_IMAGE = "betterauto-camera-image"
 /** The road-number shield, named in res/raw/map_style.json. */
 private const val SHIELD = "betterauto-shield"
 private const val TRAFFIC_SOURCE = "betterauto-traffic"
 private const val TRAFFIC_LINE = "betterauto-traffic-line"
+private const val TRAFFIC_GLOW = "betterauto-traffic-glow"
+private const val TRAFFIC_CASING = "betterauto-traffic-casing"
+private const val TRAFFIC_SHINE = "betterauto-traffic-shine"
 private const val ALT_SOURCE = "betterauto-alternatives"
 private const val ALT_LINE = "betterauto-alternatives-line"
 private const val ALT_LABEL_SOURCE = "betterauto-alternatives-labels"
@@ -1287,7 +1344,7 @@ private const val MANEUVER_HEAD = "betterauto-maneuver-head-image"
 private const val MANEUVER_CLEAR_LAYER = "betterauto-maneuver-clear"
 private const val MANEUVER_CASING = "betterauto-maneuver-casing"
 /** The arrow's edge: this much wider than its line. */
-private const val ARROW_EDGE_SHARE = 1.3f
+private const val ARROW_EDGE_SHARE = 1.5f
 private const val CLEAR_SPACING_PX = 12f
 
 /** The start of the ids of the layers MapLibre's location component adds (LocationComponentConstants). */
@@ -1301,8 +1358,8 @@ private const val ARROW_AFTER_M = 20.0
 /** The maneuver after the next one this close after it: an arrow for it too. */
 private const val FOLLOWING_M = 200.0
 private const val ARROW_HEAD_DP = 40f
-/** The turn arrow's shaft as a share of the road's width ([ROUTE_ROAD_WIDTH]): the whole road, as the driver asked. */
-private const val ARROW_SHARE = 1f
+/** The turn arrow's shaft as a share of the road's width ([ROUTE_ROAD_WIDTH]): half of it (the whole road was too big, the driver said). */
+private const val ARROW_SHARE = 0.5f
 /** Pixels of shaft per unit of the head's icon size: the head about twice as wide as the shaft. */
 private const val ARROW_HEAD_PER_SHAFT = 20f
 
@@ -1609,32 +1666,8 @@ private fun addShield(context: Context, style: Style, fill: Color, edge: Color) 
 private fun cameraBitmap(context: Context): Bitmap {
     val metrics = context.resources.displayMetrics
     val size = (metrics.density * CAMERA_ICON_DP).roundToInt().coerceAtLeast(12)
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply { density = metrics.densityDpi }
-    val s = size.toFloat()
-    val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    val sign = RectF(s * 0.08f, s * 0.08f, s * 0.92f, s * 0.92f)
-    paint.color = SignWhite.toArgb()
-    canvas.drawRoundRect(sign, s * 0.2f, s * 0.2f, paint)
-    paint.style = Paint.Style.STROKE
-    paint.strokeWidth = s * 0.08f
-    paint.color = WarningAmber.toArgb()
-    canvas.drawRoundRect(sign, s * 0.2f, s * 0.2f, paint)
-    // The camera: a body with its lens, on a short post
-    paint.style = Paint.Style.FILL
-    paint.color = SignInk.toArgb()
-    canvas.drawRoundRect(RectF(s * 0.24f, s * 0.32f, s * 0.70f, s * 0.58f), s * 0.05f, s * 0.05f, paint)
-    canvas.drawPath(Path().apply {
-        moveTo(s * 0.70f, s * 0.38f)
-        lineTo(s * 0.80f, s * 0.32f)
-        lineTo(s * 0.80f, s * 0.58f)
-        lineTo(s * 0.70f, s * 0.52f)
-        close()
-    }, paint)
-    canvas.drawRect(RectF(s * 0.42f, s * 0.58f, s * 0.50f, s * 0.74f), paint)
-    paint.color = SignWhite.toArgb()
-    canvas.drawCircle(s * 0.40f, s * 0.45f, s * 0.07f, paint)
-    return bitmap
+    // A pin as the places', bigger and in the warning's colours: a modern marker, not a road sign (the driver asked)
+    return PoiIcons.camera(size, SignInk.toArgb(), WarningAmber.toArgb()).apply { density = metrics.densityDpi }
 }
 
 /**
@@ -1775,38 +1808,104 @@ private suspend fun showRain(style: Style) {
 }
 
 /**
- * The water's texture: short light wavelets ("~") of different sizes scattered over one tile, drawn again
- * across its edges so the tile repeats without a seam. The same scatter every time (a fixed seed).
+ * The trees' texture for parks and woods ("park_trees", "wood_trees" in the style): [trees] round crowns seen from
+ * above scattered over one clear tile, each over its shadow and lit from the top left, drawn again across the tile's
+ * edges so it repeats without a seam. The same scatter every time (a fixed seed).
+ */
+// ponytail: flat crowns, not standing trees (the tiles have no single trees, and patterns on 3D shapes blinked)
+private fun treeTile(context: Context, crown: Color, trees: Int): Bitmap {
+    val d = context.resources.displayMetrics.density
+    // A big tile, so the eye does not find the scatter again a few trees on
+    val size = (192 * d).roundToInt()
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val random = kotlin.random.Random(trees)
+    val light = androidx.compose.ui.graphics.lerp(crown, Color.White, 0.35f).toArgb()
+    val dark = androidx.compose.ui.graphics.lerp(crown, Color.Black, 0.25f).toArgb()
+    val around = listOf(-size, 0, size)
+    repeat(trees) {
+        val x = random.nextFloat() * size
+        val y = random.nextFloat() * size
+        val r = (5f + random.nextFloat() * 3.5f) * d
+        for (ox in around) for (oy in around) {
+            val cx = x + ox
+            val cy = y + oy
+            paint.color = android.graphics.Color.argb(46, 0, 0, 0)
+            canvas.drawCircle(cx + r * 0.35f, cy + r * 0.45f, r, paint)
+            paint.color = dark
+            canvas.drawCircle(cx, cy, r, paint)
+            paint.color = crown.toArgb()
+            canvas.drawCircle(cx - r * 0.08f, cy - r * 0.1f, r * 0.86f, paint)
+            paint.color = light
+            canvas.drawCircle(cx - r * 0.3f, cy - r * 0.32f, r * 0.42f, paint)
+        }
+    }
+    return bitmap
+}
+
+/**
+ * One sheet of the water's light: its picture's name (the layer's too), how many swells and sparkles a tile holds, how
+ * long and bright they are, and the circle it turns ([sway] pixels, negative the other way round, in [periodMs]).
+ */
+private class WaveSheet(val name: String, val seed: Int, val swells: Int, val sparkles: Int, val lengthDp: Float, val alpha: Int, val sway: Double, val periodMs: Double)
+
+private val WaveSheets = listOf(
+    WaveSheet("betterauto-waves", 7, swells = 26, sparkles = 10, lengthDp = 9f, alpha = 70, sway = 4.0, periodMs = 5_000.0),
+    WaveSheet("betterauto-waves-far", 23, swells = 12, sparkles = 5, lengthDp = 17f, alpha = 46, sway = -6.0, periodMs = 8_000.0),
+)
+
+/**
+ * The water's texture: light swells (a shallow arc each) and a few four-pointed sparkles scattered over one tile,
+ * drawn again across its edges so the tile repeats without a seam. The same scatter every time (a fixed seed).
+ * Dimmer by night.
  */
 // ponytail: about 15 redraws a second while the map is up; a setting to turn it off if it shows on the battery
-private fun waveTile(context: Context, night: Boolean): Bitmap {
+private fun waveTile(context: Context, night: Boolean, sheet: WaveSheet): Bitmap {
     val d = context.resources.displayMetrics.density
     val size = (160 * d).roundToInt()
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-    }
-    val random = kotlin.random.Random(7)
-    repeat(40) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    val random = kotlin.random.Random(sheet.seed)
+    val dim = if (night) 0.5f else 1f
+    val around = listOf(-size, 0, size)
+    repeat(sheet.swells) {
         val x = random.nextFloat() * size
         val y = random.nextFloat() * size
-        // A "~": one and a half sine waves, a few dp long, flat (water seen from above)
-        val half = (4 + random.nextFloat() * 6) * d
-        val amp = (0.8f + random.nextFloat() * 0.8f) * d
-        paint.strokeWidth = (0.8f + random.nextFloat() * 0.6f) * d
-        paint.color = android.graphics.Color.argb(((if (night) 20 else 34) + random.nextInt(24)), 255, 255, 255)
-        for (ox in listOf(-size, 0, size)) for (oy in listOf(-size, 0, size)) {
+        val half = sheet.lengthDp * (0.6f + random.nextFloat() * 0.8f) * d
+        val rise = half * 0.22f
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = (1.2f + random.nextFloat() * 1.1f) * d
+        paint.color = android.graphics.Color.argb(((sheet.alpha + random.nextInt(40)) * dim).toInt(), 255, 255, 255)
+        for (ox in around) for (oy in around) {
             val path = Path()
-            var i = 0
-            while (i <= 12) {
-                val f = i / 12f
-                val px = x + ox - half + 2 * half * f
-                val py = y + oy + amp * kotlin.math.sin(f * 3 * Math.PI).toFloat()
-                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-                i++
-            }
+            path.moveTo(x + ox - half, y + oy)
+            path.quadTo(x + ox, y + oy - 2 * rise, x + ox + half, y + oy)
+            canvas.drawPath(path, paint)
+        }
+    }
+    repeat(sheet.sparkles) {
+        val x = random.nextFloat() * size
+        val y = random.nextFloat() * size
+        val r = (1.6f + random.nextFloat() * 1.8f) * d
+        val waist = r * 0.28f
+        paint.style = Paint.Style.FILL
+        paint.color = android.graphics.Color.argb(((sheet.alpha + 70) * dim).toInt(), 255, 255, 255)
+        for (ox in around) for (oy in around) {
+            // A four-pointed star: light caught on a ripple
+            val cx = x + ox
+            val cy = y + oy
+            val path = Path()
+            path.moveTo(cx, cy - r)
+            path.lineTo(cx + waist, cy - waist)
+            path.lineTo(cx + r, cy)
+            path.lineTo(cx + waist, cy + waist)
+            path.lineTo(cx, cy + r)
+            path.lineTo(cx - waist, cy + waist)
+            path.lineTo(cx - r, cy)
+            path.lineTo(cx - waist, cy - waist)
+            path.close()
             canvas.drawPath(path, paint)
         }
     }
@@ -1883,7 +1982,7 @@ private const val RING_LAT_STEP = 1.0
 /** Each half of the estimate's pulse. */
 private const val PULSE_MS = 800L
 private const val SHIELD_RADIUS_DP = 7f
-private const val CAMERA_ICON_DP = 34f
+private const val CAMERA_ICON_DP = 38f
 private const val CAMERA_MIN_ZOOM = 11f
 private const val MAX_FPS = 30
 

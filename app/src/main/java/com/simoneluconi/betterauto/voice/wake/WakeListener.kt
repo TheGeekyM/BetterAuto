@@ -28,9 +28,10 @@ import java.io.File
 import kotlin.concurrent.thread
 
 /**
- * "hi batata", hands-free, while a car screen is up and the setting is on: the phone's microphone (recorded by us, as
+ * "hi batata" or just "batata", hands-free, while a car screen is up and the setting is on: the phone's microphone (recorded by us, as
  * the foreground service) through Vosk's small English model with [WakeMatcher.GRAMMAR], 100 ms of 16 kHz mono at a
- * time, every partial and final result through a [WakeDetector]. On a match the microphone is let go and the
+ * time, every partial and final result through a [WakeDetector]; the word without its greeting only as a whole
+ * utterance with quiet around it ([WakeSurround]). On a match the microphone is let go and the
  * assistant starts as the mic button starts it, greeting included.
  *
  * Light on the CPU: a grammar of a few look-alike phrases keeps Vosk's search tiny, and the microphone is closed
@@ -133,6 +134,7 @@ object WakeListener {
     private fun loop() {
         val gate = WakeGate()
         val detector = WakeDetector()
+        val surround = WakeSurround()
         var model: Model? = null
         var rec: AudioRecord? = null
         var recognizer: Recognizer? = null
@@ -183,8 +185,10 @@ object WakeListener {
                         continue
                     }
                     failing = false
-                    recognizer = Recognizer(model, RATE.toFloat(), WakeMatcher.GRAMMAR)
+                    // Word times in the final results: how long the lone word took, for WakeSurround
+                    recognizer = Recognizer(model, RATE.toFloat(), WakeMatcher.GRAMMAR).also { it.setWords(true) }
                     detector.reset()
+                    surround.reset()
                     wasMuted = false
                     EventLog.log("Wake: listening (threshold %.2f)".format(java.util.Locale.ROOT, threshold()))
                 }
@@ -201,6 +205,7 @@ object WakeListener {
                     if (!wasMuted) {
                         recognizer?.reset()
                         detector.reset()
+                        surround.reset()
                         mutedSince = now
                     }
                     wasMuted = true
@@ -214,17 +219,28 @@ object WakeListener {
                 longMuteLogged = false
                 wasMuted = false
                 val vosk = recognizer ?: continue
+                surround.add(chunk, n)
                 val final = vosk.acceptWaveForm(chunk, n)
-                val text = JSONObject(if (final) vosk.result else vosk.partialResult).optString(if (final) "text" else "partial")
+                val json = JSONObject(if (final) vosk.result else vosk.partialResult)
+                val text = json.optString(if (final) "text" else "partial")
                 val t = threshold()
-                if (detector.feed(text, final, t)) {
-                    EventLog.log("Wake: heard “$text” score %.2f".format(java.util.Locale.ROOT, WakeMatcher.score(text)))
+                // Only looked at for the lone word: the greeting path does not need quiet around it
+                val alone = final && WakeMatcher.bare(text) && surround.alone(spanMs(json))
+                if (detector.feed(text, final, t, alone)) {
+                    val score = WakeMatcher.score(text)
+                    EventLog.log(
+                        if (score >= t) "Wake: heard “$text” score %.2f".format(java.util.Locale.ROOT, score)
+                        else "Wake: heard “$text” on its own"
+                    )
                     // Closed before the assistant opens its own; not reopened before it is under way
                     yieldUntil = SystemClock.elapsedRealtime() + YIELD_MS
                     close()
                     main.post(::wake)
                     continue
                 }
+                if (final && WakeMatcher.bare(text)) EventLog.log("Wake: near miss “$text”, not on its own")
+                // Where the driver's own "batata" lands when it misses; quiet around it, so not every "better" in talk
+                if (final && WakeMatcher.bareNearMiss(text) && surround.alone(spanMs(json))) EventLog.log("Wake: near miss “$text” on its own")
                 if (final && text.isNotEmpty()) {
                     val score = WakeMatcher.score(text)
                     if (score > NEAR_MISS) EventLog.log("Wake: near miss “$text” score %.2f".format(java.util.Locale.ROOT, score))
@@ -239,6 +255,14 @@ object WakeListener {
             if (current()) worker = null
             if (model != null) EventLog.log("Wake: stopped listening, model freed")
         }
+    }
+
+    /** From the first word's start to the last one's end in a final result; a second (a slow take) with no times. */
+    private fun spanMs(result: JSONObject): Int {
+        val words = result.optJSONArray("result")?.takeIf { it.length() > 0 } ?: return NO_TIMES_SPAN_MS
+        val start = words.getJSONObject(0).optDouble("start", Double.NaN)
+        val end = words.getJSONObject(words.length() - 1).optDouble("end", Double.NaN)
+        return if (start.isNaN() || end.isNaN()) NO_TIMES_SPAN_MS else ((end - start) * 1000).toInt()
     }
 
     /** Main thread: as the mic button does, unless something else started meanwhile. */
@@ -318,4 +342,5 @@ object WakeListener {
     private const val LONG_MUTE_MS = 15_000L
     /** A final result this close is logged, to tune the sensitivity on real drives. */
     private const val NEAR_MISS = 0.4f
+    private const val NO_TIMES_SPAN_MS = 1_000
 }

@@ -4,12 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import androidx.core.graphics.PathParser
 import org.maplibre.android.maps.Style
 
 /**
- * The places on the map (the style's "poi" layer: cafés, restaurants, mosques, fuel…) as modern map pins: a round
- * badge in the kind's colour, a white ring and a soft shadow so it reads on the light map and the dark one, a clean
+ * The places on the map (the style's "poi" layer: cafés, restaurants, mosques, fuel…) as modern map pins: a teardrop
+ * in the kind's colour, a white edge and a soft shadow so it reads on the light map and the dark one, a clean
  * white symbol drawn on a 24-unit grid. Drawn once per style load. The style has no sprite; these are its icons.
  */
 internal object PoiIcons {
@@ -64,40 +66,68 @@ internal object PoiIcons {
     )
 
     fun add(context: Context, style: Style) {
-        val px = (32 * context.resources.displayMetrics.density).toInt()
-        for ((name, kind) in Kinds) style.addImage(name, badge(px, kind))
+        val px = (30 * context.resources.displayMetrics.density).toInt()
+        for ((name, kind) in Kinds) style.addImage(name, pin(px, kind))
     }
 
-    /** The pin: a shadow, the white ring, the coloured disc, the symbol in white in the middle 56% of it. */
-    private fun badge(px: Int, kind: Kind): Bitmap {
-        val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    /**
+     * The pin, as map apps draw a place: a teardrop in the kind's colour edged in white over a soft shadow, its tip on
+     * the place (the style anchors it at the bottom), the symbol in white in its round head.
+     */
+    private fun pin(px: Int, kind: Kind, edge: Int = 0xFFFFFFFF.toInt()): Bitmap {
+        val height = (px * PIN_HEIGHT).toInt()
+        val bitmap = Bitmap.createBitmap(px, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val c = px / 2f
-        val ring = px * 0.07f
-        val radius = c - px * 0.08f
+        val ring = px * 0.06f
+        val radius = c - px * 0.1f
+        val cy = radius + px * 0.08f
+        // The head's circle down to the tip along its two tangents
+        val shape = Path().apply {
+            arcTo(RectF(c - radius, cy - radius, c + radius, cy + radius), 90f + PIN_TANGENT, 360f - 2 * PIN_TANGENT)
+            lineTo(c, cy + radius * PIN_TIP)
+            close()
+        }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = 0xFFFFFFFF.toInt()
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.style = Paint.Style.FILL_AND_STROKE
+        paint.strokeWidth = ring * 2
+        paint.color = edge
         paint.setShadowLayer(px * 0.05f, 0f, px * 0.03f, 0x55000000)
-        canvas.drawCircle(c, c, radius, paint)
+        canvas.drawPath(shape, paint)
         paint.clearShadowLayer()
+        paint.style = Paint.Style.FILL
         paint.color = kind.color
-        canvas.drawCircle(c, c, radius - ring, paint)
+        canvas.drawPath(shape, paint)
 
-        val glyph = (radius - ring) * 2f * 0.56f
+        val glyph = radius * 2f * 0.6f
         canvas.save()
-        canvas.translate(c - glyph / 2f, c - glyph / 2f)
+        canvas.translate(c - glyph / 2f, cy - glyph / 2f)
         canvas.scale(glyph / 24f, glyph / 24f)
         paint.color = 0xFFFFFFFF.toInt()
-        paint.style = Paint.Style.FILL
         for (d in kind.fills) PathParser.createPathFromPathData(d)?.let { canvas.drawPath(it, paint) }
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 2.4f
         paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeJoin = Paint.Join.ROUND
         for (d in kind.strokes) PathParser.createPathFromPathData(d)?.let { canvas.drawPath(it, paint) }
         canvas.restore()
         return bitmap
     }
+
+    /**
+     * A speed camera's pin, [px] wide: the places' teardrop, dark under an [edge] in the warning's colour so it is taken
+     * for no café or shop, a camera in white lines in its head.
+     */
+    fun camera(px: Int, fill: Int, edge: Int): Bitmap = pin(
+        px,
+        Kind(fill, listOf("M4 9h3.2l1.6-2.5h6.4L16.8 9H20v9.5H4z", circle(12f, 13.6f, 2.9f))),
+        edge,
+    )
+
+    /** The pin's height to its width; how far under the head's centre the tip is (radii); where the sides leave it. */
+    private const val PIN_HEIGHT = 1.3f
+    private const val PIN_TIP = 1.55f
+    private const val PIN_TANGENT = 49.8f
 
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"

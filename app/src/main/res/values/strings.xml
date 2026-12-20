@@ -240,7 +240,7 @@
     <string name="licences_kotlin">The language the app is written in, and its background work</string>
     <string name="licences_okhttp">Internet connections: Home Assistant, map data, routes, search</string>
     <string name="licences_shizuku">Moves the sound to the car when Shizuku is there</string>
-    <string name="licences_vosk">Hears the «hi batata» wake phrase, offline, with its small English model</string>
+    <string name="licences_vosk">Hears the «batata» wake word, offline, with its small English model</string>
     <string name="licences_jna">Lets Vosk\'s speech recognizer run on the phone</string>
     <string name="licences_osm">The map\'s roads and places, road names, speed limits: © OpenStreetMap contributors</string>
     <string name="licences_openfreemap">The map\'s vector tiles</string>
@@ -1015,10 +1015,10 @@
     <string name="voice_no_trips">No trips yet</string>
     <string name="voice_car_unreachable">I can\'t reach the car right now.</string>
     <string name="voice_car_refused">The car didn\'t accept that</string>
-    <string name="settings_wake_phrase">Wake phrase «hi batata»</string>
-    <string name="settings_wake_phrase_desc">Say «hi batata» to start the voice assistant without touching anything. While a car screen is up the phone\'s microphone listens, on the phone only (nothing is sent), and lets go during calls and while the assistant listens.</string>
+    <string name="settings_wake_phrase">Wake word «batata»</string>
+    <string name="settings_wake_phrase_desc">Say «batata» on its own, or «hi batata», to start the voice assistant without touching anything. The word alone wants a moment of quiet around it; with music or talk on, say «hi batata». While a car screen is up the phone\'s microphone listens, on the phone only (nothing is sent), and lets go during calls and while the assistant listens.</string>
     <string name="settings_wake_sensitivity">Wake phrase sensitivity</string>
-    <string name="settings_wake_sensitivity_desc">Normal wants the whole phrase. Eager also wakes on a clipped one («hi tata»): fewer misses, but more false wakes from talk and radio. Strict only on a clean one.</string>
+    <string name="settings_wake_sensitivity_desc">For «hi batata»: Normal wants the whole phrase. Eager also wakes on a clipped one («hi tata»): fewer misses, but more false wakes from talk and radio. Strict only on a clean one. «batata» alone always wants the whole word.</string>
     <string name="option_wake_strict">Strict</string>
     <string name="option_wake_normal">Normal</string>
     <string name="option_wake_eager">Eager</string>

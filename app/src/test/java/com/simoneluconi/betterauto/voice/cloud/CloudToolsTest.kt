@@ -23,6 +23,7 @@ class CloudToolsTest {
     @Test
     fun `every tool runs an existing command`() {
         assertEquals(cmd(VoiceCommand.Play("Amr Diab")), r("play_music", "query" to " Amr Diab "))
+        assertEquals(cmd(VoiceCommand.Resume), r("play_music", "query" to "أغاني"))
         assertEquals(cmd(VoiceCommand.Pause), r("media", "action" to "pause"))
         assertEquals(cmd(VoiceCommand.Resume), r("media", "action" to "resume"))
         assertEquals(cmd(VoiceCommand.Next), r("media", "action" to "next"))

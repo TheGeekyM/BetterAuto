@@ -110,10 +110,10 @@
     <string name="voice_no_trips">لسه مفيش مشاوير</string>
     <string name="voice_car_unreachable">مش ئادرة أوصل للعربية دلوئتي</string>
     <string name="voice_car_refused">العربية مرضيتش تنفذ ده</string>
-    <string name="settings_wake_phrase">كلمة التشغيل «hi batata»</string>
-    <string name="settings_wake_phrase_desc">قول «hi batata» عشان تشغّل المساعد الصوتي من غير ما تلمس حاجة. وهو متوصل بالعربية، مايك الموبايل بيسمع على الموبايل بس (مفيش حاجة بتتبعت)، وبيسيب المايك وقت المكالمات ووقت ما المساعد بيسمعك.</string>
+    <string name="settings_wake_phrase">كلمة التشغيل «batata»</string>
+    <string name="settings_wake_phrase_desc">قول «batata» لوحدها أو «hi batata» عشان تشغّل المساعد الصوتي من غير ما تلمس حاجة. الكلمة لوحدها محتاجة لحظة هدوء حواليها؛ ولو فيه أغاني أو كلام قول «hi batata». وهو متوصل بالعربية، مايك الموبايل بيسمع على الموبايل بس (مفيش حاجة بتتبعت)، وبيسيب المايك وقت المكالمات ووقت ما المساعد بيسمعك.</string>
     <string name="settings_wake_sensitivity">حساسية كلمة التشغيل</string>
-    <string name="settings_wake_sensitivity_desc">عادي: لازم الكلمة كاملة. سريع: بيصحى كمان لو الكلمة ناقصة («hi tata»)، يعني بيفوّت أقل بس بيصحى غلط أكتر من الكلام والراديو. صارم: الكلمة واضحة بس.</string>
+    <string name="settings_wake_sensitivity_desc">مع «hi batata»: عادي: لازم الكلمة كاملة. سريع: بيصحى كمان لو الكلمة ناقصة («hi tata»)، يعني بيفوّت أقل بس بيصحى غلط أكتر من الكلام والراديو. صارم: الكلمة واضحة بس. «batata» لوحدها لازم دايمًا تتقال كاملة.</string>
     <string name="option_wake_strict">صارم</string>
     <string name="option_wake_normal">عادي</string>
     <string name="option_wake_eager">سريع</string>

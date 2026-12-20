@@ -8,6 +8,7 @@ version and date.
 
 ### English
 
+- Wake word: just "batata" now starts the assistant, said on its own after a moment of quiet; "hi batata" and "hey batata" work as before (the one to say with music or talk on).
 - Light mode: buttons, chips and the car's arrow on the map are baby blue instead of grey.
 - Along a trip the map comes a little closer instead of moving out.
 - Bridges stand out on the map: drawn over the roads under them, with their edges and a shadow, and the
@@ -19,10 +20,24 @@ version and date.
 - Towers drawn at most 40 m tall, so on the tilted map they no longer hide the road beside them.
 - Buildings in toy colours, like a city-building game: each one coral, butter, mint, sky, lilac or peach (deeper
   jewel tones by night), under a white light so the colours come out true.
-- Highways white by day like the other roads, under a darker edge, no longer yellow.
+- The route a bold glowing blue line, lighter along its middle with white arrowheads moving forward, as map apps draw it; places as teardrop pins;;
+  the map's names a little smaller, roads and places in a lighter face.
+- Water as in a game: turquoise, lighter in the shallows along the banks, a line of foam at the shore, swells and
+  sparkles that shimmer as two sheets drift past each other.
+- Parks and woods clearer: a fresh green lawn with a darker edge and single round trees scattered over it, in place
+  of one flat green block.
+- Speed cameras on the map as a modern pin: dark with an orange edge and a white camera, in place of the square sign.
+- Where the route is slow or jammed the whole line is orange or red, with a darker edge and a glow of the same
+  colour, no longer a stripe inside the blue.
+- Voice: "شغل عمرو دياب" now plays on YouTube Music, which ignored the request: the song is looked up on YouTube and
+  opened in the app (which comes up on the phone).
+- Voice: "شغل الأغاني" (no song named) through the online assistant resumes the player instead of searching for "songs".
+- Buildings as glass towers: see-through aqua, blue, mint and lilac walls with a bright roof edge.
+- Roads by day are grey asphalt between white kerbs, with white lane lines, also down the middle of the
+  secondary roads; highways a little darker than streets.
 - Re-center on the map at the bottom centre, where the road's name is, instead of beside the zoom buttons.
-- The turn's arrow drawn on the road: deep blue edged white by day (white was lost on the light map's streets),
-  white edged teal by night, its line edged like its head.
+- The turn's arrow drawn on the road: white under a bold blue edge, half as wide as before (it covered the whole
+  road), its line edged like its head.
 - The route now starts right under the car as it glides along; a short piece no longer trails behind it.
 - A more 3D map, after Apple Maps: woods and parks stand up as green tree canopy beside the 3D buildings (both
   under the 3D buildings switch), and the buildings stand up from a little further out.
