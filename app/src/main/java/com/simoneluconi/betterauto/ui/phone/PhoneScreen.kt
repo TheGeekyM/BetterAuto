@@ -40,6 +40,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -108,15 +115,14 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     var picking by remember { mutableStateOf<Contact?>(null) }
 
     Column(
-        modifier
-            .glass(RoundedCornerShape(32.dp))
-            .clip(RoundedCornerShape(32.dp))
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // The tabs: one bar of glass, the open one a lens tinted in the accent
+        // The tabs: on the page itself over a hairline, the open one a pill of glass glowing neon
         Row(
-            Modifier.glassKey(RoundedCornerShape(50)).padding(6.dp),
+            Modifier
+                .drawBehind { drawLine(colors.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+                .padding(bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             for (value in PhoneTab.entries) {
@@ -131,14 +137,14 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                             picking = null
                             settings.setPhoneTab(value.name)
                         }
-                        .then(if (open) Modifier.glassKey(shape, colors.fill) else Modifier)
-                        .height(56.dp)
+                        .then(if (open) Modifier.neonPill(shape) else Modifier)
+                        .height(60.dp)
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                 ) {
                     CarIcon(value.icon, if (open) colors.text else colors.text2, Modifier.size(24.dp))
-                    CarLabel(text, 21.sp, if (open) colors.text else colors.text2, weight = FontWeight.Bold)
+                    CarLabel(text, 21.sp, if (open) colors.text else colors.text2, weight = if (open) FontWeight.Bold else FontWeight.Medium)
                 }
             }
         }
@@ -171,7 +177,7 @@ private fun RecentsList(settings: LauncherSettings) {
     when {
         list == null -> PanelMessage(stringResource(R.string.music_loading))
         list.isEmpty() -> PanelMessage(stringResource(if (PhoneBook.canReadCallLog(context)) R.string.phone_no_recents else R.string.phone_no_access))
-        else -> LazyColumnWithBar(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        else -> LazyColumnWithBar {
             items(list, key = { "${it.number}|${it.date}" }) { recent ->
                 RecentRow(recent) { Calls.place(context, recent.number) }
             }
@@ -185,7 +191,7 @@ private fun RecentRow(recent: RecentCall, onClick: () -> Unit) {
     val title = recent.name ?: recent.number.ifBlank { stringResource(R.string.phone_unknown) }
     val missed = recent.type == CallLog.Calls.MISSED_TYPE || recent.type == CallLog.Calls.REJECTED_TYPE
     val (typeIcon, typeColor) = when (recent.type) {
-        CallLog.Calls.OUTGOING_TYPE -> CarIcons.Outgoing to colors.text2
+        CallLog.Calls.OUTGOING_TYPE -> CarIcons.Outgoing to CallGreen
         CallLog.Calls.MISSED_TYPE, CallLog.Calls.REJECTED_TYPE -> CarIcons.Missed to CallRed
         else -> CarIcons.Incoming to colors.text2
     }
@@ -195,13 +201,13 @@ private fun RecentRow(recent: RecentCall, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .hairline()
             .carClickable(shape, stringResource(R.string.phone_call_name, title), onClick = onClick)
-            .glassKey(shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 8.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Avatar(recent.name, recent.photo, 60.dp)
+        Avatar(recent.name, recent.photo, 58.dp)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CarLabel(title, 23.sp, if (missed) CallRed else colors.text, Modifier.weight(1f, fill = false), weight = FontWeight.Bold)
@@ -216,12 +222,31 @@ private fun RecentRow(recent: RecentCall, onClick: () -> Unit) {
     }
 }
 
-/** The green call sign on a row or a tile: a lens of glass tinted green (the whole row or tile is what calls). */
+/** The green call sign on a row, a tile or the keypad: a round green button, lit from the top. */
 @Composable
 private fun CallLens(size: Dp) {
-    Box(Modifier.glassKey(CircleShape, CallGreen).size(size), contentAlignment = Alignment.Center) {
-        CarIcon(CarIcons.CallAnswer, CallGreen, Modifier.size(size * 0.46f))
+    Box(
+        Modifier.size(size).background(Brush.verticalGradient(listOf(lerp(CallGreen, Color.White, 0.18f), CallGreen)), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        CarIcon(CarIcons.CallAnswer, Color.White, Modifier.size(size * 0.44f))
     }
+}
+
+/** The open tab: a pill of glass with a neon edge and a glow inside it. */
+@Composable
+private fun Modifier.neonPill(shape: Shape): Modifier {
+    val neon = LocalCarColors.current.neon
+    return drawBehind { drawRect(Brush.radialGradient(listOf(neon.copy(alpha = 0.3f), Color.Transparent), radius = size.width * 0.55f)) }
+        .glass(shape)
+        .border(1.5.dp, neon.copy(alpha = 0.65f), shape)
+}
+
+/** A list row's hairline under it, as the phone page's rows have no card. */
+@Composable
+private fun Modifier.hairline(): Modifier {
+    val line = LocalCarColors.current.line
+    return drawBehind { drawLine(line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
 }
 
 @Composable
@@ -297,7 +322,7 @@ private fun ContactsList(settings: LauncherSettings, onPick: (Contact) -> Unit) 
                 if (jump.open) {
                     AlphabetPicker(firstOfLetter.keys.toList(), onPick = { jump.jumpTo(firstOfLetter.getValue(it)) }, onClose = { jump.open = false })
                 } else {
-                    LazyColumnWithBar(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyColumnWithBar(state = listState) {
                         var letter: Char? = null
                         var index = 0
                         for (contact in list) {
@@ -328,18 +353,19 @@ private fun ContactRow(contact: Contact, modifier: Modifier = Modifier, onClick:
     Row(
         modifier
             .fillMaxWidth()
+            .hairline()
             .carClickable(shape, stringResource(R.string.phone_call_name, contact.name), onClick = onClick)
-            .glassKey(shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 8.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Avatar(contact.name, contact.photo, 60.dp)
+        Avatar(contact.name, contact.photo, 58.dp)
         Column(Modifier.weight(1f)) {
             CarLabel(contact.name, 23.sp, colors.text, weight = FontWeight.Bold)
             contact.company?.let { CarLabel(it, 19.sp, colors.text2) }
         }
         if (contact.starred) CarIcon(CarIcons.Star, colors.text2, Modifier.size(24.dp))
+        CallLens(52.dp)
     }
 }
 
@@ -418,7 +444,11 @@ private fun ListRowBack(onClick: () -> Unit) {
 internal fun Keypad(onCall: ((String) -> Unit)?, onDigit: (Char) -> Unit = {}) {
     val colors = LocalCarColors.current
     var number by rememberSaveable { mutableStateOf("") }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        if (onCall != null && maxWidth > maxHeight * 1.4f) {
+            WideDialer(number, { number = it }, maxHeight, onCall)
+            return@BoxWithConstraints
+        }
         Column(
             Modifier.fillMaxHeight().widthIn(max = 620.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -456,13 +486,80 @@ internal fun Keypad(onCall: ((String) -> Unit)?, onDigit: (Char) -> Unit = {}) {
     }
 }
 
+/**
+ * The phone tab's keypad on a wide screen: the number big on the left with the contacts whose number holds it, a line,
+ * and on the right the round keys with the call button under them (between "+" and delete).
+ */
 @Composable
-private fun KeyGrid(modifier: Modifier, onKey: (Char) -> Unit) {
+private fun WideDialer(number: String, onNumber: (String) -> Unit, height: Dp, onCall: (String) -> Unit) {
+    val colors = LocalCarColors.current
+    val context = LocalContext.current
+    val order by remember { LauncherSettings.get(context) }.nameOrder.collectAsStateWithLifecycle()
+    val matches by produceState(emptyList<Pair<Contact, PhoneNumber>>(), number, order) {
+        value = if (number.count(Char::isDigit) < 3) emptyList() else PhoneBook.suggest(context, number, order, limit = 2)
+    }
+    val gap = 16.dp
+    val key = ((height - gap * 4) / 5).coerceAtMost(110.dp)
+    val padWidth = key * 3 + gap * 2
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).fillMaxHeight().padding(top = 12.dp, end = 32.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CarLabel(number.ifEmpty { " " }, 58.sp, colors.text, Modifier.weight(1f), weight = FontWeight.Bold, tabularNumbers = true, shrinkToFit = true)
+                if (number.isNotEmpty()) DialerKey(CarIcons.Backspace, stringResource(R.string.phone_delete_digit), 60.dp) { onNumber(number.dropLast(1)) }
+            }
+            for ((contact, phone) in matches) {
+                val shape = RoundedCornerShape(22.dp)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .carClickable(shape, stringResource(R.string.phone_call_name, contact.name)) { onCall(phone.number) }
+                        .glassKey(shape)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Avatar(contact.name, contact.photo, 56.dp)
+                    Column(Modifier.weight(1f)) {
+                        CarLabel(contact.name, 23.sp, colors.text, weight = FontWeight.Bold)
+                        CarLabel("${phone.label} · ${phone.number}", 19.sp, colors.text2)
+                    }
+                    CallLens(50.dp)
+                }
+            }
+        }
+        Box(Modifier.fillMaxHeight().padding(vertical = 12.dp).width(1.dp).background(colors.line))
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                KeyGrid(Modifier.width(padWidth).height(key * 4 + gap * 3), gap) { onNumber(number + it) }
+                Row(Modifier.width(padWidth).height(key), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { DialerKey(CarIcons.Plus, "+", key) { onNumber("$number+") } }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Box(Modifier.carClickable(CircleShape, stringResource(R.string.phone_call)) { if (number.isNotBlank()) onCall(number) }) { CallLens(key) }
+                    }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        DialerKey(CarIcons.Backspace, stringResource(R.string.phone_delete_digit), key) { onNumber(number.dropLast(1)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A bare round key of the dialer (no glass): "+", delete. */
+@Composable
+private fun DialerKey(icon: ImageVector, label: String, size: Dp, onClick: () -> Unit) {
+    Box(Modifier.carClickable(CircleShape, label, onClick = onClick).size(size), contentAlignment = Alignment.Center) {
+        CarIcon(icon, LocalCarColors.current.text2, Modifier.size(minOf(size * 0.4f, 32.dp)))
+    }
+}
+
+@Composable
+private fun KeyGrid(modifier: Modifier, gap: Dp = 10.dp, onKey: (Char) -> Unit) {
     val colors = LocalCarColors.current
     val rows = listOf("123", "456", "789", "*0#")
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
         for (row in rows) {
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 for (key in row) {
                     // Round keys of glass, as big as the row is high, with their letters as on a phone
                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {

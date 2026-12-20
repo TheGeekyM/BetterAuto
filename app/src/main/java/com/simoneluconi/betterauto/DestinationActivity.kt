@@ -122,7 +122,8 @@ class DestinationActivity : ComponentActivity() {
 
     private fun showSearch() {
         setContent {
-            CarTheme(night = isSystemInDarkTheme()) {
+            // The Theme setting, as the car's screen has it (not only the phone's dark mode)
+            CarTheme(night = com.simoneluconi.betterauto.ui.launcher.rememberThemeNight(com.simoneluconi.betterauto.settings.LauncherSettings.get(this))) {
                 var query by remember(prefill) { mutableStateOf(prefill) }
                 BackHandler(enabled = choosing != null) { choosing = null }
                 Box {

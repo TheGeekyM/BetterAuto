@@ -105,6 +105,29 @@ import com.simoneluconi.betterauto.ui.theme.glass
 
 /** The app on the phone: connection status, a setup checklist, the car UI preview and the protocol log. */
 class MainActivity : ComponentActivity() {
+    /**
+     * Leaving, tells Android whether BetterAuto is dark now (Android 12+), so the next start's first frame (the
+     * window Android draws before the app does) is dark too, not the phone's light theme. Set on leaving, not while
+     * shown: the change recreates the page.
+     */
+    override fun onStop() {
+        super.onStop()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val settings = com.simoneluconi.betterauto.settings.LauncherSettings.get(this)
+        val night = when (settings.themeMode.value) {
+            com.simoneluconi.betterauto.settings.ThemeMode.NIGHT -> true
+            com.simoneluconi.betterauto.settings.ThemeMode.DAY -> false
+            com.simoneluconi.betterauto.settings.ThemeMode.AUTO -> com.simoneluconi.betterauto.car.CarState.nightMode.value
+                ?: runCatching { com.simoneluconi.betterauto.ui.launcher.AmbientClock.nightAt(this, settings, java.time.ZonedDateTime.now()) }.getOrNull()
+        }
+        val mode = when (night) {
+            true -> android.app.UiModeManager.MODE_NIGHT_YES
+            false -> android.app.UiModeManager.MODE_NIGHT_NO
+            null -> android.app.UiModeManager.MODE_NIGHT_AUTO
+        }
+        getSystemService(android.app.UiModeManager::class.java).setApplicationNightMode(mode)
+    }
+
     /** A page asked for by whoever opened the app (the smart-home sign-in coming back). */
     private val openRequest = mutableStateOf<String?>(null)
 
@@ -122,7 +145,8 @@ class MainActivity : ComponentActivity() {
         CarAudio.init(this)
         ShizukuAudio.init(this)
         setContent {
-            CarTheme(night = isSystemInDarkTheme()) {
+            // The Theme setting, as the car's screen has it (not only the phone's dark mode)
+            CarTheme(night = com.simoneluconi.betterauto.ui.launcher.rememberThemeNight(com.simoneluconi.betterauto.settings.LauncherSettings.get(this))) {
                 var page by rememberSaveable { mutableStateOf(PhonePage.HOME) }
                 // Opened from the "pair the car's WiFi" notification: the pairing starts by itself
                 var pairWifi by remember { mutableStateOf(false) }

@@ -180,6 +180,33 @@ object PhoneBook {
     }
 
     /** Name and photo for a number, for the call screen. */
+    /**
+     * Contacts whose number holds [digits] (Android's own partial match), each with that number: the keypad's
+     * suggestions as the driver types. At most [limit], one per contact.
+     */
+    suspend fun suggest(context: Context, digits: String, order: NameOrder, limit: Int = 3): List<Pair<Contact, PhoneNumber>> = withContext(Dispatchers.IO) {
+        if (!canRead(context) || digits.isBlank()) return@withContext emptyList()
+        val result = ArrayList<Pair<Contact, PhoneNumber>>()
+        runCatching {
+            context.contentResolver.query(
+                Uri.withAppendedPath(Phone.CONTENT_FILTER_URI, Uri.encode(digits)),
+                arrayOf(Phone.CONTACT_ID, Phone.NUMBER, Phone.TYPE, Phone.LABEL, Phone.PHOTO_THUMBNAIL_URI),
+                null, null, null,
+            )?.use { c ->
+                val seen = HashSet<Long>()
+                while (c.moveToNext() && result.size < limit) {
+                    val id = c.getLong(0)
+                    if (!seen.add(id)) continue
+                    val number = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
+                    val label = Phone.getTypeLabel(context.resources, c.getInt(2), c.getString(3)).toString()
+                    val name = nameOf(context, id, order) ?: continue
+                    result += Contact(id, name, c.getString(4)?.let(Uri::parse), false, numberLabel = label) to PhoneNumber(number, label, false, c.getInt(2))
+                }
+            }
+        }.onFailure { EventLog.log("Phone: suggestions failed: $it") }
+        result
+    }
+
     suspend fun lookup(context: Context, number: String, order: NameOrder): Contact? = withContext(Dispatchers.IO) {
         if (!canRead(context) || number.isBlank()) return@withContext null
         runCatching {

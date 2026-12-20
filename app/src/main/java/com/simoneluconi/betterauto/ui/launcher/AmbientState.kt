@@ -1,9 +1,13 @@
 package com.simoneluconi.betterauto.ui.launcher
 
 import android.content.Context
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import com.simoneluconi.betterauto.car.CarState
+import com.simoneluconi.betterauto.settings.ThemeMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.EventLog
@@ -67,12 +71,32 @@ private fun rememberAmbientLook(settings: LauncherSettings): AmbientLook {
  * Whether the sun is down where the car is, checked at each step; null until known or when the place gives no sun
  * times. The "Auto" theme falls back on it when the car sends no night signal (the preview on the phone).
  */
+/**
+ * Whether the screens are dark, by the Theme setting, on the car's screen and the phone's alike: Night and Day as
+ * set; Auto the car's own signal first, without the car the sun where we are, then the phone's dark mode.
+ */
+@Composable
+fun rememberThemeNight(settings: LauncherSettings): Boolean {
+    val mode by settings.themeMode.collectAsStateWithLifecycle()
+    val carNight by CarState.nightMode.collectAsStateWithLifecycle()
+    val sunNight = rememberSunNight(settings)
+    val systemDark = isSystemInDarkTheme()
+    return when (mode) {
+        ThemeMode.AUTO -> carNight ?: sunNight ?: systemDark
+        ThemeMode.DAY -> false
+        ThemeMode.NIGHT -> true
+    }
+}
+
 @Composable
 fun rememberSunNight(settings: LauncherSettings): Boolean? {
     val context = LocalContext.current.applicationContext
     val method by settings.prayerMethod.collectAsStateWithLifecycle()
     val city by settings.prayerCity.collectAsStateWithLifecycle()
-    val night by produceState<Boolean?>(null, method, city) {
+    // Known for the first frame (the sun's times are a few sums): started on "unknown", the phone's light theme showed
+    // and faded to dark a moment later
+    val first = remember(method, city) { runCatching { AmbientClock.nightAt(context, settings, ZonedDateTime.now()) }.getOrNull() }
+    val night by produceState(first, method, city) {
         while (true) {
             value = withContext(Dispatchers.Default) { AmbientClock.nightAt(context, settings, ZonedDateTime.now()) }
             val stepMs = AmbientRules.STEP_SECONDS * 1000
