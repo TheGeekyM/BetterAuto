@@ -58,6 +58,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -198,7 +199,7 @@ private fun WidePlayer(track: Track, width: Dp, height: Dp, extended: Boolean, o
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
-        cover?.let { Cover(track, size = it, badge = short) }
+        cover?.let { Cover(track, size = it, badge = short, framed = extended) }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (short) 10.dp else 18.dp, Alignment.CenterVertically)) {
             if (!short) SourceRow(track, extended, onShowPanel)
             BoxWithConstraints(Modifier.weight(1f, fill = false), contentAlignment = Alignment.CenterStart) {
@@ -211,7 +212,7 @@ private fun WidePlayer(track: Track, width: Dp, height: Dp, extended: Boolean, o
                     )
                 }
             }
-            Progress(track)
+            Progress(track, wave = extended)
             // Previous, play and next side by side within the column
             val playSize = (height * 0.25f).coerceIn(if (short) 60.dp else 104.dp, 160.dp).coerceAtMost(column / 2.8f)
             if (short && onShowPanel != null) {
@@ -221,7 +222,7 @@ private fun WidePlayer(track: Track, width: Dp, height: Dp, extended: Boolean, o
                     ShowPanelButton(onShowPanel)
                 }
             } else {
-                Transport(track, playSize)
+                Transport(track, playSize, glow = extended)
             }
             if (!short) track.upNext?.let { UpNext(it) }
         }
@@ -348,9 +349,21 @@ private fun EmptyPlayer(hasAccess: Boolean) {
 }
 
 @Composable
-private fun Cover(track: Track, size: Dp, badge: Boolean, modifier: Modifier = Modifier) {
+private fun Cover(track: Track, size: Dp, badge: Boolean, modifier: Modifier = Modifier, framed: Boolean = false, shape: Shape = CardArtShape) {
+    if (framed) {
+        // The music page's: round, in a round glass frame, "NOW PLAYING" on a pill at its top; while it plays,
+        // colourful waves move around it
+        val disc = size * DISC_SHARE
+        Box(modifier.size(size).colorWaves(track.playing, track.title, disc / 2), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(disc).glass(FramedOuterShape) { it.glass }.padding(10.dp)) {
+                Cover(track, disc - 20.dp, badge, shape = FramedArtShape)
+                // Inside the circle, low enough to clear its curve
+                NowPlayingTab(Modifier.align(Alignment.TopCenter).padding(top = disc * 0.07f))
+            }
+        }
+        return
+    }
     val colors = LocalCarColors.current
-    val shape = CardArtShape
     Box(modifier.size(size)) {
         val art = track.art
         if (art != null) {
@@ -502,7 +515,7 @@ private fun TitleBlock(track: Track, titleSize: TextUnit, maxLines: Int, modifie
 }
 
 @Composable
-private fun Progress(track: Track) {
+private fun Progress(track: Track, wave: Boolean = false) {
     val colors = LocalCarColors.current
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var barWidthPx by remember { mutableIntStateOf(0) }
@@ -562,8 +575,21 @@ private fun Progress(track: Track) {
     }
     val rail = colors.text.copy(alpha = 0.16f)
     val fill = colors.accent
+    val heights = remember(track.title) { MusicWave.heights(track.title, WAVE_BARS) }
     Column(seek.onSizeChanged { barWidthPx = it.width }) {
-        Box(
+        if (wave) Box(
+            Modifier.fillMaxWidth().height(44.dp).drawBehind {
+                // The music page's: a sound wave lit up to where the song is, the knob glowing on it
+                val played = if (track.durationMs > 0) (position().toFloat() / track.durationMs).coerceIn(0f, 1f) else 0f
+                with(MusicWave) { bars(heights, played, fill, colors.text.copy(alpha = 0.22f), glow = true) }
+                if (track.durationMs <= 0) return@drawBehind
+                val x = size.width * played
+                val knob = (if (dragFraction != null) 34.dp else 26.dp).toPx()
+                drawCircle(fill.copy(alpha = 0.18f), knob, Offset(x, size.height / 2))
+                drawCircle(fill.copy(alpha = 0.35f), knob * 0.72f, Offset(x, size.height / 2))
+                drawCircle(fill, knob / 2.4f, Offset(x, size.height / 2))
+            }
+        ) else Box(
             Modifier.fillMaxWidth().height(20.dp).drawBehind {
                 // A thin line, as the player it follows draws it
                 val barHeight = 5.dp.toPx()
@@ -578,7 +604,18 @@ private fun Progress(track: Track) {
                 drawCircle(fill, knob / 2, Offset(x, size.height / 2))
             }
         )
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (wave) {
+            // Elapsed on the left; on the right what is left, then the whole length
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                CarLabel(formatTime(shownSeconds * 1000), 19.sp, colors.text2, tabularNumbers = true)
+                CarLabel(stringResource(R.string.music_elapsed), 13.sp, colors.text2, Modifier.padding(start = 10.dp).weight(1f))
+                if (track.durationMs > 0) {
+                    CarLabel("-" + formatTime((track.durationMs - shownSeconds * 1000).coerceAtLeast(0)), 15.sp, colors.text2, tabularNumbers = true)
+                    CarLabel(stringResource(R.string.music_total), 13.sp, colors.text2, Modifier.padding(horizontal = 10.dp))
+                    CarLabel(formatTime(track.durationMs), 19.sp, colors.text, tabularNumbers = true)
+                }
+            }
+        } else Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             CarLabel(formatTime(shownSeconds * 1000), 19.sp, colors.text2, tabularNumbers = true)
             if (track.durationMs > 0) CarLabel(formatTime(track.durationMs), 19.sp, colors.text2, tabularNumbers = true)
         }
@@ -602,7 +639,7 @@ internal fun LoadingSpinner(color: Color, modifier: Modifier) {
 }
 
 @Composable
-private fun Transport(track: Track, playSize: Dp) {
+private fun Transport(track: Track, playSize: Dp, glow: Boolean = false) {
     val colors = LocalCarColors.current
     val skipSize = playSize * 0.78f
     Row(
@@ -622,13 +659,18 @@ private fun Transport(track: Track, playSize: Dp) {
         val running by KeyScrub.running.collectAsStateWithLifecycle()
         // Circle while playing, rounded square while paused
         val corner by animateIntAsState(
-            targetValue = if (track.playing || track.buffering || running != 0) 50 else 28,
+            targetValue = if (glow || track.playing || track.buffering || running != 0) 50 else 28,
             animationSpec = spring(dampingRatio = 0.5f, stiffness = 300f),
             label = "playCorner",
         )
         val playShape = RoundedCornerShape(corner)
         Box(
             Modifier
+                // The music page's play button glows: a soft ring of the accent around it
+                .then(if (glow) Modifier.drawBehind {
+                    drawCircle(colors.accent.copy(alpha = 0.10f), size.minDimension * 0.66f)
+                    drawCircle(colors.accent.copy(alpha = 0.16f), size.minDimension * 0.56f)
+                } else Modifier)
                 .contentFocus()
                 .focusRequester(LocalPlayerLinks.current?.play ?: remember { FocusRequester() })
                 .transportLinks()
@@ -660,3 +702,13 @@ private fun Transport(track: Track, playSize: Dp) {
         }
     }
 }
+
+/** The music page's cover is round, like a record, in a round glass frame. */
+private val FramedArtShape = CircleShape
+private val FramedOuterShape = CircleShape
+
+/** How much of the cover's square the disc takes: the rest is the waves' ring. */
+private const val DISC_SHARE = 0.62f
+
+/** Bars in the music page's wave. */
+private const val WAVE_BARS = 90

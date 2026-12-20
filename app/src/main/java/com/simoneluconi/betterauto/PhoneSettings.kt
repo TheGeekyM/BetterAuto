@@ -441,7 +441,7 @@ private fun ListPage(item: ListSetting, settings: LauncherSettings, onOpenSlot: 
         is CalendarsSetting -> PhoneCard { PhoneCalendars(item, settings) }
         is MutedChatsSetting -> PhoneCard { PhoneMutedChats(item, settings) }
         is RailLayoutSetting -> PhoneRailEditor(item, settings)
-        is WidgetSlotsSetting -> PhoneWidgetSlots(item, settings, onOpenSlot)
+        is WidgetSlotsSetting -> Unit
     }
 }
 

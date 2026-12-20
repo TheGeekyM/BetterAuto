@@ -178,6 +178,15 @@ class AmbientTest {
     }
 
     @Test
+    fun nightIsFromSunsetToSunrise() {
+        val sun = SunDay(null, 1_000, 5_000, null)
+        assertTrue(AmbientRules.night(999, sun))
+        assertFalse("day", AmbientRules.night(1_000, sun))
+        assertFalse("day", AmbientRules.night(4_999, sun))
+        assertTrue(AmbientRules.night(5_000, sun))
+    }
+
+    @Test
     fun theStepIsFiveMinutes() {
         assertEquals(1_800_000_000L, AmbientRules.step(1_800_000_000L + 299))
         assertEquals(1_800_000_300L, AmbientRules.step(1_800_000_300L))

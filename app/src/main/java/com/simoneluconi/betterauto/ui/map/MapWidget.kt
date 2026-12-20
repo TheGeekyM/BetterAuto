@@ -32,7 +32,7 @@ object HomeMap {
     var window by mutableStateOf<Rect?>(null)
 }
 
-/** The map under the whole home screen: no gestures, the car framed in the map widget's window ([HomeMap]). */
+/** The map under the whole home screen, moved by the finger, the car framed in the map widget's window ([HomeMap]). */
 @Composable
 fun HomeMapBackground(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val orientation by settings.mapOrientation.collectAsStateWithLifecycle()
@@ -52,14 +52,14 @@ fun HomeMapBackground(settings: LauncherSettings, modifier: Modifier = Modifier)
         state.setInset((w.left - map.left).toDouble(), (w.top - map.top).toDouble(), (map.right - w.right).toDouble(), (map.bottom - w.bottom).toDouble())
     }
     Box(modifier.onGloballyPositioned { bounds = it.boundsInRoot() }) {
-        CarMap(state, orientation, interactive = false, Modifier.fillMaxSize(), corner = 0.dp, arrow = 50.dp, autoZoom = autoZoom)
-        Box(Modifier.matchParentSize().pointerInput(Unit) {})
+        // The finger moves and pinches it; left alone it comes back to the car (CarMap's RECENTER_AFTER_MS)
+        CarMap(state, orientation, interactive = true, Modifier.fillMaxSize(), corner = 0.dp, arrow = 50.dp, autoZoom = autoZoom)
     }
 }
 
 /**
  * The home's map widget: a window onto [HomeMapBackground], with the road's status and the speed limit. It takes no
- * gestures of its own: a tap on it is a tap on the widget (made main), a double tap opens the Map section (`WidgetArea`).
+ * touch: the finger reaches the map under it.
  */
 @Composable
 fun MapWidget(settings: LauncherSettings, modifier: Modifier = Modifier) {
@@ -74,8 +74,6 @@ fun MapWidget(settings: LauncherSettings, modifier: Modifier = Modifier) {
         modifier
             .onGloballyPositioned { coordinates -> coordinates.boundsInRoot().let { mine = it; HomeMap.window = it } },
     ) {
-        // Over the map, so a tap (and a double tap) reaches the widget
-        Box(Modifier.matchParentSize().pointerInput(Unit) {})
         MapStatus(Modifier.align(Alignment.TopStart).padding(14.dp), compact = true)
         MapAttribution(Modifier.align(Alignment.BottomStart).padding(10.dp))
         if (showLimit && limit != null) SpeedLimitSign(limit, 60.dp, Modifier.align(Alignment.BottomEnd).padding(14.dp))

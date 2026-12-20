@@ -63,6 +63,25 @@ private fun rememberAmbientLook(settings: LauncherSettings): AmbientLook {
     return look
 }
 
+/**
+ * Whether the sun is down where the car is, checked at each step; null until known or when the place gives no sun
+ * times. The "Auto" theme falls back on it when the car sends no night signal (the preview on the phone).
+ */
+@Composable
+fun rememberSunNight(settings: LauncherSettings): Boolean? {
+    val context = LocalContext.current.applicationContext
+    val method by settings.prayerMethod.collectAsStateWithLifecycle()
+    val city by settings.prayerCity.collectAsStateWithLifecycle()
+    val night by produceState<Boolean?>(null, method, city) {
+        while (true) {
+            value = withContext(Dispatchers.Default) { AmbientClock.nightAt(context, settings, ZonedDateTime.now()) }
+            val stepMs = AmbientRules.STEP_SECONDS * 1000
+            delay(stepMs - System.currentTimeMillis() % stepMs + 500)
+        }
+    }
+    return night
+}
+
 /** The ambient look at a moment, from the prayer times' sun at the car's place. */
 internal object AmbientClock {
     fun lookAt(context: Context, settings: LauncherSettings, mode: AmbientTheme, now: ZonedDateTime): AmbientLook {
@@ -71,6 +90,9 @@ internal object AmbientClock {
         val sun = runCatching { sunDay(context, settings, today) }.getOrNull()
         return AmbientRules.look(mode, AmbientRules.step(now.toEpochSecond()), sun, ramadan)
     }
+
+    fun nightAt(context: Context, settings: LauncherSettings, now: ZonedDateTime): Boolean? =
+        runCatching { sunDay(context, settings, now.toLocalDate()) }.getOrNull()?.let { AmbientRules.night(now.toEpochSecond(), it) }
 
     private fun sunDay(context: Context, settings: LauncherSettings, date: LocalDate): SunDay? {
         val day = prayerDay(date, PrayerPlace.of(context, settings), settings)

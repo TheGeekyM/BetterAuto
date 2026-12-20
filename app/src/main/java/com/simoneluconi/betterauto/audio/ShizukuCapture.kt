@@ -114,7 +114,7 @@ class ShizukuCapture(
             val bytes = ByteArray(chunkFrames * format.channels * 2)
             while (running) {
                 stream.readFully(bytes)
-                PcmQuantizer.deliver16(sink, bytes, bytes.size, SystemClock.elapsedRealtimeNanos() / 1000)
+                PcmQuantizer.deliver16(sink, bytes, bytes.size, SystemClock.elapsedRealtimeNanos() / 1000, format.channels)
             }
         }
     }

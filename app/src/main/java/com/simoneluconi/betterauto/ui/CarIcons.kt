@@ -215,6 +215,10 @@ object CarIcons {
     /** The map's layers: two sheets stacked. */
     val Layers = icon("M12 3l9 5-9 5-9-5z", "M3 13l9 5 9-5")
     /** The compass: a needle in a ring, north filled. */
+    // The climate's: a three-bladed fan, air turning back on itself, the windscreen with heat rising from it
+    val Fan = icon(circle(12f, 12f, 1.6f), "M12 10.4C11 7 11.5 4 14 3.5c2.5-.5 3 2.5.5 5.5", "M13.4 12.8c3.4.9 5.8 2.9 5 5.3-.8 2.4-3.7 1.4-4.8-2.4", "M10.6 12.8c-2.5 2.5-5.4 3.5-7 1.6-1.6-1.9.8-3.9 4.5-3.2")
+    val Recirculate = icon("M4 15h12a4 4 0 0 0 0-8H7", "M10 4L7 7l3 3", "M3 19h18")
+    val Defrost = icon("M3 18c3-2 6-3 9-3s6 1 9 3", "M3 18l1-12h16l1 12", "M8 12c-1-1.5 1-2.5 0-4", "M12 12c-1-1.5 1-2.5 0-4", "M16 12c-1-1.5 1-2.5 0-4")
     val Compass = icon(circle(12f, 12f, 9.5f), "M12 12l-3 5.5L12 16l3 1.5z", filled = listOf("M12 4.5L15 12H9z"))
 
     /**

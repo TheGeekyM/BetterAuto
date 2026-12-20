@@ -111,7 +111,7 @@ class AudioCapture(
         while (running) {
             val n = record.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
             if (n <= 0) continue
-            PcmQuantizer.deliver16(sink, buffer, n, SystemClock.elapsedRealtimeNanos() / 1000)
+            PcmQuantizer.deliver16(sink, buffer, n, SystemClock.elapsedRealtimeNanos() / 1000, format.channels)
         }
     }
 

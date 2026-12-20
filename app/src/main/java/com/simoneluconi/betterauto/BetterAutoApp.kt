@@ -11,6 +11,8 @@ class BetterAutoApp : Application() {
         EventLog.init(this)
         // Follows the car sessions from here: the end of a drive is seen even with no car screen left
         DrivingAssist.init(this)
+        // The players' audio sessions, for the music page's ring (they announce them once, when a song starts)
+        com.simoneluconi.betterauto.media.AudioLevels.watchSessions(this)
         // The daily update check (a pending one is left as it is)
         UpdateCheckJob.schedule(this)
     }

@@ -96,6 +96,9 @@ object AmbientRules {
         else -> AmbientLook.Off
     }
 
+    /** Whether [now] (epoch seconds) is in the dark of [sun]'s day: from sunset to sunrise. */
+    fun night(now: Long, sun: SunDay): Boolean = now < sun.sunrise || now >= sun.maghrib
+
     /** [now] brought down to its [STEP_SECONDS] step. */
     fun step(now: Long): Long = Math.floorDiv(now, STEP_SECONDS) * STEP_SECONDS
 

@@ -51,6 +51,8 @@
     <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
     <!-- Car audio: phone playback capture is an AudioRecord tied to a media projection -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The music page's ring: the visualizer on the output mix (session 0) needs it (a normal permission) -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Phone section: contacts, call log, placing calls; companion access to calls in progress -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />

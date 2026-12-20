@@ -109,7 +109,9 @@ object DrivingAssist {
             launch { HazardWatch.watch(context) }
             launch { TourGuide.watch(context) }
             launch { DrowsyCheck.watch(context, ::speedKmh, ::moving) }
-            if (settings.autoClimate.value) launch { AutoClimate.offer(context, scope) }
+            launch { CabinKeeper.keep(context) }
+            // Kept by itself, the cabin needs no offer
+            if (settings.autoClimate.value && settings.keepCabin.value == 0) launch { AutoClimate.offer(context, scope) }
         }
     }
 

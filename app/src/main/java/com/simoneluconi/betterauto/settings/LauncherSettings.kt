@@ -112,7 +112,9 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
      * The home's widgets for each kind of car screen, as the driver arranged them: a car with the other kind of
      * screen has its own, so changing car doesn't upset either. One never arranged follows the other, turned.
      */
-    fun home(shape: ScreenShape): StateFlow<HomeArrangement> = _homes.getValue(shape)
+    fun home(shape: ScreenShape): StateFlow<HomeArrangement> = fixedHomes.getValue(shape)
+
+    private val fixedHomes = ScreenShape.entries.associateWith { MutableStateFlow(HomeArrangement.fixed(it)) }
 
     private val _homeShape = MutableStateFlow(enumOf(KEY_HOME_SHAPE, ScreenShape.LANDSCAPE))
     /** The kind of screen of the last car: what the phone edits first. */
@@ -671,6 +673,15 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
 
     fun setAutoClimate(value: Boolean) = saveBool(KEY_AUTO_CLIMATE, value, _autoClimate)
 
+    private val _keepCabin = MutableStateFlow(prefs.getInt(KEY_KEEP_CABIN, KEEP_CABIN_DEFAULT))
+    /** The cabin's temperature (°C) the car's AUTO is kept at on every drive; [KEEP_CABIN_SMART]: by the weather; 0: off (`CabinKeeper`). */
+    val keepCabin: StateFlow<Int> = _keepCabin
+
+    fun setKeepCabin(value: Int) {
+        _keepCabin.value = value
+        prefs.edit { putInt(KEY_KEEP_CABIN, value) }
+    }
+
     private val _fuelReserve = MutableStateFlow(enumOf(KEY_FUEL_RESERVE, FuelReserve.NORMAL))
     val fuelReserve: StateFlow<FuelReserve> = _fuelReserve
 
@@ -941,6 +952,9 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
         private const val KEY_ROUTE_TRAFFIC = "route_traffic"
         private const val KEY_ASSIST_FUEL = "assist_fuel"
         private const val KEY_AUTO_CLIMATE = "auto_climate"
+        private const val KEY_KEEP_CABIN = "keep_cabin"
+        const val KEEP_CABIN_SMART = -1
+        const val KEEP_CABIN_DEFAULT = KEEP_CABIN_SMART
         private const val KEY_FUEL_RESERVE = "assist_fuel_reserve"
         private const val KEY_ASSIST_PARKED = "assist_parked"
         private const val KEY_ASSIST_PARKED_NOTIFY = "assist_parked_notify"

@@ -756,6 +756,11 @@ object SettingsCatalog {
         ),
         ChoiceSetting("engine_light", vehicle, R.string.settings_engine_light, R.string.settings_engine_light_desc, shownHidden, { it.showEngineLight }, LauncherSettings::setShowEngineLight),
         ChoiceSetting("assist_fuel", vehicle, R.string.settings_assist_fuel, R.string.settings_assist_fuel_desc, onOff, { it.assistFuel }, LauncherSettings::setAssistFuel),
+        ChoiceSetting(
+            "keep_cabin", vehicle, R.string.settings_keep_cabin, R.string.settings_keep_cabin_desc,
+            listOf(SettingOption(0, R.string.option_off), SettingOption(LauncherSettings.KEEP_CABIN_SMART, R.string.option_keep_smart)) + (21..25).map { SettingOption(it, KeepCabinLabels.getValue(it)) },
+            { it.keepCabin }, LauncherSettings::setKeepCabin,
+        ),
         ChoiceSetting("auto_climate", vehicle, R.string.settings_auto_climate, R.string.settings_auto_climate_desc, onOff, { it.autoClimate }, LauncherSettings::setAutoClimate),
         ChoiceSetting(
             "assist_fuel_reserve", vehicle, R.string.settings_assist_fuel_reserve, R.string.settings_assist_fuel_reserve_desc,
@@ -867,3 +872,9 @@ fun carIconLabel(icon: CarIcon): Int = when (icon) {
     CarIcon.SUV -> R.string.option_car_icon_suv
     CarIcon.SPORT -> R.string.option_car_icon_sport
 }
+
+/** The "Keep the cabin at" chips. */
+private val KeepCabinLabels = mapOf(
+    21 to R.string.option_keep_21, 22 to R.string.option_keep_22, 23 to R.string.option_keep_23,
+    24 to R.string.option_keep_24, 25 to R.string.option_keep_25,
+)

@@ -365,7 +365,8 @@ private fun SettingRow(item: SettingItem, settings: LauncherSettings, focus: Mod
     val note = if (widget != null && !widgetPlaced(settings, widget)) stringResource(R.string.settings_widget_not_placed) else null
     when (item) {
         is ChoiceSetting<*> -> if (item.isSwitch) SwitchRow(item, settings, focus) else ChoiceRow(item, settings, focus)
-        is WidgetSlotsSetting -> LinkRow(R.string.settings_edit_home, item, settings, focus, note) { HomeEdit.start(settings) }
+        // The home is fixed now (map, music, radio): nothing to arrange
+        is WidgetSlotsSetting -> Unit
         is RailLayoutSetting -> LinkRow(R.string.settings_arrange_bar, item, settings, focus, note) { BarEditor.open(null) }
         is ListSetting -> LinkRow(item.title, item, settings, focus, note) { openList(item) }
         is PhoneNote -> NoteRow(item, note)

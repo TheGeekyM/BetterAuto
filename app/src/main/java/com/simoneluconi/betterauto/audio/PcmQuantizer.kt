@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.audio
 
+import com.simoneluconi.betterauto.media.AudioLevels
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -9,6 +10,7 @@ import kotlin.math.roundToInt
  */
 class PcmQuantizer(format: PcmFormat) {
     private val bytesPerSample = format.bits / 8
+    private val channels = format.channels
     private val fullScale = ((1L shl (format.bits - 1)) - 1).toFloat()
     private val maxValue = fullScale.toInt()
     private var seed = System.nanoTime().toInt() or 1
@@ -25,6 +27,7 @@ class PcmQuantizer(format: PcmFormat) {
         val speech = voice?.hasSound == true
         val musicSilent = isSilent(samples, count)
         val silent = musicSilent && !speech
+        if (!musicSilent) AudioLevels.feed(samples, count, channels)
         if (silent && !sink.wantsSilence) return
         applyGain(samples, count, sink.gain)
         // Our own speech goes over the (lowered) music, at its own level
@@ -75,8 +78,9 @@ class PcmQuantizer(format: PcmFormat) {
         }
 
         /** [deliver] for 16-bit PCM the phone converted itself: [length] bytes of [pcm], copied only when used. */
-        fun deliver16(sink: AudioSink, pcm: ByteArray, length: Int, timestampUs: Long) {
+        fun deliver16(sink: AudioSink, pcm: ByteArray, length: Int, timestampUs: Long, channels: Int = 2) {
             val silent = isSilent16(pcm, length)
+            if (!silent) AudioLevels.feed16(pcm, length, channels)
             if (silent && !sink.wantsSilence) return
             val out = pcm.copyOf(length)
             // Rare fallback path: a plain scale, without the ramp

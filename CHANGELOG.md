@@ -8,6 +8,11 @@ version and date.
 
 ### English
 
+- Music page: the cover in a glass frame with a "NOW PLAYING" tab, the progress as a sound wave lit up to where the song is (a shape of its own, not the song's audio), elapsed, left and total times, and a round glowing play button; the cover is round, with rays of dots around it while a song plays, violet to cyan-blue, each as long as its band of the sound, band by band (Android's visualizer on the player's audio session; on their own when the phone gives no levels).
+- Climate: "Keep the cabin at" (Smart by default: the temperature picked from the weather outside, 22° when mild, up to 25° in a heatwave and 24° in the cold, followed as it changes; Settings > Vehicle, and a tile on Home): with Open Headunit, every drive turns the climate on at that temperature in the car's AUTO, and puts AUTO back on if the cabin stays more than 2° off for 5 minutes with it off. The "cool it down?" offer is not made while it is on.
+- Home: the radio sits under the music player, and with our head unit (Open Headunit) two climate tiles beside it and a strip along the bottom: temperature, A/C, Auto, fan, recirculation, front defrost and the volume (a tap along its bar sets it there); without the car the strip stays, dimmed, saying "Connect to the car".
+- Home: always the map with the music player and the radio beside it, a little narrower; the layout button, holding a widget and the home settings no longer rearrange it. A finger now moves and pinches the home's map, which comes back to the car when left alone.
+- Theme "Auto": without the car's night signal (the preview on the phone) it now turns dark from sunset to sunrise, instead of following the phone's dark mode.
 - Wake word: just "batata" now starts the assistant, said on its own after a moment of quiet; "hi batata" and "hey batata" work as before (the one to say with music or talk on).
 - Light mode: buttons, chips and the car's arrow on the map are baby blue instead of grey.
 - Along a trip the map comes a little closer instead of moving out.

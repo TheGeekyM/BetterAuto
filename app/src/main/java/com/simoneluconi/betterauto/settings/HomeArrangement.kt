@@ -330,6 +330,22 @@ data class HomeArrangement(val rows: Boolean, val lines: List<HomeLine>) {
         private const val SAME_SIZE = 0.005
 
         /**
+         * The one home there is now: the map's window, then music over the radio in a narrow line beside it. Columns on
+         * a landscape screen, rows on a portrait one.
+         */
+        // ponytail: the free arrangement (HomeEditor, the saved "home_*" prefs) is still in the code, only out of reach
+        fun fixed(shape: ScreenShape): HomeArrangement = HomeArrangement(
+            rows = shape == ScreenShape.PORTRAIT,
+            lines = listOf(
+                HomeLine(listOf(HomePlace(listOf(WidgetChoice(WidgetType.MAP)))), 1f - FIXED_SIDE),
+                HomeLine(listOf(HomePlace(listOf(WidgetChoice(WidgetType.MUSIC))), HomePlace(listOf(WidgetChoice(WidgetType.RADIO)))), FIXED_SIDE),
+            ),
+        )
+
+        /** The music and radio's share of the screen ("a little smaller" than the 0.4 they had). */
+        private const val FIXED_SIDE = 0.34f
+
+        /**
          * Out of the box: music big, then the time (with the outside temperature) and the notifications, nothing to
          * set up on the phone first. Columns on a landscape screen, rows on a portrait one.
          */

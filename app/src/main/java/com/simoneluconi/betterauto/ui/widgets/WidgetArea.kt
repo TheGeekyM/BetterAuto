@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -64,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.R
 import com.simoneluconi.betterauto.car.CarState
 import com.simoneluconi.betterauto.map.nav.Navigation
+import com.simoneluconi.betterauto.car.CarControl
 import com.simoneluconi.betterauto.settings.HomeArrangement
 import com.simoneluconi.betterauto.settings.HomeRoom
 import com.simoneluconi.betterauto.settings.LauncherSettings
@@ -126,72 +129,57 @@ fun WidgetArea(settings: LauncherSettings, modifier: Modifier = Modifier) {
             HomeEditor(settings, shape, mirrored, Modifier.fillMaxSize())
             return@BoxWithConstraints
         }
-        val saved by settings.home(shape).collectAsStateWithLifecycle()
-        // While the finger drags a line: saved when it lifts, dropped once the saved home has it (no frame of the old
-        // sizes between, which the widgets would start gliding back to)
-        var dragged by remember { mutableStateOf<HomeArrangement?>(null) }
-        LaunchedEffect(saved) { dragged = null }
-        val home = dragged ?: saved
-        val fitted = remember(home, width, height) {
-            val (lines, perLine) = HomeRoom.of(home.rows, width, height, HomeGap.value)
-            home.fit(lines, perLine)
+        FixedHome(settings, portrait = height > width)
+    }
+}
+
+/**
+ * The home, fixed: the map's window, the music player with the radio (and the climate tiles) under it beside it, and
+ * along the bottom the car's climate and volume ([CarDock]), dimmed until our head unit offers them.
+ */
+@Composable
+private fun FixedHome(settings: LauncherSettings, portrait: Boolean) {
+    val caps by CarControl.caps.collectAsStateWithLifecycle()
+    val hvac = "hvac" in caps
+    val colors = LocalCarColors.current
+    val gap = HomeGap / 2
+    CompositionLocalProvider(LocalSettings provides settings, LocalCarColors provides colors.copy(surface = colors.glass)) {
+        @Composable
+        fun place(type: WidgetType, modifier: Modifier) =
+            Widget(0, listOf(WidgetChoice(type)), main = true, onPromote = {}, modifier = modifier)
+
+        @Composable
+        fun radioRow(modifier: Modifier) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap)) {
+            place(WidgetType.RADIO, Modifier.weight(1f).fillMaxHeight())
+            if (hvac) ClimateTiles(Modifier.weight(0.85f).fillMaxHeight())
         }
-        // Place [index] of what the screen shows becomes the main one, saved at once (never during a drag)
-        val promote: (Int) -> Unit = promote@{ index ->
-            if (dragged != null) return@promote
-            val now = settings.home(shape).value
-            val (lines, perLine) = HomeRoom.of(now.rows, width, height, HomeGap.value)
-            val shown = now.fit(lines, perLine)
-            val next = now.promoted(index, shown)
-            if (next === now) return@promote
-            StackMemory.swap(index, shown.mainPlace())
-            settings.setHome(shape, next)
-        }
-        // A new arrangement fades in; a line dragged or a widget made main only moves the widgets
-        val look = HomeLook(fitted)
-        AnimatedContent(
-            targetState = look,
-            transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
-            modifier = Modifier.fillMaxSize(),
-            label = "homeLayout",
-        ) { shownLook ->
-            val drawn = if (shownLook == look) fitted else shownLook.home
-            val geometry = HomeGeometry(drawn, width, height, HomeGap.value, mirrored)
-            val biggest = drawn.mainPlace()
-            // The cards float over the home's map: the nearly opaque glass, so the streets don't show through their text
-            val colors = LocalCarColors.current
-            CompositionLocalProvider(LocalSettings provides settings, LocalCarColors provides colors.copy(surface = colors.glass)) {
-                Box(Modifier.fillMaxSize()) {
-                    drawn.places.forEachIndexed { index, place ->
-                        // Keyed by what it shows, not where: a widget made main keeps its state (the map, focus) as it moves
-                        key(place.pages) {
-                            val area = geometry.places[index]
-                            // The map is the home's window: it never slides away
-                            val tuck = if (place.pages.any { it.type == WidgetType.MAP }) Modifier
-                            else Modifier.tuck(place.pages, slideDp = width - area.x - TUCK_PEEK_DP)
-                            Widget(
-                                index, place.pages, main = index == biggest, onPromote = { promote(index) },
-                                // The main one drawn on top: a widget made main grows over its neighbours, not under them
-                                Modifier.zIndex(if (index == biggest) 1f else 0f).glideTo(area, instant = dragged != null).then(tuck),
-                            )
-                        }
+
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+            if (portrait) {
+                place(WidgetType.MAP, Modifier.weight(1f).fillMaxWidth())
+                place(WidgetType.MUSIC, Modifier.weight(0.45f).fillMaxWidth())
+                radioRow(Modifier.weight(0.35f).fillMaxWidth())
+            } else {
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    place(WidgetType.MAP, Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.weight(SIDE_SHARE / (1 - SIDE_SHARE)).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                        place(WidgetType.MUSIC, Modifier.weight(0.55f).fillMaxWidth())
+                        radioRow(Modifier.weight(0.45f).fillMaxWidth())
                     }
                 }
             }
-        }
-        // Touchscreens resize the widgets by the lines between them; knob-only cars do it on the phone. Not while
-        // some widgets are a swipe away for want of room: the lines would not be the driver's own
-        if (touch && fitted == home) {
-            HomeDividers(
-                HomeGeometry(home, width, height, HomeGap.value, mirrored),
-                onMove = { divider, share -> dragged = (dragged ?: saved).resized(divider, share) },
-            ) {
-                val final = dragged
-                if (final == null || final == saved) dragged = null else settings.setHome(shape, final)
+            // Always there; dimmed, with "Connect to the car", while no head unit of ours offers it
+            Row(Modifier.fillMaxWidth().height(DOCK_HEIGHT), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                ClimateStrip(Modifier.weight(2.2f).fillMaxHeight(), enabled = hvac)
+                VolumeStrip(Modifier.weight(1f).fillMaxHeight(), enabled = "volume" in caps)
             }
         }
     }
 }
+
+/** The music and radio column's share of a landscape home. */
+private const val SIDE_SHARE = 0.34f
+private val DOCK_HEIGHT = 76.dp
 
 /**
  * An arrangement as the home's fade sees it: which widgets it holds and how many places each line has. The sizes and
@@ -319,14 +307,19 @@ private val GripWidth = 6.dp
 @Composable
 private fun Widget(slot: Int, pages: List<WidgetChoice>, main: Boolean, onPromote: () -> Unit, modifier: Modifier) {
     val settings = LocalSettings.current ?: return
-    val hold = remember(settings) { { HomeEdit.start(settings) } }
+    // The home is fixed: a hold arranges nothing
+    val hold = remember { {} }
     // Its buttons take the hold through LocalHoldAction; the rest of the card is the card's own control
     // Each widget is one zone for the knob's nudges; a stack has two, its card and its dots under it
     val stack = pages.size > 1
     val first = pages.firstOrNull() ?: return
     Box(
-        if (stack) modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { hold() }) }
-        else modifier.carZone().widgetCard(first, main, onPromote, hold),
+        when {
+            stack -> modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { hold() }) }
+            // The map's window takes no touch: the finger moves the home's map under it
+            first.type == WidgetType.MAP -> modifier
+            else -> modifier.carZone().widgetCard(first, main, onPromote, hold)
+        },
     ) {
         CompositionLocalProvider(LocalHoldAction provides hold) {
             if (stack) WidgetStack(slot, pages, settings, main, onPromote, hold)

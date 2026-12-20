@@ -166,8 +166,10 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
     val shownCall = call?.takeUnless { callMinimized }
 
     val systemDark = isSystemInDarkTheme()
+    val sunNight = rememberSunNight(settings)
     val night = when (themeMode) {
-        ThemeMode.AUTO -> carNight ?: systemDark
+        // The car's own signal first; without the car, the sun where we are, then the phone's dark mode
+        ThemeMode.AUTO -> carNight ?: sunNight ?: systemDark
         ThemeMode.DAY -> false
         ThemeMode.NIGHT -> true
     }
@@ -557,7 +559,7 @@ private fun MainArea(section: Section, settings: LauncherSettings, modifier: Mod
             .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        StatusBar(settings, showLayoutButton = section == Section.HOME, floating = section == Section.HOME || section == Section.MAP)
+        StatusBar(settings, showLayoutButton = false, floating = section == Section.HOME || section == Section.MAP)
         AnimatedContent(
             targetState = section,
             transitionSpec = {
