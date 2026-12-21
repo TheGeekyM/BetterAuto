@@ -14,7 +14,7 @@ val RailItem.icon: ImageVector
         RailItem.RADIO -> CarIcons.Radio
         RailItem.MAP -> CarIcons.Map
         RailItem.PHONE -> CarIcons.Phone
-        RailItem.VEHICLE -> CarIcons.Car
+        RailItem.VEHICLE -> CarIcons.SportsCar
         RailItem.NOTIFICATIONS -> CarIcons.Bell
         RailItem.MY_CAR -> CarIcons.Gauge
     }

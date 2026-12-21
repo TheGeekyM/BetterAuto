@@ -92,6 +92,7 @@ import kotlin.concurrent.thread
  *                            "default" resets it. For the last car's kind of screen, or --es homeShape portrait
  *                            (landscape); opens the home screen
  *   ... --ez widgetDemo true pretend calendar events and favorites in the home widgets (false = the phone's own)
+ *   ... --es fakeTrack "title|artist|album"  a pretend song in the players (layouts without a player app)
  *   ... --ez musicPanel true music section with the library panel (false = full-screen player)
  *   ... --es call ringing    pretend call: ringing, dialing, active, holding, ended or off; it also goes to the
  *                            car's phone status channel (cluster), and the call screen's mute and hold change it
@@ -245,6 +246,10 @@ class DebugInputReceiver : BroadcastReceiver() {
             Section.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
                 ?.let { LauncherSettings.get(context).setSection(it) }
         }
+        intent.getStringExtra("brain")?.let { name ->
+            com.simoneluconi.betterauto.settings.VoiceBrain.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?.let { LauncherSettings.get(context).setVoiceBrain(it) }
+        }
         intent.getStringExtra("mic")?.let { name ->
             MicSource.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
                 ?.let { LauncherSettings.get(context).setVoiceMicrophone(it) }
@@ -269,6 +274,17 @@ class DebugInputReceiver : BroadcastReceiver() {
         intent.getStringExtra("voiceReply")?.let { Speech.say(context, it) }
         // --es fakeCar on|off: a pretend head unit of ours answering the climate and volume controls
         intent.getStringExtra("fakeCar")?.let { if (it == "on") FakeCarControl.on() else FakeCarControl.off() }
+        // --es fakeTrack "title|artist|album": a pretend song in the players, to look at their layouts without a player app
+        intent.getStringExtra("fakeTrack")?.let { spec ->
+            val (title, artist, album) = (spec.split('|') + List(3) { "" }).take(3)
+            val track = com.simoneluconi.betterauto.media.Track(
+                "debug", "Debug", null, title, artist, album, null, null, 240_000, 60_000, android.os.SystemClock.elapsedRealtime(), 1f,
+                true, false, false, false, null, null, emptyList(), -1, emptyList(), true,
+            )
+            @Suppress("UNCHECKED_CAST")
+            (com.simoneluconi.betterauto.media.NowPlaying::class.java.getDeclaredField("_track").apply { isAccessible = true }
+                .get(com.simoneluconi.betterauto.media.NowPlaying) as kotlinx.coroutines.flow.MutableStateFlow<Any?>).value = track
+        }
         // --es play "…": the followed player asked to find and play it, as the voice command does
         intent.getStringExtra("play")?.let { EventLog.log("Debug: play from search ${if (com.simoneluconi.betterauto.media.NowPlaying.playFromSearch(it)) "sent" else "no player"}") }
         if (intent.hasExtra("videoConfig")) {

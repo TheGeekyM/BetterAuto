@@ -63,8 +63,8 @@ data class CarColors(
     val highlight: Color,
     /** The map's own colors, fading with the rest. */
     val map: MapColors,
-    /** A neon cyan for what glows (the app bar's current section): bright by night, a deeper teal by day to stay readable. */
-    val neon: Color = Color(0xFF4FDCEB),
+    /** A baby blue for what glows (the app bar's current section): pale by night, deeper by day to stay readable. */
+    val neon: Color = Color(0xFF89CFF0),
 )
 
 /** The driver's main colour: black and white, as the "Square" player's current tab. By night white, black ink on it. */
@@ -161,7 +161,7 @@ val DayColors = CarColors(
     onFill = Color(0xFF14161B),
     // Deeper than the chips' baby blue, so the chosen one stands apart (the black accent faded read grey)
     highlight = Color(0xFF4FA8E6),
-    neon = Color(0xFF0A8C9E),
+    neon = Color(0xFF4FA8E6),
     // Clean and light, like the white glass over it: white roads on a pale grey, soft water and parks, the motorways
     // a pale warm tone (a blue one would be taken for the route)
     // Light by day, in full color as Google Maps: warm land, green parks, clear blue water, cream buildings, white

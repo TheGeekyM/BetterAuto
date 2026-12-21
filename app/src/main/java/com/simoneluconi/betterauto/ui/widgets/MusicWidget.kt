@@ -237,14 +237,21 @@ private val MIN_CONTROLS_WIDTH = 240.dp
 
 @Composable
 private fun NarrowPlayer(track: Track, width: Dp, height: Dp, extended: Boolean, onShowPanel: (() -> Unit)?) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            Cover(track, size = minOf(height * 0.34f, width * 0.34f), badge = true)
-            TitleBlock(track, titleSize = 40.sp, maxLines = 2, modifier = Modifier.weight(1f))
+    // The buttons and the progress are measured first: the cover and the title take what they leave (the home card)
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            val room = maxHeight
+            val roomy = room >= 170.dp
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (roomy) 28.dp else 18.dp)) {
+                minOf(room, width * 0.34f).takeIf { it >= 56.dp }?.let { Cover(track, size = it, badge = roomy) }
+                if (roomy) TitleBlock(track, titleSize = 32.sp, maxLines = 2, modifier = Modifier.weight(1f))
+                else TitleBlock(track, titleSize = 24.sp, maxLines = 1, modifier = Modifier.weight(1f), scale = 0.7f, album = false)
+            }
         }
         Progress(track)
-        Transport(track, playSize = (height * 0.19f).coerceIn(96.dp, 124.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Transport(track, playSize = (height * 0.4f).coerceIn(84.dp, 124.dp))
+        // Only on a tall card: on the home's it would push the buttons out
+        if (height >= NARROW_EXTRAS_HEIGHT) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) { track.upNext?.let { UpNext(it) } }
             Row(Modifier.focusRequester(LocalPlayerLinks.current?.secondary ?: remember { FocusRequester() }), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (extended) CustomActions(track)
@@ -255,6 +262,9 @@ private fun NarrowPlayer(track: Track, width: Dp, height: Dp, extended: Boolean,
         }
     }
 }
+
+/** Shorter than this, the narrow player leaves out "up next" and the shuffle/repeat row. */
+private val NARROW_EXTRAS_HEIGHT = 380.dp
 
 /**
  * Portrait screens, and narrow home cards (the big widget made wide beside it): the cover takes only what the
@@ -638,13 +648,32 @@ internal fun LoadingSpinner(color: Color, modifier: Modifier) {
     }
 }
 
+/**
+ * The play button's size for previous, play and next across [width]: [play], or smaller so the three fit with
+ * [transportGap] between them.
+ */
+internal fun fitTransport(width: Dp, play: Dp): Dp {
+    val wide = width / (1 + 2 * SKIP_SHARE + 2 * GAP_SHARE)
+    return minOf(play, if (wide * GAP_SHARE >= MIN_GAP) wide else (width - MIN_GAP * 2) / (1 + 2 * SKIP_SHARE))
+}
+
+/** Between the buttons: a quarter of the play button (its glow reaches a sixth beyond it), at least 12 dp. */
+internal fun transportGap(play: Dp): Dp = maxOf(MIN_GAP, play * GAP_SHARE)
+
+private const val GAP_SHARE = 0.25f
+private val MIN_GAP = 12.dp
+
+/** Previous and next against the play button. */
+internal const val SKIP_SHARE = 0.78f
+
 @Composable
-private fun Transport(track: Track, playSize: Dp, glow: Boolean = false) {
+private fun Transport(track: Track, playSize: Dp, glow: Boolean = false) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val colors = LocalCarColors.current
-    val skipSize = playSize * 0.78f
+    val playSize = fitTransport(maxWidth, playSize)
+    val skipSize = playSize * SKIP_SHARE
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.spacedBy(transportGap(playSize), Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -652,7 +681,7 @@ private fun Transport(track: Track, playSize: Dp, glow: Boolean = false) {
                 .glassKey(CircleShape).size(skipSize),
             contentAlignment = Alignment.Center,
         ) {
-            CarIcon(CarIcons.Previous, colors.text, Modifier.size(skipSize * 0.42f))
+            CarIcon(CarIcons.Previous, colors.text, Modifier.size(skipSize * 0.5f))
         }
         // While a held car key runs through the track the player pauses at each jump: show where it goes
         // instead of play and pause flickering
@@ -690,7 +719,7 @@ private fun Transport(track: Track, playSize: Dp, glow: Boolean = false) {
             }
             Crossfade(icon, animationSpec = tween(180), label = "playIcon") {
                 if (it == null) LoadingSpinner(colors.text, Modifier.size(playSize * 0.42f))
-                else CarIcon(it, colors.text, Modifier.size(playSize * 0.4f))
+                else CarIcon(it, colors.text, Modifier.size(playSize * 0.46f))
             }
         }
         Box(
@@ -698,7 +727,7 @@ private fun Transport(track: Track, playSize: Dp, glow: Boolean = false) {
                 .glassKey(CircleShape).size(skipSize),
             contentAlignment = Alignment.Center,
         ) {
-            CarIcon(CarIcons.Next, colors.text, Modifier.size(skipSize * 0.42f))
+            CarIcon(CarIcons.Next, colors.text, Modifier.size(skipSize * 0.5f))
         }
     }
 }

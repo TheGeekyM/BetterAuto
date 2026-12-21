@@ -104,6 +104,9 @@ class WakeMatcherTest {
         // Road noise 20 dB under the voice is still quiet, 8 dB under is not
         assertFalse(surround(List(7) { -33f }, word = 7, quiet = -33f).alone(600))
         assertTrue(surround(List(7) { -45f }, word = 7, quiet = -45f).alone(600))
+        // Car noise 12 dB under the voice, rising and falling by 2 dB: the background, not speech
+        val car = List(25) { if (it % 2 == 0) -37f else -39f }
+        assertTrue(WakeSurround(reads = 25).apply { car.forEachIndexed { i, db -> add(if (i in 7..13) -25f else db) } }.alone(600))
     }
 
     @Test

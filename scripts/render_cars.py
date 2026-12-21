@@ -68,6 +68,7 @@ def wheel(at, radius, width, rubber, rim):
 MODELS = {
     "sedan": dict(color=(0.62, 0.02, 0.03), body=(1.85, 4.6, 0.6, 0.24), shoulder=(0.12, 0.35, 0.25), cabin=(1.62, 2.5, 0.52, -0.2, 0.22, 0.7, 0.55), wheel=0.34),
     "suv": dict(color=(0.018, 0.02, 0.024), body=(1.98, 4.7, 0.82, 0.32), shoulder=(0.08, 0.3, 0.06), cabin=(1.84, 3.3, 0.68, -0.35, 0.17, 0.55, 0.15), wheel=0.4, rails=True),
+    "suv_white": dict(color=(0.82, 0.83, 0.85), body=(1.98, 4.7, 0.82, 0.32), shoulder=(0.08, 0.3, 0.06), cabin=(1.84, 3.3, 0.68, -0.35, 0.17, 0.55, 0.15), wheel=0.4, rails=True),
     "sport": dict(color=(0.86, 0.87, 0.88), body=(1.92, 4.5, 0.48, 0.14), shoulder=(0.14, 0.55, 0.3), cabin=(1.56, 2.1, 0.4, -0.35, 0.22, 0.75, 0.7), wheel=0.34, sport=True),
 }
 

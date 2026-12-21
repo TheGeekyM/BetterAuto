@@ -67,6 +67,10 @@ import com.simoneluconi.betterauto.ui.CarLabel
 import com.simoneluconi.betterauto.ui.carClickable
 import com.simoneluconi.betterauto.ui.phone.CallGreen
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.luminance
+import com.simoneluconi.betterauto.ui.theme.DayColors
 import com.simoneluconi.betterauto.ui.theme.NightColors
 import com.simoneluconi.betterauto.ui.theme.glass
 import com.simoneluconi.betterauto.voice.VoiceAssistant
@@ -143,12 +147,16 @@ fun VoiceScrim(modifier: Modifier = Modifier, area: Modifier = Modifier) {
     if (phase != null) ringShown.value = state
     // Enough to keep the screen behind as a hint, as a cockpit's glass would
     val dim by animateFloatAsState(if (phase != null || game) 0.72f else 0.25f, tween(400), label = "voiceDim")
+    // By day a light stage (a pale globe, dark words); the trivia game's board stays on the dark one
+    val day = LocalCarColors.current.bg.luminance() > 0.5f && !game
+    CompositionLocalProvider(LocalVoiceInk provides if (day) DayColors else NightColors) {
     AnimatedVisibility(visible = state !is VoiceState.Idle || game, modifier = modifier, enter = fadeIn(), exit = fadeOut()) {
         Box(
             Modifier
                 .fillMaxSize()
-                // A scrim, the same in both themes: dark enough for the ring of light and light words
-                .background(Color.Black.copy(alpha = dim))
+                // A scrim the screen shows through: dark by night for the globe of light and light words, the page's own
+                // pale by day, lighter still (the pale globe and dark words need less)
+                .background((if (day) DayColors.bg else Color.Black).copy(alpha = if (day) dim * DAY_SCRIM else dim))
                 .pointerInput(Unit) {
                     detectTapGestures {
                         // A tap outside the choices ends the game too, before its question hears the cancel
@@ -166,7 +174,14 @@ fun VoiceScrim(modifier: Modifier = Modifier, area: Modifier = Modifier) {
             if (phase != null && !game) CloseButton(Modifier.align(Alignment.TopEnd).padding(top = 92.dp, end = 28.dp))
         }
     }
+    }
 }
+
+/** By day the scrim is this share of the night's. */
+private const val DAY_SCRIM = 0.55f
+
+/** The colours of the assistant's stage: [NightColors] on its dark scrim, [DayColors] on the light one by day. */
+internal val LocalVoiceInk = staticCompositionLocalOf { NightColors }
 
 /**
  * The ring, and under it a block kept for the words, so the ring does not move when they come and go. During the
@@ -185,7 +200,7 @@ private fun Stage(state: VoiceState?, area: Modifier, board: TriviaGame.Board? =
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         // What the players said, as it is heard
                         val heard = (state as? VoiceState.Listening)?.text.orEmpty()
-                        CarLabel(tail(heard), 20.sp, NightColors.text2, weight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                        CarLabel(tail(heard), 20.sp, LocalVoiceInk.current.text2, weight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                         TriviaBoard(board)
                     }
                 } else {
@@ -237,7 +252,7 @@ private fun Header(phase: Phase, state: VoiceState?) {
             CarIcon(CarIcons.Waveform, VoiceRingListening, Modifier.size(24.dp))
             CarLabel(stringResource(label), 22.sp, VoiceRingListening, weight = FontWeight.SemiBold)
         }
-        if (ask) CarLabel(stringResource(R.string.voice_how_can_i_help), 32.sp, NightColors.text, weight = FontWeight.Bold)
+        if (ask) CarLabel(stringResource(R.string.voice_how_can_i_help), 32.sp, LocalVoiceInk.current.text, weight = FontWeight.Bold)
     }
 }
 
@@ -264,7 +279,7 @@ private fun Examples(examples: List<String>) {
             ) {
                 CarIcon(iconOf(example), VoiceRingListening, Modifier.size(24.dp))
                 CarLabel(
-                    if (arabic) "«$example»" else "“$example”", 21.sp, NightColors.text, weight = FontWeight.SemiBold, maxLines = 1,
+                    if (arabic) "«$example»" else "“$example”", 21.sp, LocalVoiceInk.current.text, weight = FontWeight.SemiBold, maxLines = 1,
                     textDirection = if (arabic) TextDirection.Rtl else TextDirection.Content,
                 )
             }
@@ -296,8 +311,8 @@ private fun CloseButton(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CarIcon(CarIcons.Close, NightColors.text, Modifier.size(22.dp))
-        CarLabel(stringResource(R.string.voice_close), 21.sp, NightColors.text, weight = FontWeight.SemiBold)
+        CarIcon(CarIcons.Close, LocalVoiceInk.current.text, Modifier.size(22.dp))
+        CarLabel(stringResource(R.string.voice_close), 21.sp, LocalVoiceInk.current.text, weight = FontWeight.SemiBold)
     }
 }
 
@@ -341,7 +356,7 @@ private fun Words(line: Line) {
         CarLabel(
             shown.text,
             if (shown.dim) 22.sp else 28.sp,
-            if (shown.dim) NightColors.text2 else NightColors.text,
+            if (shown.dim) LocalVoiceInk.current.text2 else LocalVoiceInk.current.text,
             Modifier.fillMaxWidth().widthIn(max = 900.dp),
             weight = if (shown.dim) FontWeight.SemiBold else FontWeight.Bold,
             maxLines = 3,

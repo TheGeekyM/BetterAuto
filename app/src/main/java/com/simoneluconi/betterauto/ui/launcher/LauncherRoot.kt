@@ -301,9 +301,9 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                 section == Section.HOME -> HomeMapBackground(settings, Modifier.fillMaxSize())
                 section == Section.MAP -> MapSectionBackground(settings, Modifier.fillMaxSize())
                 section == Section.MUSIC && track != null && !musicPanel ->
-                    com.simoneluconi.betterauto.ui.widgets.MusicBackdrop(track?.accent, Modifier.fillMaxSize())
-                section == Section.RADIO -> com.simoneluconi.betterauto.ui.widgets.RadioBackdrop(Modifier.fillMaxSize())
-                section == Section.PHONE -> com.simoneluconi.betterauto.ui.widgets.MusicBackdrop(null, Modifier.fillMaxSize())
+                    com.simoneluconi.betterauto.ui.widgets.MusicBackdrop(Modifier.fillMaxSize())
+                section == Section.RADIO -> com.simoneluconi.betterauto.ui.widgets.MusicBackdrop(Modifier.fillMaxSize())
+                section == Section.PHONE -> com.simoneluconi.betterauto.ui.widgets.MusicBackdrop(Modifier.fillMaxSize())
                 else -> Backdrop(Modifier.fillMaxSize())
             }
             BoxWithConstraints(

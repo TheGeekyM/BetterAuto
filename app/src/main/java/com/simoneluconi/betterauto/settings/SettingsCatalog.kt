@@ -754,6 +754,15 @@ object SettingsCatalog {
             ),
             { it.temperatureUnit }, LauncherSettings::setTemperatureUnit,
         ),
+        ChoiceSetting(
+            "page_car", vehicle, R.string.settings_page_car, R.string.settings_page_car_desc,
+            listOf(
+                SettingOption(PageCar.COUPE, R.string.option_page_car_coupe),
+                SettingOption(PageCar.MUSCLE, R.string.option_page_car_muscle),
+                SettingOption(PageCar.RACER, R.string.option_page_car_racer),
+            ),
+            { it.pageCar }, LauncherSettings::setPageCar,
+        ),
         ChoiceSetting("engine_light", vehicle, R.string.settings_engine_light, R.string.settings_engine_light_desc, shownHidden, { it.showEngineLight }, LauncherSettings::setShowEngineLight),
         ChoiceSetting("assist_fuel", vehicle, R.string.settings_assist_fuel, R.string.settings_assist_fuel_desc, onOff, { it.assistFuel }, LauncherSettings::setAssistFuel),
         ChoiceSetting(
@@ -871,6 +880,10 @@ fun carIconLabel(icon: CarIcon): Int = when (icon) {
     CarIcon.CAR -> R.string.option_car_icon_car
     CarIcon.SUV -> R.string.option_car_icon_suv
     CarIcon.SPORT -> R.string.option_car_icon_sport
+    CarIcon.SUV_WHITE -> R.string.option_car_icon_suv_white
+    CarIcon.COUPE -> R.string.option_page_car_coupe
+    CarIcon.MUSCLE -> R.string.option_page_car_muscle
+    CarIcon.RACER -> R.string.option_page_car_racer
 }
 
 /** The "Keep the cabin at" chips. */

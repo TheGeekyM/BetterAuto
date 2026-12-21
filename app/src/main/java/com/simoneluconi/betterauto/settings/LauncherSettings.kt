@@ -63,8 +63,14 @@ enum class NotificationPrivacy { AUTO, OFF, ON }
 /** The map turns with the car (tilted, looking ahead) or keeps north at the top. */
 enum class MapOrientation { HEADING, NORTH }
 
-/** How the car is drawn on the map: the navigation arrow, or one of the 3D cars ([CAR] the red sedan). */
-enum class CarIcon { ARROW, CAR, SUV, SPORT }
+/**
+ * How the car is drawn on the map: the navigation arrow, or one of the 3D cars ([CAR] the red sedan); [COUPE], [MUSCLE]
+ * and [RACER] the driver's own models, as [PageCar] (the sports car when the build has no pictures of them).
+ */
+enum class CarIcon { ARROW, CAR, SUV, SPORT, SUV_WHITE, COUPE, MUSCLE, RACER }
+
+/** The driver's own 3D car on the Vehicle page (assets/vehicle/page/<name in lower case>, scripts/render_model.py; local only). */
+enum class PageCar { COUPE, MUSCLE, RACER }
 
 /** How close the map starts and comes back to (MapLibre zoom levels); the knob still zooms from there. */
 enum class MapZoom(val level: Double) { CLOSE(19.0), MEDIUM(17.0), FAR(16.0) }
@@ -157,6 +163,8 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     val mapOrientation: StateFlow<MapOrientation> = _mapOrientation
     private val _carIcon = MutableStateFlow(enumOf(KEY_CAR_ICON, CarIcon.ARROW))
     val carIcon: StateFlow<CarIcon> = _carIcon
+    private val _pageCar = MutableStateFlow(enumOf(KEY_PAGE_CAR, PageCar.COUPE))
+    val pageCar: StateFlow<PageCar> = _pageCar
 
     private val _mapZoom = MutableStateFlow(enumOf(KEY_MAP_ZOOM, MapZoom.MEDIUM))
     val mapZoom: StateFlow<MapZoom> = _mapZoom
@@ -532,6 +540,7 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
 
     fun setMapOrientation(value: MapOrientation) = saveEnum(KEY_MAP_ORIENTATION, value, _mapOrientation)
     fun setCarIcon(value: CarIcon) = saveEnum(KEY_CAR_ICON, value, _carIcon)
+    fun setPageCar(value: PageCar) = saveEnum(KEY_PAGE_CAR, value, _pageCar)
 
     fun setMapZoom(value: MapZoom) = saveEnum(KEY_MAP_ZOOM, value, _mapZoom)
 
@@ -904,6 +913,7 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
         private const val KEY_DATE = "date_style"
         private const val KEY_MAP_ORIENTATION = "map_orientation"
         private const val KEY_CAR_ICON = "car_icon"
+        private const val KEY_PAGE_CAR = "page_car"
         private const val KEY_MAP_ZOOM = "map_zoom"
         private const val KEY_MAP_AUTO_ZOOM = "map_auto_zoom"
         private const val KEY_MAP_3D_BUILDINGS = "map_3d_buildings"

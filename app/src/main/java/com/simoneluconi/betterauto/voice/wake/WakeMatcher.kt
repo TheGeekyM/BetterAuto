@@ -177,17 +177,28 @@ class WakeSurround(private val reads: Int = 25) {
     fun alone(spanMs: Int): Boolean {
         if (count < reads) return false
         val peak = levels.max()
+        val floor = floor()
+        if (peak - floor < MIN_ABOVE_FLOOR_DB) return false
+        // Steady noise (road, the A/C's fan) sits at the floor: only what rises over it counts as loud
+        val bar = max(peak - LOUD_DB, floor + FLOOR_DB)
         var first = -1
         var last = -1
         for (i in 0 until reads) {
             // Oldest first
-            if (levels[(count + i) % reads] >= peak - LOUD_DB) {
+            if (levels[(count + i) % reads] >= bar) {
                 if (first < 0) first = i
                 last = i
             }
         }
         return (last - first + 1) * READ_MS <= spanMs + SLACK_MS
     }
+
+    /** The background: the level a fifth of the reads stay under. */
+    private fun floor(): Float = levels.sorted()[reads / 5]
+
+    /** For the log when the lone word is turned down: the voice's peak and the background, in dBFS. */
+    fun describe(): String = if (count < reads) "only ${count * READ_MS} ms heard" else
+        "peak %.0f dB, background %.0f dB".format(java.util.Locale.ROOT, levels.max(), floor())
 
     fun reset() {
         count = 0
@@ -198,5 +209,9 @@ class WakeSurround(private val reads: Int = 25) {
         /** The smallest margin that kept sentences out with some to spare (2 of 144 got through at 8 dB, none from 10). */
         const val LOUD_DB = 12f
         const val SLACK_MS = 300
+        /** Reads less than this over the background are background too, however close to the voice's peak. */
+        const val FLOOR_DB = 6f
+        /** A voice this little over the background (music, talk all along) is never alone. */
+        const val MIN_ABOVE_FLOOR_DB = 10f
     }
 }

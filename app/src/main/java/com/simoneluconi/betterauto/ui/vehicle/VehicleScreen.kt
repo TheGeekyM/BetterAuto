@@ -124,9 +124,8 @@ fun VehicleScreen(modifier: Modifier = Modifier) {
             Diagnostics(codes, onClose = { VehicleScreenState.showDiagnostics.value = false })
         } else if (allData) {
             AllData(snapshot, onClose = { VehicleScreenState.showAllData.value = false })
-        } else if (snapshot.info.name == null && !snapshot.connected && !snapshot.hasData) {
-            PanelMessage(stringResource(R.string.vehicle_not_connected))
         } else {
+            // Always the cards, even before a car: parked, trips and service are the phone's own
             // A tyre low or a service due, above the car
             CarCareChips(Modifier.fillMaxWidth())
             VehicleOverview(snapshot, onAllData = { VehicleScreenState.showAllData.value = true }, modifier = Modifier.weight(1f).fillMaxWidth())

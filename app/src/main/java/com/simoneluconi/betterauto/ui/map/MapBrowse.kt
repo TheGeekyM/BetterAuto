@@ -63,8 +63,8 @@ import com.simoneluconi.betterauto.voice.VoiceAssistant
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** The shortcuts under the map's search: the assistant, the driver's two places, then places around by kind. */
-enum class MapChip { ASK, HOME, WORK, GAS, RESTAURANTS, MOSQUES, PARKING }
+/** The shortcuts under the map's search: the driver's two places, places around by kind, then the assistant. */
+enum class MapChip { HOME, WORK, GAS, RESTAURANTS, PARKING, MOSQUES, ASK }
 
 /** When the map shows its browsing layer and what its shortcuts lead to: pure, tested without Android. */
 internal object MapBrowse {
@@ -132,9 +132,9 @@ private fun SearchPill(width: Dp, onSearch: () -> Unit) {
         Modifier
             .width(width)
             .height(PILL_HEIGHT)
-            .shadow(6.dp, shape, clip = false)
+            // Clear glass, like the app bar: the map shows through
             .carClickable(shape, label, onClick = onSearch)
-            .glass(shape) { it.glass }
+            .glass(shape)
             .padding(start = 20.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -189,9 +189,8 @@ internal fun Chip(icon: ImageVector, label: String, accent: Boolean, onClick: ()
     Row(
         Modifier
             .height(CHIP_HEIGHT)
-            .shadow(4.dp, shape, clip = false)
             .carClickable(shape, label, onClick = onClick)
-            .glass(shape) { it.glass }
+            .glass(shape)
             .padding(start = 14.dp, end = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -261,6 +260,7 @@ internal fun MapPlaceCard(road: RoadState?, width: Dp, recents: Int, onOpen: () 
                 CarIcons.Map, place.name,
                 listOfNotNull(place.address, distance?.let { distanceText(it, units) }).joinToString(" · ").ifBlank { null },
                 Modifier,
+                go = true,
             ) { Trip.choose(place) }
         }
     }

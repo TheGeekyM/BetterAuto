@@ -73,6 +73,8 @@ object CarIcons {
     val Check = icon("M5 12.5l4.5 4.5L19 7.5")
     val Wireless = icon("M2 9a15 15 0 0 1 20 0", "M5.5 12.5a10 10 0 0 1 13 0", "M9 16a5 5 0 0 1 6 0", circle(12f, 19.5f, 0.6f))
     val Speaker = icon("M11 5L6 9H3v6h3l5 4V5z", "M15.5 8.5a5 5 0 0 1 0 7", "M18.5 5.5a9.5 9.5 0 0 1 0 13")
+    /** A sports car from the side, low roof and long hood: the app bar's Vehicle section. */
+    val SportsCar = icon("M4.5 16H2v-3l2.5-1.5L8 8h6l3.5 3.5 4 1V16h-2", "M8.5 16h7", "M11.5 8v3.5", "M6 11.5h11", circle(6.5f, 16f, 2f), circle(17.5f, 16f, 2f))
     val Car = icon("M5 16V11l2-5h10l2 5v5", "M3 16h18v2H3z", "M5 11h14", circle(7.5f, 14f, 0.6f), circle(16.5f, 14f, 0.6f))
     val CallEnd = icon(filled = listOf(
         "M12 9.5c-2.6 0-5.1.5-7.3 1.6-.7.3-1.1 1-1.1 1.8v2.3c0 .8.8 1.3 1.5 1.1l2.9-.9c.6-.2 1-.7 1-1.4v-1.6c1-.3 2-.4 3-.4s2 .1 3 .4V14c0 .6.4 1.2 1 1.4l2.9.9c.7.2 1.5-.3 1.5-1.1v-2.3c0-.8-.4-1.5-1.1-1.8-2.2-1.1-4.7-1.6-7.3-1.6z"
@@ -212,6 +214,8 @@ object CarIcons {
     /** Restaurants: a fork and a knife. */
     val Restaurant = icon("M7 3v18", "M4 3v5a3 3 0 0 0 6 0V3", "M17 21V3c-2 1-3 4-3 8h3")
     /** Directions: a turn arrow in a road sign's diamond. */
+    /** The way to go, a navigation arrow pointing up (the GO tile). */
+    val NavArrow = icon("M12 3l7 18-7-4-7 4z")
     val Directions = icon("M12 2.5l9.5 9.5-9.5 9.5L2.5 12z", "M9 15v-3a2 2 0 0 1 2-2h4", "M13 8l2 2-2 2")
     /** The map's layers: two sheets stacked. */
     val Layers = icon("M12 3l9 5-9 5-9-5z", "M3 13l9 5 9-5")

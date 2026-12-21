@@ -36,6 +36,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.simoneluconi.betterauto.ui.phone.CallRed
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -398,33 +401,34 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The voice guidance during a trip, above the rest so nothing moves when it comes
                 if (places.isNotEmpty()) {
-                    MapButton(guidance.icon(), stringResource(R.string.nav_voice), BUTTON_SIZE, CircleShape) {
+                    MapButton(guidance.icon(), stringResource(R.string.nav_voice), BUTTON_SIZE, CircleShape, dark = true) {
                         settings.setGuidanceVoice(guidance.next())
                     }
                 }
-                // A bump or pothole just passed: right above the search, so it is found by feel
-                if (reportsOn) {
-                    MapButton(CarIcons.RoadHazard, stringResource(R.string.map_report), BUTTON_SIZE, CircleShape) {
-                        reportAt = SystemClock.elapsedRealtime()
-                    }
-                }
-                // North up or the way the car goes, on a trip too (the way back from north up); the needle in the
-                // accent while north stays up
-                val north = orientation == MapOrientation.NORTH
-                MapButton(CarIcons.Compass, stringResource(R.string.settings_map_orientation), BUTTON_SIZE, CircleShape, if (north) colors.accent else colors.text) {
-                    settings.setMapOrientation(if (north) MapOrientation.HEADING else MapOrientation.NORTH)
-                }
-                if (browse) {
-                    DirectionsButton { openPanel(null) }
-                } else {
-                    MapButton(CarIcons.Search, stringResource(R.string.nav_destinations), BUTTON_SIZE, CircleShape) { openPanel(null) }
-                }
-                // Not clipped: the focus ring of either button is drawn just outside the pill
+                // One tall pill of glass, the buttons split by hairlines: clear while browsing, the darker floating glass
+                // while driving, over a busy map going by. Not clipped: the focus ring of each button is drawn just outside it
                 Column(
-                    Modifier.shadow(6.dp, RoundedCornerShape(BUTTON_SIZE / 2), clip = false).glass(RoundedCornerShape(BUTTON_SIZE / 2)) { it.glass },
+                    Modifier.glass(RoundedCornerShape(BUTTON_SIZE / 2)) { if (browse) it.surface else it.glass },
                 ) {
+                    val line = @Composable { Box(Modifier.width(BUTTON_SIZE).padding(horizontal = 14.dp).height(1.dp).background(colors.line)) }
+                    // North up or the way the car goes, on a trip too (the way back from north up): a compass's N under
+                    // its red tip, the N in the accent while north stays up
+                    val north = orientation == MapOrientation.NORTH
+                    NorthButton(north) { settings.setMapOrientation(if (north) MapOrientation.HEADING else MapOrientation.NORTH) }
+                    line()
+                    // A bump or pothole just passed: right above the search, so it is found by feel
+                    if (reportsOn) {
+                        MapButton(CarIcons.RoadHazard, stringResource(R.string.map_report), BUTTON_SIZE, null) { reportAt = SystemClock.elapsedRealtime() }
+                        line()
+                    }
+                    if (browse) {
+                        MapButton(CarIcons.Directions, stringResource(R.string.map_directions), BUTTON_SIZE, null, colors.map.route) { openPanel(null) }
+                    } else {
+                        MapButton(CarIcons.Search, stringResource(R.string.nav_destinations), BUTTON_SIZE, null) { openPanel(null) }
+                    }
+                    line()
                     MapButton(CarIcons.Plus, stringResource(R.string.map_zoom_in), BUTTON_SIZE, null) { zoomBy(state, 1.0) }
-                    Box(Modifier.width(BUTTON_SIZE).padding(horizontal = 12.dp).height(1.dp).background(colors.line))
+                    line()
                     MapButton(CarIcons.Minus, stringResource(R.string.map_zoom_out), BUTTON_SIZE, null) { zoomBy(state, -1.0) }
                 }
             }
@@ -569,34 +573,32 @@ private fun zoomBy(state: CarMapState, step: Double) {
 
 /** A button over the map, for touch and the knob alike. [shape]: its own round background, else none (in a pill). */
 @Composable
-private fun MapButton(icon: ImageVector, label: String, size: Dp, shape: Shape?, tint: Color = LocalCarColors.current.text, onTap: () -> Unit) {
+private fun MapButton(icon: ImageVector, label: String, size: Dp, shape: Shape?, tint: Color = LocalCarColors.current.text, dark: Boolean = false, onTap: () -> Unit) {
     val colors = LocalCarColors.current
     Box(
         Modifier
             .size(size)
             .carClickable(shape ?: CircleShape, label, onClick = onTap)
-            .then(if (shape != null) Modifier.shadow(6.dp, shape, clip = false).glass(shape) { it.glass } else Modifier),
+            .then(if (shape != null) Modifier.glass(shape) { if (dark) it.glass else it.surface } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         CarIcon(icon, tint, Modifier.size(30.dp))
     }
 }
 
-/** Where to go: the square button of a phone's maps app, glass like the others, its sign and edge in the accent. */
+/** The map's way up, as a compass: a red tip over an N, the N in the accent while north stays up. */
 @Composable
-private fun DirectionsButton(onTap: () -> Unit) {
+private fun NorthButton(north: Boolean, onTap: () -> Unit) {
     val colors = LocalCarColors.current
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        Modifier
-            .size(BUTTON_SIZE)
-            .shadow(6.dp, shape, clip = false)
-            .carClickable(shape, stringResource(R.string.map_directions), onClick = onTap)
-            .glass(shape) { it.glass }
-            .border(2.dp, colors.accent, shape),
-        contentAlignment = Alignment.Center,
+    Column(
+        Modifier.size(BUTTON_SIZE).carClickable(CircleShape, stringResource(R.string.settings_map_orientation), onClick = onTap),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        CarIcon(CarIcons.Directions, colors.accent, Modifier.size(34.dp))
+        Canvas(Modifier.size(14.dp, 10.dp)) {
+            drawPath(Path().apply { moveTo(size.width / 2, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }, CallRed)
+        }
+        CarLabel("N", 19.sp, if (north) colors.accent else colors.text, weight = FontWeight.Bold)
     }
 }
 

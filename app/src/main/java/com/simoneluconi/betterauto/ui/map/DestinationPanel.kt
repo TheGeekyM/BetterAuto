@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -519,7 +520,7 @@ private fun same(a: Destination, b: Destination) = distanceM(a.latitude, a.longi
 
 /** One choice in the panel: an icon in a circle, its title and a line under it. */
 @Composable
-internal fun PanelRow(icon: ImageVector, title: String, detail: String?, modifier: Modifier, asking: Boolean = false, onClick: () -> Unit) {
+internal fun PanelRow(icon: ImageVector, title: String, detail: String?, modifier: Modifier, asking: Boolean = false, go: Boolean = false, onClick: () -> Unit) {
     val colors = LocalCarColors.current
     val shape = RoundedCornerShape(20.dp)
     Row(
@@ -539,6 +540,17 @@ internal fun PanelRow(icon: ImageVector, title: String, detail: String?, modifie
         Column(Modifier.weight(1f)) {
             CarLabel(title, 20.sp, if (asking) colors.onFill else colors.text, weight = FontWeight.Bold, maxLines = 2, shrinkToFit = true)
             detail?.let { CarLabel(it, 16.sp, if (asking) colors.onFill else colors.text2, maxLines = 2) }
+        }
+        // A blue GO tile, the route's blue: the whole row is what goes, this says so
+        if (go) {
+            Column(
+                Modifier.size(60.dp).background(colors.map.route, RoundedCornerShape(14.dp)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                CarIcon(CarIcons.NavArrow, Color.White, Modifier.size(24.dp))
+                CarLabel(stringResource(R.string.map_go), 14.sp, Color.White, weight = FontWeight.Bold)
+            }
         }
     }
 }

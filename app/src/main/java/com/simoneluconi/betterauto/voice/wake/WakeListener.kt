@@ -238,7 +238,7 @@ object WakeListener {
                     main.post(::wake)
                     continue
                 }
-                if (final && WakeMatcher.bare(text)) EventLog.log("Wake: near miss “$text”, not on its own")
+                if (final && WakeMatcher.bare(text)) EventLog.log("Wake: near miss “$text”, not on its own (${surround.describe()})")
                 // Where the driver's own "batata" lands when it misses; quiet around it, so not every "better" in talk
                 if (final && WakeMatcher.bareNearMiss(text) && surround.alone(spanMs(json))) EventLog.log("Wake: near miss “$text” on its own")
                 if (final && text.isNotEmpty()) {

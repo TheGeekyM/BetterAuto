@@ -52,6 +52,8 @@ import android.view.ViewOutlineProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -265,6 +267,19 @@ class CarMapState(private var defaultZoom: Double, private val tilt: Double) {
         zoomChosen = false
         zoom = speedZoom()
         map?.let { camera(it, animate = true) }
+    }
+
+    /**
+     * The N tapped, north up or heading up: following, the camera turns at once; a map moved by hand turns to north
+     * where it is, or comes back to the car for heading up (the car's way up has no meaning away from it).
+     */
+    fun orientationChanged() {
+        val map = map ?: return
+        when {
+            following -> camera(map, animate = true)
+            orientation == MapOrientation.NORTH -> map.animateCamera(CameraUpdateFactory.bearingTo(0.0), CAMERA_MS.toInt())
+            else -> recenter()
+        }
     }
 
     /** The driver picked another default zoom: the map goes there at once. */
@@ -556,6 +571,16 @@ fun CarMap(
         MapLocation.fix.filterNotNull().collect { state.onSpeed(it.speedMs, autoZoom) }
     }
 
+    // The car's heading and the map's: which side of the driver's own 3D car the camera sees
+    var carBearing by remember { mutableFloatStateOf(0f) }
+    var mapBearing by remember { mutableFloatStateOf(0f) }
+    DisposableEffect(style) {
+        val map = state.map
+        val turned = MapLibreMap.OnCameraMoveListener { map?.let { mapBearing = it.cameraPosition.bearing.toFloat() } }
+        map?.addOnCameraMoveListener(turned)
+        onDispose { map?.removeOnCameraMoveListener(turned) }
+    }
+
     LaunchedEffect(style) {
         val map = state.map ?: return@LaunchedEffect
         if (style == null) return@LaunchedEffect
@@ -570,6 +595,7 @@ fun CarMap(
             // On the route, or else on the road, when the GPS is just a few metres beside it
             val shown = Navigation.snapToRoute(fix) ?: RoadInfo.snap(fix) ?: fix
             state.onBearing(shown.bearing)
+            shown.bearing?.let { carBearing = it }
             val jumped = lastShown?.let { CarMapState.jumped(it, shown) } ?: false
             lastShown = shown
             val location = shown.toLocation()
@@ -841,9 +867,15 @@ fun CarMap(
     val ambient = LocalAmbient.current
     val carIcon by LauncherSettings.get(context).carIcon.collectAsStateWithLifecycle()
     // A 3D car: seen from behind while the map leans back, from above while it is flat
-    val tilted = carIcon != CarIcon.ARROW && state.tilted
-    val puckPictures = remember(context, arrow, night, ambient.accent, carIcon, tilted) {
-        PuckPictures(context, arrow.value, ambient.settled(night), carIcon, tilted)
+    // (the driver's own photo of the car is from above only: it stays flat on the road)
+    val ownPhoto = remember(context, carIcon) { ownPhotoOf(carIcon)?.let { com.simoneluconi.betterauto.ui.vehicle.ownCarPhoto(context, it) != null } == true }
+    val tilted = carIcon != CarIcon.ARROW && state.tilted && !ownPhoto
+    // The driver's own 3D model all around: the side the camera sees, standing up facing it, a new picture every 5°
+    val turning = remember(context, carIcon) { ownModelOf(carIcon)?.let { com.simoneluconi.betterauto.ui.vehicle.ownCarModelTurned(context, it, 0) != null } == true }
+    val turn by remember(turning) { derivedStateOf { if (turning) Math.floorMod(((carBearing - mapBearing) / TURN_STEP).roundToInt(), TURNS) else -1 } }
+    val puckPictures = remember(context, arrow, night, ambient.accent, carIcon, tilted, turn) {
+        // Bigger than the arrow: a car standing up shows less of itself than one seen from above
+        PuckPictures(context, arrow.value * if (turning) TURNING_SIZE else 1f, ambient.settled(night), carIcon, tilted, turn)
     }
     LaunchedEffect(style, puckPictures, puckLook) {
         val loaded = style ?: return@LaunchedEffect
@@ -883,12 +915,16 @@ fun CarMap(
         }
     }
 
+    // A change of the way up (the N) also turns a map moved by hand, which the camera alone leaves as it is
+    var shownOrientation by remember { mutableStateOf(orientation) }
     LaunchedEffect(style, orientation) {
-        state.map?.takeIf { style != null }?.let { state.camera(it, animate = true) }
+        val map = state.map?.takeIf { style != null } ?: return@LaunchedEffect
+        if (orientation == shownOrientation) state.camera(map, animate = true) else state.orientationChanged()
+        shownOrientation = orientation
     }
 
-    LaunchedEffect(style, orientation, state.following, tilted) {
-        style?.let { alignArrow(it, state.following && orientation == MapOrientation.HEADING, standing = tilted) }
+    LaunchedEffect(style, orientation, state.following, tilted, turning) {
+        style?.let { alignArrow(it, state.following && orientation == MapOrientation.HEADING, standing = tilted, turning = turning) }
     }
 
     // A map moved by hand comes back to the car once the driver leaves it alone
@@ -1373,8 +1409,17 @@ private const val FIRST_LABEL = "label_road"
  * by hand) it turns with the car's heading. On the location component's own layers (LocationComponentConstants),
  * once it made them.
  */
-private fun alignArrow(style: Style, locked: Boolean, standing: Boolean = false) {
+private fun alignArrow(style: Style, locked: Boolean, standing: Boolean = false, turning: Boolean = false) {
     for (layer in listOf("mapbox-location-foreground-layer", "mapbox-location-background-layer")) {
+        // A car drawn from every side stands facing the camera, never turned: its picture already shows the heading
+        if (turning) {
+            style.getLayer(layer)?.setProperties(
+                PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconRotate(0f),
+            )
+            continue
+        }
         style.getLayer(layer)?.setProperties(
             // A 3D car seen from behind stands up, facing the camera (it was drawn at the map's tilt); else flat on the road
             PropertyFactory.iconPitchAlignment(if (standing && locked) Property.ICON_PITCH_ALIGNMENT_VIEWPORT else Property.ICON_PITCH_ALIGNMENT_MAP),
@@ -1456,7 +1501,7 @@ private fun puckLooks(): Flow<PuckLook> =
         .distinctUntilChanged()
 
 /** The arrow's pictures for one theme and size, each drawn the first time it is shown (an estimate has two frames). */
-private class PuckPictures(private val context: Context, private val sizeDp: Float, colors: CarColors, private val icon: CarIcon = CarIcon.ARROW, private val tilted: Boolean = false) {
+private class PuckPictures(private val context: Context, private val sizeDp: Float, colors: CarColors, private val icon: CarIcon = CarIcon.ARROW, private val tilted: Boolean = false, private val turn: Int = -1) {
     private val accent = colors.map.car.toArgb()
     private val ink = colors.onAccent.toArgb()
     private val grey = colors.map.puck.toArgb()
@@ -1464,7 +1509,7 @@ private class PuckPictures(private val context: Context, private val sizeDp: Flo
 
     operator fun get(look: PuckLook, frame: Int): Bitmap =
         drawn.getOrPut(look.ordinal * 2 + frame) {
-            puckBitmap(context, sizeDp, look, frame == 0, accent, ink, grey, icon, tilted)
+            puckBitmap(context, sizeDp, look, frame == 0, accent, ink, grey, icon, tilted, turn)
         }
 }
 
@@ -1476,7 +1521,7 @@ private class PuckPictures(private val context: Context, private val sizeDp: Flo
  * small notch toward the heading. [PuckLook.ESTIMATED]: dimmed, a dashed edge, its glow bright or faint ([glowHigh],
  * the two frames of the pulse). [PuckLook.LAST_KNOWN]: hollow, in [grey], no glow.
  */
-private fun puckBitmap(context: Context, sizeDp: Float, look: PuckLook, glowHigh: Boolean, accent: Int, ink: Int, grey: Int, icon: CarIcon = CarIcon.ARROW, tilted: Boolean = false): Bitmap {
+private fun puckBitmap(context: Context, sizeDp: Float, look: PuckLook, glowHigh: Boolean, accent: Int, ink: Int, grey: Int, icon: CarIcon = CarIcon.ARROW, tilted: Boolean = false, turn: Int = -1): Bitmap {
     val metrics = context.resources.displayMetrics
     val size = (sizeDp * metrics.density).roundToInt().coerceAtLeast(16)
     // The car screen's density, not the phone's: MapLibre sizes the image by it
@@ -1503,7 +1548,7 @@ private fun puckBitmap(context: Context, sizeDp: Float, look: PuckLook, glowHigh
         paint.shader = null
     }
 
-    val car = carPicture(context, icon, tilted)
+    val car = carPicture(context, icon, tilted, turn)
     if (car != null) {
         // Dimmed for an estimate, grey and faint for the last known place
         val shown = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
@@ -1514,7 +1559,13 @@ private fun puckBitmap(context: Context, sizeDp: Float, look: PuckLook, glowHigh
             }
             if (look == PuckLook.LAST_KNOWN) colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
         }
-        canvas.drawBitmap(car, null, RectF(0f, 0f, s, s), shown)
+        // The renders fill the square; a photo (not square) is fitted by its length, as long as the rendered cars
+        val at = if (car.width == car.height) RectF(0f, 0f, s, s) else {
+            val h = s * PHOTO_LENGTH
+            val w = h * car.width / car.height
+            RectF(c - w / 2, c - h / 2, c + w / 2, c + h / 2)
+        }
+        canvas.drawBitmap(car, null, at, shown)
         return bitmap
     }
 
@@ -1574,17 +1625,37 @@ private fun puckBitmap(context: Context, sizeDp: Float, look: PuckLook, glowHigh
 
 /**
  * The 3D car's picture (rendered by scripts/render_cars.py): from straight above for a flat map, from behind at the
- * map's tilt for a tilted one; null for the arrow.
+ * map's tilt for a tilted one; null for the arrow. The SUVs are the driver's photos of the car when the build has them;
+ * the driver's own models are seen from the side the map's camera sees ([turn], from behind when not known).
  */
-private fun carPicture(context: Context, icon: CarIcon, tilted: Boolean): Bitmap? {
+private fun carPicture(context: Context, icon: CarIcon, tilted: Boolean, turn: Int = -1): Bitmap? {
+    ownPhotoOf(icon)?.let { black -> com.simoneluconi.betterauto.ui.vehicle.ownCarPhoto(context, black)?.let { return it } }
+    ownModelOf(icon)?.let { car -> com.simoneluconi.betterauto.ui.vehicle.ownCarModelTurned(context, car, turn.coerceAtLeast(0))?.let { return it } }
     val id = when (icon) {
         CarIcon.ARROW -> return null
         CarIcon.CAR -> if (tilted) R.drawable.car_sedan_tilt else R.drawable.car_sedan_top
         CarIcon.SUV -> if (tilted) R.drawable.car_suv_tilt else R.drawable.car_suv_top
-        CarIcon.SPORT -> if (tilted) R.drawable.car_sport_tilt else R.drawable.car_sport_top
+        CarIcon.SPORT, CarIcon.COUPE, CarIcon.MUSCLE, CarIcon.RACER -> if (tilted) R.drawable.car_sport_tilt else R.drawable.car_sport_top
+        CarIcon.SUV_WHITE -> if (tilted) R.drawable.car_suv_white_tilt else R.drawable.car_suv_white_top
     }
     return BitmapFactory.decodeResource(context.resources, id, BitmapFactory.Options().apply { inScaled = false })
 }
+
+/** The folder of the driver's own model a look is (assets/vehicle/<folder>), null for the other looks. */
+private fun ownModelOf(icon: CarIcon): String? = when (icon) {
+    CarIcon.COUPE, CarIcon.MUSCLE, CarIcon.RACER -> icon.name.lowercase(java.util.Locale.ROOT)
+    else -> null
+}
+
+/** Which of the driver's photos an SUV is: true the black one, false the white one; null for the other looks. */
+private fun ownPhotoOf(icon: CarIcon): Boolean? = when (icon) {
+    CarIcon.SUV -> true
+    CarIcon.SUV_WHITE -> false
+    else -> null
+}
+
+/** The share of the picture a car photo's length takes, as the rendered cars (4.7 m in 5.6 m). */
+private const val PHOTO_LENGTH = 0.84f
 
 /** The arrowhead: tip, back corners and the notch between them, centred on the picture. */
 private fun arrowPath(s: Float) = Path().apply {
@@ -1981,6 +2052,11 @@ private const val RING_TOP_ZOOM = 24
 private const val RING_LAT_STEP = 1.0
 /** Each half of the estimate's pulse. */
 private const val PULSE_MS = 800L
+
+/** The driver's own 3D car on the map: one picture every [TURN_STEP] degrees, [TURNS] all around. */
+private const val TURN_STEP = 5f
+private const val TURNS = 72
+private const val TURNING_SIZE = 1.5f
 private const val SHIELD_RADIUS_DP = 7f
 private const val CAMERA_ICON_DP = 38f
 private const val CAMERA_MIN_ZOOM = 11f
@@ -2014,8 +2090,10 @@ fun CarIconSheet(onClose: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             CarLabel(stringResource(R.string.settings_car_icon), 21.sp, colors.text, weight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                CarIcon.entries.forEachIndexed { i, icon ->
+            // Two rows: eight looks are too many for one across the screen
+            CarIcon.entries.chunked(4).forEachIndexed { r, looks -> Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                looks.forEachIndexed { j, icon ->
+                    val i = r * 4 + j
                     val label = stringResource(carIconLabel(icon))
                     val picture = remember(icon, colors.map.car) {
                         puckBitmap(context, 96f, PuckLook.MOVING, false, colors.map.car.toArgb(), colors.onAccent.toArgb(), colors.map.puck.toArgb(), icon, tilted = true).asImageBitmap()
@@ -2033,7 +2111,7 @@ fun CarIconSheet(onClose: () -> Unit) {
                         CarLabel(label, 19.sp, colors.text, weight = FontWeight.Bold)
                     }
                 }
-            }
+            } }
         }
     }
 }

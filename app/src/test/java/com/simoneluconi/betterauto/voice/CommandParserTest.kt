@@ -87,6 +87,10 @@ class CommandParserTest {
         assertEquals(VoiceCommand.Play("عمرو دياب"), arabic.parse("شغل عمرو دياب"))
         assertEquals(VoiceCommand.Resume, arabic.parse("شغل الأغاني"))
         assertEquals(VoiceCommand.Pause, arabic.parse("وقف"))
+        // As Gemini writes them (punctuation, the driver's "um"): run without Claude
+        assertEquals(VoiceCommand.Pause, arabic.parse("وقف الأغاني."))
+        assertEquals(VoiceCommand.Next, arabic.parse("الأغنية اللي بعدها."))
+        assertEquals(VoiceCommand.AcPower(true), arabic.parse("شغل التكييف."))
         assertEquals(VoiceCommand.Next, arabic.parse("الأغنية اللي بعدها"))
         assertEquals(VoiceCommand.Open(Section.MAP), arabic.parse("افتح الخريطة"))
         assertEquals(VoiceCommand.EndNavigation, arabic.parse("الغي الملاحة"))

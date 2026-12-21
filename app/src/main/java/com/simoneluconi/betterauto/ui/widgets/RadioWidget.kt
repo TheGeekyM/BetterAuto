@@ -113,8 +113,8 @@ fun RadioWidget(modifier: Modifier = Modifier) {
         modifier
             .glass(RoundedCornerShape(32.dp))
             .clip(RoundedCornerShape(32.dp))
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 16.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -216,8 +216,10 @@ private fun RadioPlayer(radio: RadioState, width: Dp, height: Dp, main: Boolean 
     val cover = minOf(height, width * 0.42f).takeIf { it >= 90.dp }
     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
         cover?.let { RadioCover(radio.status == Radio.Status.PLAYING, radio.status == Radio.Status.CONNECTING, it) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (height < 200.dp) 8.dp else 16.dp)) {
-            CarLabel(station.name, if (height < 200.dp) 26.sp else 40.sp, colors.text, weight = FontWeight.Bold, maxLines = 2)
+        // The buttons are measured first: the name and its line take what they leave
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (height < 200.dp) 8.dp else 16.dp, Alignment.CenterVertically)) {
+          Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(if (height < 200.dp) 4.dp else 16.dp)) {
+            CarLabel(station.name, if (height < 200.dp) 24.sp else 40.sp, colors.text, weight = FontWeight.Bold, maxLines = if (height < 200.dp) 1 else 2)
             val line = when (radio.status) {
                 Radio.Status.CONNECTING -> stringResource(R.string.radio_connecting)
                 Radio.Status.PLAYING -> stringResource(R.string.radio_live)
@@ -233,7 +235,8 @@ private fun RadioPlayer(radio: RadioState, width: Dp, height: Dp, main: Boolean 
                 }
                 CarLabel(line, if (height < 200.dp) 18.sp else 22.sp, lineColor, maxLines = 1)
             }
-            RadioTransport(radio, playSize = (height * 0.28f).coerceIn(60.dp, 140.dp), main = main)
+          }
+            RadioTransport(radio, playSize = (height * 0.45f).coerceIn(60.dp, 140.dp), main = main)
         }
     }
 }
@@ -325,10 +328,12 @@ private fun coverWaves(calm: Boolean): Modifier {
 private fun RadioTransport(radio: RadioState, playSize: Dp, main: Boolean = false, glow: Boolean = false) {
     val colors = LocalCarColors.current
     val context = LocalContext.current
-    val skip = playSize * 0.78f
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val playSize = fitTransport(maxWidth, playSize)
+    val skip = playSize * SKIP_SHARE
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(transportGap(playSize), Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.carClickable(CircleShape, stringResource(R.string.radio_previous)) { Radio.previous(context) }.glassKey(CircleShape).size(skip), contentAlignment = Alignment.Center) {
-            CarIcon(CarIcons.Previous, colors.text, Modifier.size(skip * 0.42f))
+            CarIcon(CarIcons.Previous, colors.text, Modifier.size(skip * 0.5f))
         }
         val corner by animateIntAsState(if (glow || radio.on) 50 else 28, spring(dampingRatio = 0.5f, stiffness = 300f), label = "radioPlayCorner")
         val shape = RoundedCornerShape(corner)
@@ -353,12 +358,13 @@ private fun RadioTransport(radio: RadioState, playSize: Dp, main: Boolean = fals
             }
             Crossfade(icon, animationSpec = tween(180), label = "radioPlayIcon") {
                 if (it == null) LoadingSpinner(colors.text, Modifier.size(playSize * 0.42f))
-                else CarIcon(it, colors.text, Modifier.size(playSize * 0.4f))
+                else CarIcon(it, colors.text, Modifier.size(playSize * 0.46f))
             }
         }
         Box(Modifier.carClickable(CircleShape, stringResource(R.string.radio_next)) { Radio.next(context) }.glassKey(CircleShape).size(skip), contentAlignment = Alignment.Center) {
-            CarIcon(CarIcons.Next, colors.text, Modifier.size(skip * 0.42f))
+            CarIcon(CarIcons.Next, colors.text, Modifier.size(skip * 0.5f))
         }
+    }
     }
 }
 

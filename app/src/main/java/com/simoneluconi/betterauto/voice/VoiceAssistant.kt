@@ -1681,6 +1681,14 @@ object VoiceAssistant {
                 closeQuietly("the driver is done")
                 return@launch
             }
+            // A fixed command in Gemini's words (pause, next, the A/C): run now, Claude would only take 2 s to agree
+            val fixed = parser.parse(text)?.takeIf { route?.localFirst == true && Brain.fastPath(it, recentPlaces()) }
+            if (fixed != null) {
+                EventLog.log("Voice online: fast path on Gemini's words, ${fixed::class.simpleName} ${SystemClock.elapsedRealtime() - start} ms after the end of speech")
+                memory.add(text, "[${fixed::class.simpleName}]")
+                execute(fixed)
+                return@launch
+            }
             // Gemini's words under the ring at once, while Claude decides
             _state.value = VoiceState.Searching(text, "")
             // The contacts' names let Claude match a name heard in another script; capped (they go to Anthropic)

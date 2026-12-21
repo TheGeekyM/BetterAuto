@@ -466,20 +466,20 @@ private fun Pill(label: String, onClick: () -> Unit) {
 }
 
 /** "Tue 18:40 · Via Roma → Corso Italia". */
-private fun tripWhen(context: Context, trip: TripRecord): String {
+internal fun tripWhen(context: Context, trip: TripRecord): String {
     val route = listOfNotNull(trip.from, trip.to).distinct().joinToString(" → ")
     val time = whenText(context, trip.start)
     return if (route.isEmpty()) time else "$time · $route"
 }
 
 /** The time, with the date when not today. */
-private fun whenText(context: Context, at: Long): String {
+internal fun whenText(context: Context, at: Long): String {
     val flags = DateUtils.FORMAT_SHOW_TIME or if (DateUtils.isToday(at)) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL
     return DateUtils.formatDateTime(context, at, flags)
 }
 
 /** "Parked since 18:40" under the road (or the time alone when the road had no name). */
-private fun parkedSince(context: Context, car: ParkedCar): String = context.getString(R.string.assist_parked_card_time, whenText(context, car.at))
+internal fun parkedSince(context: Context, car: ParkedCar): String = context.getString(R.string.assist_parked_card_time, whenText(context, car.at))
 
 private fun periodLabel(period: LogPeriod) = when (period) {
     LogPeriod.TODAY -> R.string.care_period_today
