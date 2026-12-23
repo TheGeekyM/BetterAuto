@@ -273,7 +273,10 @@ private fun Examples(examples: List<String>) {
         examples.forEach { example ->
             val arabic = example.any { it in '\u0600'..'\u06FF' }
             Row(
-                Modifier.glass(CircleShape) { it.glass }.padding(horizontal = 20.dp, vertical = 12.dp),
+                // Tapped: done as if said (a tap beside it still closes the assistant)
+                Modifier.glass(CircleShape) { it.glass }
+                    .carClickable(CircleShape, example) { VoiceAssistant.tapped(example) }
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {

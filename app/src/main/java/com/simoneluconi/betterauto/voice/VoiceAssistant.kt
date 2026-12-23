@@ -378,7 +378,7 @@ object VoiceAssistant {
             NowPlaying.pause()
         }
         Speech.stop()
-        // A greeting first, as Siri does, and only then the microphone: it would hear the greeting in the car's speakers
+        // A one-word "mm?" first, as Siri does, and only then the microphone: it would hear the greeting in the car's speakers
         val started = startedAt
         _state.value = VoiceState.Listening("", 0f, false, hint())
         if (follow != null) {
@@ -461,6 +461,17 @@ object VoiceAssistant {
     fun preview(state: VoiceState) {
         callNumber = null
         _state.value = state
+    }
+
+    /** A suggestion under the ring tapped while it listens: done as if it had been said. */
+    fun tapped(example: String) {
+        if (_state.value !is VoiceState.Listening) return
+        val command = parser.parse(example) ?: return
+        EventLog.log("Voice: suggestion tapped, ${command::class.simpleName}")
+        stopRecognition()
+        heard = example
+        memory.add(example, "[${command::class.simpleName}]")
+        execute(command)
     }
 
     fun cancel() {
@@ -974,11 +985,12 @@ object VoiceAssistant {
                 val wait = if (NowPlaying.searchByLookup) LOOKUP_CHECK_MS else SEARCH_CHECK_MS
                 val ok = NowPlaying.playFromSearch(command.query)
                 done(if (ok) voiceText(R.string.voice_playing, command.query) else voiceText(R.string.voice_no_player))
-                // The player says nothing when the search finds nothing: no music, or the same song, means not found
+                // The player says nothing when the search finds nothing: the same song (or still none) means not found.
+                // A new song counts even paused: the driver may have paused it already
                 if (ok) {
                     main.postDelayed({
                         val now = NowPlaying.track.value
-                        if (!NowPlaying.isPlaying || now?.title == before) {
+                        if (now?.title == before) {
                             EventLog.log("Voice: search gave nothing to play")
                             // Not asked again: the player may be on something else by now
                             reply(VoiceState.Done(heard, voiceText(R.string.voice_track_not_found, command.query), understood = false), FollowUp.Kind.FINAL, speak = true)
@@ -1542,33 +1554,8 @@ object VoiceAssistant {
 
     // ---- Online --------------------------------------------------------------------------------------------------
 
-    /** Greetings made by the Gemini voice, kept for the next turns (one round trip, then instant). */
-    private val greetings = java.util.concurrent.ConcurrentHashMap<String, Pair<ShortArray, Int>>()
-
-    /**
-     * The greeting before the microphone opens: a recorded one for the time of day with the driver's name when the
-     * build has it ("morning.p1.ogg"), else online one made by the Gemini voice ("صباح الخير يا …", made in the
-     * background the first time, so that turn uses a plain recording), else any recorded greeting. False: none.
-     */
-    private fun greet(then: () -> Unit): Boolean {
-        val part = Persona.dayPart(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
-        if (Speech.greet(appContext, part.key, then)) return true
-        val settings = LauncherSettings.get(appContext)
-        if (route?.cloud == true && settings.voiceReplies.value) {
-            val who = Persona.callName(settings.driverName.value, settings.nicknames.value)
-            val arabic = AppLocales.voice(appContext).language == "ar"
-            val voice = settings.geminiVoice.value.apiName
-            val id = "${part.key}|$voice|$who|$arabic"
-            greetings[id]?.let { (pcm, rate) ->
-                CloudSpeech.playGreeting(pcm, rate, then)
-                return true
-            }
-            scope.launch(Dispatchers.IO) {
-                CloudSpeech.synthesize(AiKeys.gemini(appContext), voice, Persona.greeting(part, who, arabic), arabic)?.let { greetings[id] = it }
-            }
-        }
-        return Speech.greet(appContext) { then() }
-    }
+    /** One word before the microphone opens, as Siri's "mm?" ("اها؟", "ممم؟"); false: none recorded. */
+    private fun greet(then: () -> Unit): Boolean = Speech.greet(appContext, then = then)
 
     private fun hasKeys() = AiKeys.hasBoth(appContext)
 
@@ -1650,6 +1637,8 @@ object VoiceAssistant {
         val transcription = stt ?: return fallBack(offline, NOTHING_RECORDED)
         val id = turn
         val start = vadEndAt.takeIf { it > 0 } ?: SystemClock.elapsedRealtime()
+        // What the phone's own recognizer heard: often right where Gemini isn't ("عاملة" heard as "عمل")
+        val phone = heard
         stopRecognition()
         // Only the ring while it thinks, with what was heard under it
         _state.value = VoiceState.Searching(heard, "")
@@ -1669,7 +1658,8 @@ object VoiceAssistant {
                 fallBack(offline, NOTHING_HEARD_ONLINE)
                 return@launch
             }
-            heard = text
+            // The screen keeps the phone's words when it had some; Gemini's otherwise
+            heard = phone.ifBlank { text }
             // An answer to a question may be a dictated message: only its length is logged (answerQuestion)
             if (question == null) EventLog.log("Voice online: Gemini heard \"$text\"")
             if (question != null) {
@@ -1689,20 +1679,23 @@ object VoiceAssistant {
                 execute(fixed)
                 return@launch
             }
-            // Gemini's words under the ring at once, while Claude decides
-            _state.value = VoiceState.Searching(text, "")
+            // The words under the ring at once, while Claude decides
+            _state.value = VoiceState.Searching(heard, "")
+            // Both hearings for Claude when they differ: it picks what makes sense
+            val asked = if (phone.isBlank() || CommandParser.normalize(phone) == CommandParser.normalize(text)) text
+                else "$text\n(the phone's own recognizer heard: \"$phone\")"
             // The contacts' names let Claude match a name heard in another script; capped (they go to Anthropic)
             val names = contacts.take(MAX_CONTACTS_ONLINE).map { it.name }
             val result = try {
                 withContext(Dispatchers.IO) {
                     val persona = Persona.prompt(settings.driverName.value, settings.nicknames.value)
-                    claude.decide(AiKeys.anthropic(appContext), settings.claudeModel.value.id, text, names, memory.history(), parser::callCommand, persona) {
+                    claude.decide(AiKeys.anthropic(appContext), settings.claudeModel.value.id, asked, names, memory.history(), parser::callCommand, persona) {
                         EventLog.log("Voice online: Claude's first token ${SystemClock.elapsedRealtime() - start} ms after the end of speech")
                     }
                 }
             } catch (e: Exception) {
                 // Claude failed or took too long: the phone's parser on Gemini's (better) words
-                if (current()) fallBack(parser.parse(text) ?: offline, "Claude failed: ${e.message}")
+                if (current()) fallBack(parser.parse(text) ?: offline, "Claude failed: ${e.message} (${e.cause})", online = true)
                 return@launch
             }
             if (!current()) return@launch
@@ -1722,7 +1715,8 @@ object VoiceAssistant {
     }
 
     /** An online step failed: the phone's own command when it has one, else a miss, else listening again offline. */
-    private fun fallBack(command: VoiceCommand?, why: String) {
+    /** [online]: Claude itself failed (not the speech), so a sentence with no command says so instead of "I didn't get it". */
+    private fun fallBack(command: VoiceCommand?, why: String, online: Boolean = false) {
         EventLog.log("Voice: offline fallback ($why)")
         // A question takes what the phone heard, or nothing
         if (question != null) return answerQuestion(heard)
@@ -1733,6 +1727,11 @@ object VoiceAssistant {
         _online.value = false
         when {
             command != null -> execute(command)
+            heard.isNotBlank() && online -> {
+                stopRecognition()
+                Speech.cancelTone()
+                reply(VoiceState.Done(heard, voiceText(R.string.voice_online_failed), understood = false), FollowUp.Kind.MISSED, speak = true)
+            }
             heard.isNotBlank() -> notUnderstoodOnline()
             else -> listenAgainOffline(nothingHeard = why == NOTHING_RECORDED || why == NOTHING_HEARD_ONLINE)
         }

@@ -3,6 +3,7 @@ package com.simoneluconi.betterauto.voice
 import com.simoneluconi.betterauto.settings.Section
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CommandParserTest {
@@ -184,5 +185,14 @@ class CommandParserTest {
         // Fillers alone close nothing
         assertNull(parser.parse("no"))
         assertNull(parser.parse("thanks"))
+    }
+
+    @Test
+    fun `the suggestions under the assistant are commands when tapped`() {
+        assertTrue(parser.parse("شغّل عمرو دياب") is VoiceCommand.Play)
+        assertEquals(VoiceCommand.Call(listOf("Mario Rossi"), null), parser.parse("كلم Mario Rossi"))
+        assertEquals(VoiceCommand.Pause, parser.parse("وقف"))
+        assertTrue(parser.parse("play Amr Diab") is VoiceCommand.Play)
+        assertEquals(VoiceCommand.Pause, parser.parse("pause"))
     }
 }

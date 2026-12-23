@@ -133,17 +133,13 @@ object Speech {
     private var recorded: ClipPlayer? = null
 
     /**
-     * One of the recorded greetings, at random ("hi, what do you need now?"), then [then]; false
-     * when the chosen voice has none (the phone's voice, or none recorded): the caller goes on at once.
+     * One of the chosen voice's one-word answers ("ack1.ogg": "اها؟", "ممم؟"), at random, then [then]; false
+     * when it has none (the phone's voice, or none recorded): the caller goes on at once.
      */
-    fun greet(context: Context, timed: String? = null, then: () -> Unit): Boolean {
-        val folders = VoiceClips.folders(context)
-        // [timed]: a greeting for the time of day ("morning"), only when recorded; else any of the greetings of the
-        // first voice that has some (the player then finds it in that same folder)
-        val clip = if (timed != null) timed.takeIf { VoiceClips.resolve(listOf(it), folders) { f -> VoiceClips.listed(context, f) } != null } ?: return false
-            else folders.firstNotNullOfOrNull { f ->
-                VoiceClips.listed(context, f).filter { it.startsWith("greet") }.map { it.substringBefore('.') }.distinct().randomOrNull()
-            } ?: return false
+    fun greet(context: Context, then: () -> Unit): Boolean {
+        val clip = VoiceClips.folders(context).firstNotNullOfOrNull { f ->
+            VoiceClips.listed(context, f).filter { it.startsWith("ack") }.map { it.substringBefore('.') }.distinct().randomOrNull()
+        } ?: return false
         val player = recorded ?: ClipPlayer(context.applicationContext, AudioAttributes.USAGE_MEDIA).also { recorded = it }
         tts?.stop()
         // Mixed into the car's stream, the end is only known when the stream moves on; should it stall (music

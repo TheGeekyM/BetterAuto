@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.voice.cloud
 
+import com.anthropic.core.Timeout
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.anthropic.core.JsonValue
@@ -42,9 +43,11 @@ class ClaudeAgent(private val baseUrl: String? = null, private val timeoutMs: Lo
             client?.close()
             client = AnthropicOkHttpClient.builder()
                 .apiKey(key)
-                .timeout(Duration.ofMillis(timeoutMs))
-                // A voice turn can't wait for retries: on failure the phone's own parser takes over
-                .maxRetries(0)
+                // Some networks (Egypt's, both home and mobile) drop about half the connections to Anthropic while
+                // Google's go through: a connection that doesn't open in 3 s is tried again (also by the prewarm, while
+                // the driver talks), instead of hanging the whole 15 s and falling back to the phone
+                .timeout(Timeout.builder().connect(Duration.ofMillis(CONNECT_MS)).request(Duration.ofMillis(timeoutMs)).build())
+                .maxRetries(2)
                 .apply { baseUrl?.let { baseUrl(it) } }
                 .build()
             clientKey = key
@@ -228,6 +231,7 @@ class ClaudeAgent(private val baseUrl: String? = null, private val timeoutMs: Lo
 
     companion object {
         private const val MAX_ROUNDS = 3
+        private const val CONNECT_MS = 3_000L
 
         fun systemPrompt(contacts: List<String>, persona: String = ""): String = buildString {
             appendLine("You are the voice assistant of BetterAuto, the driver's car screen. You get a speech-to-text " +

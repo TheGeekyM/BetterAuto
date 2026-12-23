@@ -61,24 +61,6 @@ object CloudSpeech {
         return all to rate
     }
 
-    /** Plays a made greeting at once, then [done] (on the main thread, also when the car cuts it). */
-    fun playGreeting(samples: ShortArray, rate: Int, done: () -> Unit) {
-        val main = android.os.Handler(android.os.Looper.getMainLooper())
-        val pcm = Pcm(FloatArray(samples.size) { samples[it] / 32768f }, rate, 1)
-        if (CarVoice.play(AudioAttributes.USAGE_MEDIA, queued = false, done = done) { listOf(pcm) }) return
-        val t = AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .setBufferSizeInBytes(samples.size * 2)
-            .build()
-        t.write(samples, 0, samples.size)
-        t.play()
-        val ms = samples.size * 1000L / rate
-        WakeListener.mute(ms)
-        main.postDelayed({ runCatching { t.release() }; done() }, ms + 100)
-    }
-
     fun stop() {
         generation++
         synchronized(this) {

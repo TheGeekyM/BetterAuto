@@ -306,7 +306,12 @@ object NowPlaying {
         if (attachedToken != null) return
         val settings = LauncherSettings.get(appContext)
         val square = DEFAULT_PLAYER.takeIf { it in MediaApps.installed(appContext) }
-        (settings.pinnedApps.value.firstOrNull() ?: square ?: settings.recentApps.value.firstOrNull())?.let { open(it) }
+        // The player that played last (marked as it plays), not the first pinned one: "play" to Square did nothing
+        // for a driver listening on YouTube Music, and opening it marked Square the latest, so it stuck
+        val app = settings.recentApps.value.firstOrNull { it in MediaApps.installed(appContext) }
+            ?: settings.pinnedApps.value.firstOrNull() ?: square ?: return
+        EventLog.log("Now playing: no player open, asking $app to play")
+        open(app, mark = false, lastPlayer = true)
     }
 
     /**
@@ -329,6 +334,9 @@ object NowPlaying {
 
     /** The music player started when nothing plays and none is pinned: Square, if installed. */
     private const val DEFAULT_PLAYER = "dev.lelonio.square"
+    private const val WAKE_HOLD_MS = 15_000L
+    private const val MEDIA_KEY_WAIT_MS = 2_000L
+    private const val OPENED_SETTLE_MS = 5_000L
 
     fun previous() = controller?.seekToPrevious()
 
@@ -426,11 +434,70 @@ object NowPlaying {
         c.mediaButtonPreferences.firstOrNull { it.displayName.toString().contains(word, ignoreCase = true) }
 
     /** Switches to a media app: controls its session if active, otherwise asks it to start playing. */
-    fun open(packageName: String) {
-        LauncherSettings.get(appContext).markRecent(packageName)
+    fun open(packageName: String, mark: Boolean = true, lastPlayer: Boolean = false) {
+        if (mark) LauncherSettings.get(appContext).markRecent(packageName)
         val active = sessionManager?.let { activeSessions(it) }?.firstOrNull { it.packageName == packageName }
         if (active != null) {
             attach(active)
+            return
+        }
+        // As Android Auto does: connected to its player service, play. A media key broadcast alone wakes an app that
+        // Android then forbids to start playing from the background (YouTube Music: "startForegroundService() not allowed")
+        val service = appContext.packageManager
+            .queryIntentServices(Intent("android.media.browse.MediaBrowserService").setPackage(packageName), 0)
+            .firstOrNull()?.serviceInfo
+        if (service != null) {
+            val future = MediaController.Builder(appContext, SessionToken(appContext, ComponentName(service.packageName, service.name))).buildAsync()
+            future.addListener({
+                val c = runCatching { future.get() }
+                    .onFailure { EventLog.log("Now playing: $packageName's player did not let us in ($it), its media key instead") }
+                    .getOrNull()
+                if (c == null) {
+                    mediaKeyPlay(packageName, lastPlayer)
+                    return@addListener
+                }
+                EventLog.log("Now playing: connected to $packageName's player, play")
+                c.play()
+                // ponytail: let go after a while; by then its session is active and followed as any other
+                Handler(Looper.getMainLooper()).postDelayed({ c.release() }, WAKE_HOLD_MS)
+            }, appContext.mainExecutor)
+            return
+        }
+        mediaKeyPlay(packageName, lastPlayer)
+    }
+
+    /**
+     * Play by media key. [lastPlayer] (the voice's or a key's "play", no app named): the phone's own key, which Android
+     * sends to the player that played last and lets start from the background; our broadcast to the app could not
+     * (YouTube Music: "startForegroundService() not allowed"). On HyperOS that player needs Autostart allowed, or the
+     * key is dropped (CanceledException -96 in the system log). An app picked by name gets our broadcast.
+     */
+    private fun mediaKeyPlay(packageName: String, lastPlayer: Boolean) {
+        if (lastPlayer) {
+            EventLog.log("Now playing: the phone's media key to play (Android picks the last player)")
+            val audio = appContext.getSystemService(android.media.AudioManager::class.java)
+            for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) audio.dispatchMediaKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY))
+            // No player came: the key's way in had gone stale (YouTube Music's, closed for days). Android's "play music"
+            // opens the app with its last song loaded; its session then shows up and plays as asked (resumeAskedAt)
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (controller != null || attachedToken != null) return@postDelayed
+                EventLog.log("Now playing: no player after the media key, opening $packageName to play")
+                runCatching {
+                    appContext.startActivity(
+                        Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage(packageName)
+                            .putExtra(android.app.SearchManager.QUERY, "").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }.onFailure { EventLog.log("Now playing: $packageName could not be opened ($it)") }
+                resumeAskedAt = SystemClock.elapsedRealtime()
+                // YouTube Music plays as asked, then pauses itself a moment later while its queue loads: once more
+                Handler(Looper.getMainLooper()).postDelayed({
+                    val c = controller ?: return@postDelayed
+                    if (c.isPlaying) return@postDelayed
+                    EventLog.log("Now playing: ${c.connectedToken?.packageName} settled paused, play again")
+                    noteOwnCommand("play")
+                    c.play()
+                }, OPENED_SETTLE_MS)
+            }, MEDIA_KEY_WAIT_MS)
             return
         }
         for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {

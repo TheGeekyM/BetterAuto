@@ -246,6 +246,11 @@ class DebugInputReceiver : BroadcastReceiver() {
             Section.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
                 ?.let { LauncherSettings.get(context).setSection(it) }
         }
+        // "play" as the voice says it; outside a session the player is followed first (left followed: debug only)
+        if (intent.getStringExtra("media") == "resume") com.simoneluconi.betterauto.media.NowPlaying.run {
+            acquire(context)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ resume() }, 2000)
+        }
         intent.getStringExtra("brain")?.let { name ->
             com.simoneluconi.betterauto.settings.VoiceBrain.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
                 ?.let { LauncherSettings.get(context).setVoiceBrain(it) }

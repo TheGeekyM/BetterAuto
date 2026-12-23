@@ -76,14 +76,14 @@
     <string name="voice_contact_not_found">ملقتش «%1$s» في الأسماء</string>
     <string name="voice_unknown_place">مفيش حاجة اسمها «%1$s»</string>
     <string name="voice_navigating">يلا بينا على %1$s</string>
-    <string name="voice_place_not_found">ملقتش «%1$s»</string>
+    <string name="voice_place_not_found">ملقتش المكان «%1$s»</string>
     <string name="voice_choose_stop">%1$s: وقفة في السكة ولا المكان الجديد؟ اختار من الشاشة.</string>
     <string name="voice_stop_added">ضفت وقفة: %1$s</string>
     <string name="voice_stop_skipped">فوّت الوقفة: %1$s</string>
     <string name="voice_no_stops">مفيش وقفات في المشوار ده</string>
     <string name="voice_navigation_ended">قفلت الملاحة</string>
     <string name="voice_no_navigation">مفيش ملاحة شغالة</string>
-    <string name="voice_track_not_found">ملقتش «%1$s»</string>
+    <string name="voice_track_not_found">ملقتش الأغنية «%1$s»</string>
     <string name="voice_hint_examples">قول: %1$s</string>
     <string name="voice_follow_up_hint">عايز حاجة تانية؟</string>
     <string name="voice_example_play">«شغّل %1$s»</string>
@@ -173,7 +173,7 @@
     <string name="assist_brief_eta_home">الطريق للبيت %1$d دقيقة</string>
     <string name="assist_brief_eta_place">الطريق لـ%1$s %2$d دقيقة</string>
     <string name="assist_rest_first">بقالك ساعتين سايق، ما تيجي نريّح شوية ونشرب قهوة؟</string>
-    <string name="assist_rest_again">لسه مريّحتش، خد لك استراحة صغيرة يا حبيبي</string>
+    <string name="assist_rest_again">لسه مريّحتش، خد لك استراحة صغيرة</string>
     <string name="assist_fuel_station">البنزين قرب يخلص، أقرب بنزينة على بعد %1$s، أوديك؟</string>
     <string name="assist_fuel_low">البنزين قرب يخلص، شوف لك بنزينة قريبة</string>
     <string name="assist_fuel_declined">ماشي، براحتك</string>
@@ -203,7 +203,7 @@
     <string-array name="assist_drowsy_ok">
         <item>حلو، انت صاحي وزي الفل! خلي بالك من نفسك</item>
         <item>برافو عليك! خليك فايق كده</item>
-        <item>تمام يا قمر، خليك معايا</item>
+        <item>تمام، خليك معايا</item>
     </string-array>
     <string name="assist_drowsy_rest">خلي بالك، الأحسن تريّح شوية أول ما تقدر</string>
     <string name="assist_drowsy_rest_place">خلي بالك، الأحسن تريّح شوية. أقرب %1$s على بعد %2$s، أوديك؟</string>

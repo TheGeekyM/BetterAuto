@@ -7,6 +7,13 @@ version and date.
 ## Unreleased
 
 ### English
+- Voice: after «play …» found a song, pausing it no longer makes the assistant say it found nothing; in Arabic, a song not found is no longer announced as a place not found.
+- Voice: tapping one of the suggestions under the assistant («شغل …», «اتصل بـ …») does it, instead of closing the assistant.
+- Voice: the assistant is friendly without pet names («يا قمر», «يا حبيبي»), in its online answers and in the recorded replies.
+- Voice online: a connection to Claude that doesn't open within 3 seconds is tried again (up to twice), for networks that drop many of them, instead of waiting 15 seconds and giving up.
+- Voice online: Claude also gets what the phone's own recognizer heard when Gemini heard it differently, and the screen keeps the phone's words; when Claude doesn't answer, it says so instead of "I didn't get that".
+- Voice: "hi batata" or the voice button answers with one short word ("aha?", "mmm?"), as Siri does, instead of a whole greeting.
+- "Play" with no player open starts the one you listened to last (it asked the first pinned app), through the phone's own media key, which Android lets start from the background; on Xiaomi phones that player needs Autostart allowed.
 - The phone's screen on the car works with the phone locked in its holder: Android 14 and later refused to turn the screen on, so the car got no picture and the connection dropped.
 - Home: the music and radio cards' previous, play and next buttons are bigger, with room between them (also on the radio page), and never pushed out by a long title; the song's title on the home card is smaller.
 - Voice, Auto: a fixed command (play, pause, next, the A/C…) heard online runs as soon as Gemini has the words, without waiting about 2 s for Claude.

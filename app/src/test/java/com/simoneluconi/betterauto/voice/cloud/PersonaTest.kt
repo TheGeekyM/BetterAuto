@@ -33,9 +33,6 @@ class PersonaTest {
         assertEquals(Persona.DayPart.EVENING, Persona.dayPart(21))
         assertEquals(Persona.DayPart.NIGHT, Persona.dayPart(23))
         assertEquals(Persona.DayPart.NIGHT, Persona.dayPart(3))
-        assertEquals("صباح الخير يا Sam، أؤمرني", Persona.greeting(Persona.DayPart.MORNING, "Sam", arabic = true))
-        assertEquals("Good evening, Sam, what do you need?", Persona.greeting(Persona.DayPart.EVENING, "Sam", arabic = false))
-        assertEquals("Good morning, what can I do for you?", Persona.greeting(Persona.DayPart.MORNING, null, arabic = false))
     }
 
     @Test
